@@ -495,6 +495,25 @@ by environment bodies (`WitnessSelector.IsOccluder`; NPCs, the player and vehicl
 block, terrain has no collider). Witnesses get `player_fact.saw_<…>` and become known to the
 player, so they are kept and saved.
 
+**NPCs ask the player** (S3, KAR-504…508; plan `../plans/proposed/TALE-S3-NPCS-ASK.md`).
+The request types the player can answer are data, `models/nogame.player-requests.json`, a
+declared resource read through `engine.Assets` (`PlayerRequestRegistry`): `food_delivery` (any
+NPC with hunger ≥ 0.35; pick up at the nearest "Eat" diner, deliver home) and `lift_home` (a
+walking NPC with fatigue ≥ 0.4; pick it up where it stands, drive it home).
+`TaleManager.FindPlayerOffer` offers one from the NPC's **need** or from its own open pool
+request — a pool request lives 60 game minutes, 75 real seconds, so the need is what makes
+offers reachable. An NPC's claim always wins; the player claims with
+`InteractionPool.PlayerClaimerId` (−2; −1 means "abstract"/"unclaimed"). Accepting
+(`AcceptPlayerOffer`) captures the positions and marks the requester, so completion works
+after its cluster is gone. `CompletePlayerRequest` applies the type's success outcome (`help`,
+the requester's property changes, a favour `player_fact.favour_done`) and emits
+`request_fulfilled` with source −2; `FailPlayerRequest` applies `let_down`; a decline keeps
+the NPC quiet for 120 game minutes. Favours owed, by distinct groups, are the standing level's
+`FavourDirections`. In the game the conversation offers it (S3-b) and the request quest
+`nogame.quests.Request.Quest` fulfils it (S3-c, `docs/main/docs/quest/QUEST_SYSTEM.md`).
+Reachability (Ufyo): a visible NPC with a request within 100 m of 80 % of street points from
+10:00 to 20:00.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,

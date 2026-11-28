@@ -25,7 +25,10 @@ public sealed record TaleDebugGroup(
 public sealed record TaleDebugPlayerTrust(int NpcId, string Role, int GroupId, float Trust);
 
 
-/// <summary>An open request in the cluster's live pool (TALE S2b-e). ClaimerId -1: unclaimed.</summary>
+/// <summary>
+/// An open request in the cluster's live pool (TALE S2b-e). ClaimerId -1: unclaimed;
+/// -2 (InteractionPool.PlayerClaimerId): taken by the player (S3); otherwise the claiming NPC.
+/// </summary>
 public sealed record TaleDebugRequest(
     int Id, string Type, int RequesterId, string StoryletContext, int LocationId,
     float Urgency, DateTime EmittedAt, DateTime Timeout, int ClaimerId);
