@@ -246,7 +246,8 @@ player never takes part.
   - **Trust-gated** requests (protection, information, taking sides) need a
     minimum standing (§9) with the requester or the requester's group.
 - **The player as a claimer:** a request no NPC claims within a time window
-  is offered to the player — first as a conversation option when the player
+  is offered to the player (as built, S3 D3: no waiting window — the player
+  is offered what no NPC has claimed, from the NPC's need or its open request) — first as a conversation option when the player
   talks to the requester, later (S5) as an approach.
 - **Fulfilment through the existing quest system:** the claimed request
   becomes a quest (`QuestFactory`, satnav follow). Completion emits the
@@ -257,7 +258,9 @@ player never takes part.
   `provide_help` (worker, socialite) claims, is emitted by `ask_for_help` in
   `worker.json`.
 - **Favours are remembered:** a completed or refused trust-gated request is
-  recorded on both sides (owed / owing), which §9's upper levels read.
+  recorded on both sides (owed / owing), which §9's upper levels read. (As
+  built, S3 §4.5: one record on the NPC, `player_fact.favour_*`, read both
+  ways; only favours owed count as directions, refusals act through trust.)
 - NPCs' own claims keep priority, so the society does not start waiting for
   the player.
 

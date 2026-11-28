@@ -164,7 +164,10 @@ public class Tale : APart
         {
             foreach (var r in requests)
             {
-                string claim = r.ClaimerId >= 0 ? $"claimed by {r.ClaimerId}" : "unclaimed";
+                // TALE S3-e: -1 unclaimed, -2 (InteractionPool.PlayerClaimerId) taken by the player.
+                string claim = r.ClaimerId >= 0 ? $"claimed by {r.ClaimerId}"
+                    : r.ClaimerId == global::engine.tale.InteractionPool.PlayerClaimerId ? "taken by the player"
+                    : "unclaimed";
                 if (ImGui.Selectable($"#{r.Id} {r.Type} from NPC {r.RequesterId} ({r.StoryletContext}) at {r.LocationId}, " +
                                      $"{r.EmittedAt:HH:mm}-{r.Timeout:HH:mm}, {claim}###r{r.Id}",
                         state.RequestedNpcId == r.RequesterId))

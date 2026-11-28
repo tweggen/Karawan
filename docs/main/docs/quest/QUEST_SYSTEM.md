@@ -346,6 +346,20 @@ When a quest completes:
    - disposes the quest entity and saves the game
    - pushes `QuestDeactivatedEvent` (quest id, title, success), which `SatnavService` and e.g. `TaxiNpcSpawnerModule` react to
 
+### Request quests (TALE S3-c, KAR-506)
+
+`nogame.quests.Request.Quest` fulfils a request an NPC made of the player (a food delivery, a
+lift home), started from the conversation (`tale.request.accept`). `TriggerQuest` takes no
+payload, so `RequestQuestModule.StartAsync` parks the accepted `PlayerRequest` and the factory
+(`NarrationBindings`) takes it before its first `await`. Phases pickup → deliver
+(`GoToStrategy`, a car-routed `ToLocation`). Arriving calls `CompletePlayerRequest` and
+`DeactivateQuest(isSuccess: true)`; the deadline (game time) or **Give up** in the quest log
+(`questlog:giveUpQuest(id)`, shown where `canGiveUp`) calls `FailPlayerRequest` and
+`DeactivateQuest(isSuccess: false)` — the first caller of the failure path, toast "Missed".
+One request quest at a time. `RequestQuestData` (persistable) holds the whole request and the
+phase; `RequestQuestCreator` rebuilds the strategy after a load. `RequestQuestModule` depends on
+`HelloFishmongerModule` so creator ids keep their order.
+
 ---
 
 ## What NOT to Change

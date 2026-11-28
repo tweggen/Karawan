@@ -144,6 +144,8 @@ nodes see `npc.trust_player`, `npc.wealth` and `player.cash` updated.
 | `tale.npc.remember` | `fact` | sets `player_fact.<fact>` = 1 |
 | `tale.interact` | `id` | applies the interaction type `id` (its player block) |
 | `tale.pay` | `amount`, `id` = `pay` (default) or `bribe` | if `GameState.Cash` ≥ `amount`: subtracts it, applies `id` with that cash |
+| `tale.request.accept` | `request` (must match the offer) | (S3-b) accepts the NPC's offer and starts the request quest |
+| `tale.request.decline` | — | (S3-b) the NPC does not ask again for 120 game minutes |
 
 A conversation that ends naturally applies `chat`, unless the script raised `tale.interact`
 or a successful `tale.pay`, or the player hit or rammed the partner (the dialogue then closes
@@ -156,7 +158,33 @@ members who know the player); (S1-f) `player.standing` (`anonymous`, `recognised
 conversation NPC's cluster; (S2-c) `npc.heard_player` (what the NPC has heard of the player,
 −1…1, 0 without hearsay), `npc.heard_weight` (how firmly, 0…1, faded to the game time) and
 `npc.heard_<fact>` (0/1, for `hurt_someone`, `ran_someone_over`, `helped_someone`,
-`pays_people`). All are set for every NPC and reset to 0 by `ClearNpcProps`.
+`pays_people`). All are set for every NPC and reset to 0 by `ClearNpcProps`. (S3-b)
+`npc.offer.type` (`food_delivery`, `lift_home` or empty) and `npc.offer.pickup` (how the NPC
+names the pickup, e.g. "the diner") — what the NPC would ask, reset to empty — and
+`player.has_delivery` (`'true'` while a request quest runs; then nobody asks).
+
+## Player Requests (S3)
+
+`models/nogame.player-requests.json`, keyed by request type, in offer order
+(`engine.tale.PlayerRequestDefinition`):
+
+| Key | Meaning |
+|-----|---------|
+| `kind` | `low_stakes` (anyone) or `trust_gated` (S3-d, with `gate`) |
+| `need.roles` | roles that have the need; none: any |
+| `need.properties` | `{ "<property>": { "min": …, "max": … } }` on the NPC's current state; an NPC in a storylet that lowers a `min` property (eating) does not ask |
+| `need.in_transit` | only an NPC on its way somewhere |
+| `quest` | the quest kind (`delivery`, `lift`) |
+| `pickup.location` | a SpatialModel location type searched from the requester's home (food shops are `social_venue`), or `requester` (where it stands) |
+| `pickup.shop_type`, `pickup.phrase` | shop type filter; how the NPC names the place |
+| `deliver_to` | `home` |
+| `deadline_game_minutes` | after acceptance |
+| `on_success`, `on_fail`, `on_decline` | `interaction` applied to the requester, `requester_properties` added (clamped), `favour` |
+
+Shipped: `food_delivery` (hunger ≥ 0.35, diner, 180 min, `help`, hunger −0.5, favour; fail
+`let_down`) and `lift_home` (walking, fatigue ≥ 0.4, 90 min, `help`, fatigue −0.2, favour).
+New player-only interaction ids: `encourage` (+0.03, 60 min, ×0.25 — the desperate merchant's
+"put in a word") and `let_down` (−0.05, `let_me_down`).
 
 ## NPC Roles
 
