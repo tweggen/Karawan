@@ -611,7 +611,13 @@ public class ConsoleMain
         string taleDir = Path.Combine(resourcePath, "tale");
         if (Directory.Exists(taleDir))
         {
-            var taleFiles = Directory.GetFiles(taleDir, "*.json", SearchOption.AllDirectories);
+            /*
+             * Only the files the bake reads: ScenarioCompiler loads the storylets directly in
+             * models/tale (StoryletLibrary.LoadFromDirectory is not recursive). The subfolders -
+             * the conversation scripts above all - never reach the bake, and watching them made
+             * every dialogue edit cost each machine an hour of re-baking (KAR-505).
+             */
+            var taleFiles = Directory.GetFiles(taleDir, "*.json", SearchOption.TopDirectoryOnly);
             if (taleFiles.Length == 0)
             {
                 // No TALE files found - uncertain state, must recompile

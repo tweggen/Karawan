@@ -24,6 +24,25 @@ public static class TaleNarrationBindings
     /// </summary>
     public static ConversationSession? Session { get; private set; }
 
+    /// <summary>
+    /// TALE S3-b: what the conversing NPC asks the player, found when the conversation starts
+    /// (null: nothing). tale.request.accept takes it; ClearNpcProps drops it.
+    /// </summary>
+    public static PlayerOffer? CurrentOffer { get; private set; }
+
+
+    /// <summary>TALE S3-b: a request quest runs, so no NPC asks for another (plan D4).</summary>
+    public static bool PlayerHasRequestQuest()
+    {
+        try
+        {
+            var module = I.Get<ModuleFactory>().FindModule(typeof(nogame.quests.Request.RequestQuestModule), false)
+                as nogame.quests.Request.RequestQuestModule;
+            return module?.HasActiveQuest ?? false;
+        }
+        catch { return false; }
+    }
+
     /// <summary>The game clock for interactions applied from here; set by TaleModule.</summary>
     public static Func<DateTime>? GameNowProvider { get; set; }
 
@@ -261,6 +280,21 @@ public static class TaleNarrationBindings
                 }
             }
 
+            // TALE S3-b: what this NPC would ask the player, unless a request quest already runs.
+            bool busy = PlayerHasRequestQuest();
+            PlayerOffer offer = null;
+            if (!busy)
+            {
+                try { offer = I.Get<TaleManager>().FindPlayerOffer(schedule.NpcId, now); }
+                catch (Exception e) { Warning($"TALE: finding a request for NPC {schedule.NpcId} failed: {e.Message}"); }
+            }
+            CurrentOffer = offer;
+            Props.Set("npc.offer.type", offer?.Type ?? "");
+            Props.Set("npc.offer.pickup", offer?.PickupPhrase ?? "");
+            Props.Set("player.has_delivery", busy ? "true" : "false");
+            _injectedKeys.Add("npc.offer.type");
+            _injectedKeys.Add("npc.offer.pickup");
+
             Trace($"TALE NARRATION BINDINGS: Injected props for NPC {schedule.NpcId}");
         }
         catch (Exception e)
@@ -310,6 +344,10 @@ public static class TaleNarrationBindings
                 {
                     Props.Set(key, 0f); // Memory flags are 0/1, not normalized stats
                 }
+                else if (key.StartsWith("npc.offer."))
+                {
+                    Props.Set(key, ""); // TALE S3-b: no offer is the empty string
+                }
                 else if (key.StartsWith("npc.heard_"))
                 {
                     Props.Set(key, 0f); // TALE S2: no hearsay is 0, never the 0.5 below
@@ -321,6 +359,7 @@ public static class TaleNarrationBindings
             }
 
             _injectedKeys.Clear();
+            CurrentOffer = null;
             SetCurrentSchedule(null);
             Session = null;
             Trace("TALE NARRATION BINDINGS: Cleared NPC props");

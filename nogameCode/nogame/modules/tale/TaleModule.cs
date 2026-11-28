@@ -97,7 +97,9 @@ public class TaleModule : AModule
         new SharedModule<Saver>(),
         // Player position for the density cross-check (S0 W9); the save hook
         // already read it from here.
-        new SharedModule<nogame.modules.AutoSave>()
+        new SharedModule<nogame.modules.AutoSave>(),
+        // TALE S3-b: accepting a request starts its quest (S3-c).
+        new SharedModule<nogame.quests.Request.RequestQuestModule>()
     };
 
 
@@ -418,6 +420,44 @@ public class TaleModule : AModule
                             TaleNarrationBindings.RefreshPlayerProps(schedule);
                             Trace($"TALE: conversation applied '{id}' to NPC {session.NpcId}: trust {r.TrustAfter:F3}");
                         });
+                    });
+
+                    /*
+                     * TALE S3-b (KAR-505): the player takes what the NPC asked for. The offer was
+                     * found when the conversation began; accepting claims it (or emits it claimed
+                     * by the player) and starts the request quest (S3-c).
+                     */
+                    narrationMgr.RegisterEventHandler("tale.request.accept", desc =>
+                    {
+                        var offer = TaleNarrationBindings.CurrentOffer;
+                        string type = desc.Params.TryGetValue("request", out var tObj) ? tObj?.ToString() : offer?.Type;
+                        if (offer == null || type != offer.Type)
+                        {
+                            Warning($"TALE: tale.request.accept for '{type}' without a matching offer; nothing started.");
+                            return Task.CompletedTask;
+                        }
+                        return _onLogicalThread("tale.request.accept", () =>
+                        {
+                            var module = M<nogame.quests.Request.RequestQuestModule>();
+                            if (module.HasActiveQuest) return;
+                            var request = _taleManager.AcceptPlayerOffer(offer.RequesterId, offer.Type, _gameNowOrStart());
+                            if (request == null)
+                            {
+                                Trace($"TALE: the offer of NPC {offer.RequesterId} no longer holds.");
+                                return;
+                            }
+                            _ = module.StartAsync(request);   // catches and logs its own failure
+                            Trace($"TALE: player accepted {offer.Type} from NPC {offer.RequesterId}.");
+                        });
+                    });
+
+                    // TALE S3-b: "Not now" - the NPC does not ask again for a while.
+                    narrationMgr.RegisterEventHandler("tale.request.decline", desc =>
+                    {
+                        var offer = TaleNarrationBindings.CurrentOffer;
+                        if (offer == null) return Task.CompletedTask;
+                        return _onLogicalThread("tale.request.decline", () =>
+                            _taleManager.DeclinePlayerOffer(offer.RequesterId, offer.Type, _gameNowOrStart()));
                     });
 
                     // TALE S1-c: the player pays (or bribes) the NPC from GameState.Cash.

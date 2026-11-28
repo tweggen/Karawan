@@ -1,11 +1,63 @@
 {
   "start": "entry",
   "nodes": {
+    "offer_food": {
+      "flow": [
+        {
+          "texts": [
+            "I'm starving and can't get away. Could you bring me something from {props.npc.offer.pickup}?",
+            "Haven't eaten all day. Any chance you'd fetch me something from {props.npc.offer.pickup}?"
+          ]
+        },
+        {
+          "choices": [
+            { "text": "I'll get it.", "goto": "offer_food_yes" },
+            { "text": "Not now.", "goto": "offer_no" }
+          ]
+        }
+      ]
+    },
+    "offer_food_yes": {
+      "flow": [
+        { "events": [ { "type": "tale.request.accept", "request": "food_delivery" } ] },
+        { "texts": [ "You're a lifesaver. I'll be home.", "Thanks. Bring it to my place." ] }
+      ]
+    },
+    "offer_lift": {
+      "flow": [
+        {
+          "texts": [
+            "I'm dead on my feet. Could you give me a lift home?",
+            "Long day. Any chance you could drive me home?"
+          ]
+        },
+        {
+          "choices": [
+            { "text": "Get in.", "goto": "offer_lift_yes" },
+            { "text": "Not now.", "goto": "offer_no" }
+          ]
+        }
+      ]
+    },
+    "offer_lift_yes": {
+      "flow": [
+        { "events": [ { "type": "tale.request.accept", "request": "lift_home" } ] },
+        { "texts": [ "Thanks. I'll wait right here.", "You're a star. I'm not moving." ] }
+      ]
+    },
+    "offer_no": {
+      "flow": [
+        { "events": [ { "type": "tale.request.decline" } ] },
+        { "texts": [ "Sure. Never mind.", "Alright. Another time." ] }
+      ]
+    },
     "entry": {
       "flow": [
         {
           "goto": [
             { "if": "props.npc.player_fact.hit_me == 1", "goto": "hostile" },
+            { "if": "props.npc.offer.type == 'food_delivery' && props.player.has_delivery == 'false'", "goto": "offer_food" },
+            { "if": "props.npc.offer.type == 'lift_home' && props.player.has_delivery == 'false'", "goto": "offer_lift" },
             { "if": "props.npc.met_player == 'false' && props.npc.group_standing >= 0.05", "goto": "group_warm" },
             { "if": "props.npc.met_player == 'false' && props.npc.group_standing <= -0.15", "goto": "group_cold" },
             { "if": "props.npc.met_player == 'false' && props.npc.heard_weight >= 0.2 && props.npc.heard_player <= -0.2 && props.npc.heard_hurt_someone == 1", "goto": "heard_hurt" },
