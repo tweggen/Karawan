@@ -15,6 +15,12 @@ public class InteractionPool
     private int _nextRequestId = 1;
     private int _nextSignalId = 1;
 
+    /// <summary>
+    /// TALE S3-a: the claimer id and signal source of the player. Not −1, which already means
+    /// "abstract" (ResolveDaily's signal source) and "unclaimed" (the debug snapshot).
+    /// </summary>
+    public const int PlayerClaimerId = -2;
+
     public IReadOnlyDictionary<int, InteractionRequest> Requests => _requests;
     public IReadOnlyDictionary<int, InteractionSignal> Signals => _signals;
 
@@ -24,7 +30,7 @@ public class InteractionPool
     /// Assigns an ID and tracks it.
     /// </summary>
     public int EmitRequest(int requesterId, string type, int locationId, float urgency,
-        DateTime timeout, string storyletContext)
+        DateTime timeout, string storyletContext, DateTime? emittedAt = null)
     {
         int requestId = _nextRequestId++;
         var request = new InteractionRequest
@@ -37,7 +43,8 @@ public class InteractionPool
             Timeout = timeout,
             StoryletContext = storyletContext,
             ClaimerId = null,
-            EmittedAt = timeout - TimeSpan.FromMinutes(1) // Assume emitted just now
+            // S3-a: the real emission time; callers without a clock keep the old placeholder.
+            EmittedAt = emittedAt ?? timeout - TimeSpan.FromMinutes(1)
         };
         _requests[requestId] = request;
         return requestId;

@@ -63,6 +63,7 @@
       { "uri": "../models/icons/appiconpng.png" },
       { "uri": "../models/menu/menu.xml" },
       { "uri": "../models/nogame.bindings.json" },
+      { "uri": "../models/nogame.player-requests.json" },
       { "uri": "../models/menu/shop.xml" },
 
       { "uri": "../models/models/people/polyperfect/man_business_Rig.fbx", "type": "model", "modelProperties": { "Scale": "1" } },

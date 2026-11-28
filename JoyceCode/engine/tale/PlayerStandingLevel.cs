@@ -76,17 +76,22 @@ public static class PlayerStandingLevel
     /// <summary>
     /// Count the inputs over a cluster's NPCs and its groups' standings. Only
     /// NPCs that know the player count; a group counts with at least
-    /// ConnectedMinKnown members who know the player. Favours (S3) and rival
-    /// groups (S4) do not exist yet: 0.
+    /// ConnectedMinKnown members who know the player. Favour directions (S3):
+    /// distinct groups holding a favour owed either way (an ungrouped NPC is its
+    /// own direction); refusals do not count. Rival groups (S4): 0.
     /// </summary>
     public static StandingInputs Measure(IEnumerable<NpcSchedule> npcs, IEnumerable<GroupStanding> groups,
         StandingThresholds t, DateTime gameNow = default)
     {
         int knownEnter = 0, knownStay = 0;
+        var favourDirections = new HashSet<(bool Grouped, int Id)>();
         if (npcs != null)
         {
             foreach (var npc in npcs)
             {
+                if (PlayerFavours.HasOwed(npc))
+                    favourDirections.Add(npc.GroupId >= 0 ? (true, npc.GroupId) : (false, npc.NpcId));
+
                 if (!PlayerTrust.Knows(npc))
                 {
                     // S2: heard of the player, at gameNow (without a time, hearsay is not read).
@@ -118,7 +123,7 @@ public static class PlayerStandingLevel
             }
         }
 
-        return new StandingInputs(knownEnter, knownStay, groupsEnter, groupsStay, 0, 0);
+        return new StandingInputs(knownEnter, knownStay, groupsEnter, groupsStay, favourDirections.Count, 0);
     }
 
 

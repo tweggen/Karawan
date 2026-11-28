@@ -160,6 +160,17 @@ public class TaleManager
     }
 
 
+    /**
+     * TALE S3-a: run <paramref name="f"/> on the cluster's live request pool under its lock;
+     * default when the cluster has no live state (not populated).
+     */
+    internal T InspectPool<T>(int clusterIndex, Func<InteractionPool, T> f)
+    {
+        if (!_liveSocial.TryGetValue(clusterIndex, out var live)) return default;
+        lock (live.Lock) return f(live.Pool);
+    }
+
+
     /** The cluster's live encounter model, for tests (they set its probabilities); null when not populated. */
     internal EncounterResolver GetLiveEncounters(int clusterIndex) =>
         _liveSocial.TryGetValue(clusterIndex, out var live) ? live.Encounters : null;
@@ -1056,6 +1067,39 @@ public class TaleManager
         get => _playerInteractions ??= new PlayerInteractions(this, I.Get<InteractionTypeRegistry>());
         set => _playerInteractions = value;
     }
+
+
+    private PlayerRequests _playerRequests;
+
+    /// <summary>
+    /// TALE S3-a: requests NPCs make of the player. Built on first use from the registered
+    /// PlayerRequestRegistry (empty if none is registered); tests may set their own.
+    /// </summary>
+    public PlayerRequests PlayerRequests
+    {
+        get => _playerRequests ??= new PlayerRequests(this,
+            I.Instance.TryGetInstance<PlayerRequestRegistry>() ?? new PlayerRequestRegistry());
+        set => _playerRequests = value;
+    }
+
+    /// <summary>TALE S3-a: what the NPC would ask the player now, or null (logical thread).</summary>
+    public PlayerOffer FindPlayerOffer(int npcId, DateTime gameNow) => PlayerRequests.FindOffer(npcId, gameNow);
+
+    /// <summary>TALE S3-a: the player accepted; null if the offer no longer holds (logical thread).</summary>
+    public PlayerRequest AcceptPlayerOffer(int npcId, string type, DateTime gameNow) =>
+        PlayerRequests.Accept(npcId, type, gameNow);
+
+    /// <summary>TALE S3-a: the player said "Not now" (logical thread).</summary>
+    public void DeclinePlayerOffer(int npcId, string type, DateTime gameNow) =>
+        PlayerRequests.Decline(npcId, type, gameNow);
+
+    /// <summary>TALE S3-a: the player delivered (logical thread).</summary>
+    public bool CompletePlayerRequest(PlayerRequest request, DateTime gameNow) =>
+        PlayerRequests.Complete(request, gameNow);
+
+    /// <summary>TALE S3-a: the deadline passed or the player gave up (logical thread).</summary>
+    public bool FailPlayerRequest(PlayerRequest request, DateTime gameNow) =>
+        PlayerRequests.Fail(request, gameNow);
 
 
     /// <summary>TALE S1-b: the player did <paramref name="interactionId"/> to the NPC (logical thread).</summary>

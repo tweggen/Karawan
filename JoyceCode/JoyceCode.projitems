@@ -555,6 +555,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerStandingLevel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerActionClassifier.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerInteractions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerRequestRegistry.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerRequests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerInteractionSpec.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\WitnessSelector.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\TaleDebugSnapshotBuilder.cs" />

@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+using static engine.Logger;
+
+namespace engine.tale;
+
+/// <summary>
+/// What an NPC would ask the player right now (TALE S3-a). Positions are captured when the
+/// offer is made, because the spatial model goes with the cluster.
+/// </summary>
+public sealed record PlayerOffer(
+    int RequesterId, string Type, int? PoolRequestId,
+    int PickupLocationId, Vector3 PickupPosition, string PickupPhrase,
+    int DeliverLocationId, Vector3 DeliverPosition);
+
+
+/// <summary>
+/// A request the player accepted: everything its quest needs, and all that is saved with it
+/// (DeliveryQuestData, S3-c). The pool entry is not needed after acceptance.
+/// </summary>
+public sealed record PlayerRequest(
+    string Type, int RequesterId, int ClusterIndex, int? PoolRequestId,
+    int PickupLocationId, Vector3 PickupPosition,
+    int DeliverLocationId, Vector3 DeliverPosition,
+    DateTime AcceptedAt, DateTime Deadline);
+
+
+/// <summary>
+/// TALE S3-a: favours between the player and NPCs, kept as player_fact counters on the NPC
+/// (saved with its Properties). The player's side is the same record read the other way.
+/// </summary>
+public static class PlayerFavours
+{
+    /// <summary>The player fulfilled a request for this NPC (count).</summary>
+    public const string Done = "player_fact.favour_done";
+
+    /// <summary>The player refused this NPC a trust-gated request (count; trust only, not a direction).</summary>
+    public const string Refused = "player_fact.favour_refused";
+
+    /// <summary>The player owes this NPC a favour (count; no writer before S4/S5).</summary>
+    public const string OwedByPlayer = "player_fact.favour_owed_player";
+
+    public static float Count(NpcSchedule npc, string key) =>
+        npc?.Properties != null && npc.Properties.TryGetValue(key, out var v) ? v : 0f;
+
+    /// <summary>A favour owed in either direction — what the standing level counts.</summary>
+    public static bool HasOwed(NpcSchedule npc) => Count(npc, Done) > 0f || Count(npc, OwedByPlayer) > 0f;
+
+    internal static void Add(NpcSchedule npc, string key)
+    {
+        npc.Properties ??= new Dictionary<string, float>();
+        npc.Properties[key] = Count(npc, key) + 1f;
+    }
+}
+
+
+/// <summary>
+/// TALE S3-a (KAR-504): NPCs ask the player
+/// (docs/tale/plans/proposed/TALE-S3-NPCS-ASK.md §2, §4). An offer comes from the NPC's
+/// need, or from its own open request in the cluster's pool; NPC claims always win. The
+/// player's claim uses <see cref="InteractionPool.PlayerClaimerId"/>. Trust goes through
+/// <see cref="TaleManager.ApplyPlayerInteraction"/>, i.e. ApplyPlayerTrust. Logical thread only.
+/// </summary>
+public class PlayerRequests
+{
+    private static readonly engine.Dc _dc = engine.Dc.TaleSocial;
+
+    /// <summary>After "Not now", the same NPC does not offer the same type again for this long.</summary>
+    public const float DeclineCooldownGameMinutes = 120f;
+
+    private readonly TaleManager _manager;
+    private readonly PlayerRequestRegistry _registry;
+
+    /* (npc, type) -> declined at. Kept in memory like S1's cooldowns: a reload resets it. */
+    private readonly Dictionary<(int NpcId, string Type), DateTime> _declined = new();
+
+
+    public PlayerRequests(TaleManager manager, PlayerRequestRegistry registry)
+    {
+        _manager = manager;
+        _registry = registry ?? new PlayerRequestRegistry();
+    }
+
+
+    public PlayerRequestRegistry Registry => _registry;
+
+
+    /// <summary>What <paramref name="npcId"/> would ask the player now, or null.</summary>
+    public PlayerOffer FindOffer(int npcId, DateTime now)
+    {
+        var npc = _manager.GetSchedule(npcId);
+        if (npc == null) return null;
+        foreach (var def in _registry.InOrder)
+        {
+            if (def.IsTrustGated) continue;   // S3-d
+            var offer = _offerOf(npc, def, now);
+            if (offer != null) return offer;
+        }
+        return null;
+    }
+
+
+    private PlayerOffer _offerOf(NpcSchedule npc, PlayerRequestDefinition def, DateTime now)
+    {
+        if (_declined.TryGetValue((npc.NpcId, def.Type), out var at)
+            && now >= at && now < at.AddMinutes(DeclineCooldownGameMinutes)) return null;
+
+        // The NPC's own request in the pool: an NPC's claim wins; the player's own claim means it is taken.
+        var pool = _manager.InspectPool(npc.ClusterIndex, p => _poolState(p, npc.NpcId, def.Type, now));
+        if (pool.Taken) return null;
+
+        if (pool.OpenRequestId == null && !HasNeed(npc, def, _manager.GetCurrentStorylet(npc.NpcId))) return null;
+
+        var model = _manager.GetSpatialModel(npc.ClusterIndex);
+        if (model == null || npc.HomeLocationId < 0) return null;
+        var home = model.GetLocation(npc.HomeLocationId);
+        if (home == null) return null;
+
+        var p = def.Pickup;
+        if (p == null) return null;
+        int pickupId;
+        Vector3 pickupPos;
+        if (p.Location == PlayerRequestPickup.Requester)
+        {
+            // A lift: picked up where it stands (no location while it walks).
+            pickupId = npc.IsInTransit ? -1 : npc.CurrentLocationId;
+            pickupPos = _manager.GetWorldPosition(npc.NpcId, now);
+        }
+        else
+        {
+            pickupId = model.FindNearestOfType(npc.HomeLocationId, p.Location, p.ShopType);
+            var pickup = pickupId < 0 ? null : model.GetLocation(pickupId);
+            if (pickup == null) return null;
+            pickupPos = pickup.EntryPosition;
+        }
+
+        return new PlayerOffer(npc.NpcId, def.Type, pool.OpenRequestId,
+            pickupId, pickupPos, p.Phrase,
+            home.Id, home.EntryPosition);
+    }
+
+
+    private readonly record struct PoolState(bool Taken, int? OpenRequestId);
+
+    private static PoolState _poolState(InteractionPool pool, int requesterId, string type, DateTime now)
+    {
+        int? open = null;
+        foreach (var r in pool.Requests.Values)
+        {
+            if (r.RequesterId != requesterId || r.Type != type || r.Timeout <= now) continue;
+            if (r.ClaimerId.HasValue) return new PoolState(true, null);
+            open ??= r.Id;
+        }
+        return new PoolState(false, open);
+    }
+
+
+    /// <summary>
+    /// The NPC has the need behind <paramref name="def"/>: its role is listed, its properties are
+    /// within bounds, and it is not in a storylet that already meets the need (eating).
+    /// </summary>
+    public static bool HasNeed(NpcSchedule npc, PlayerRequestDefinition def, StoryletDefinition current)
+    {
+        var need = def.Need;
+        if (need == null) return false;
+        if (need.InTransit && !npc.IsInTransit) return false;
+        if (need.Roles != null && need.Roles.Count > 0
+            && !need.Roles.Exists(r => string.Equals(r, npc.Role, StringComparison.OrdinalIgnoreCase))) return false;
+        if (need.Properties == null) return true;
+        foreach (var (key, bound) in need.Properties)
+        {
+            float v = npc.Properties != null && npc.Properties.TryGetValue(key, out var x) ? x : 0.5f;
+            if (!bound.Contains(v)) return false;
+            if (bound.Min.HasValue && Lowers(current, key, v)) return false;
+        }
+        return true;
+    }
+
+
+    /// <summary>
+    /// Whether the storylet's postconditions lower <paramref name="property"/> from
+    /// <paramref name="current"/>: a negative delta, or an assignment below it
+    /// (parsed as StoryletSelector.ApplyPostconditions does).
+    /// </summary>
+    public static bool Lowers(StoryletDefinition storylet, string property, float current)
+    {
+        if (storylet?.Postconditions == null || !storylet.Postconditions.TryGetValue(property, out var expr)
+            || string.IsNullOrEmpty(expr)) return false;
+        if (expr.StartsWith("="))
+            return float.TryParse(expr.AsSpan(1), NumberStyles.Float, CultureInfo.InvariantCulture, out var set)
+                   && set < current;
+        return float.TryParse(expr, NumberStyles.Float, CultureInfo.InvariantCulture, out var delta) && delta < 0f;
+    }
+
+
+    /// <summary>
+    /// The player said yes. Claims the NPC's open request for the player, or emits one claimed by
+    /// the player; marks the requester as known so its schedule survives depopulation.
+    /// Null if the offer no longer holds.
+    /// </summary>
+    public PlayerRequest Accept(int npcId, string type, DateTime now)
+    {
+        var npc = _manager.GetSchedule(npcId);
+        var def = _registry.Get(type);
+        if (npc == null || def == null) return null;
+        var offer = _offerOf(npc, def, now);
+        if (offer == null) return null;
+
+        DateTime deadline = now.AddMinutes(def.DeadlineGameMinutes);
+        int? poolId = _manager.InspectPool(npc.ClusterIndex, pool =>
+        {
+            int id = offer.PoolRequestId
+                     ?? pool.EmitRequest(npc.NpcId, type, offer.DeliverLocationId, 0.5f, deadline, "player", now);
+            return pool.ClaimRequest(id, InteractionPool.PlayerClaimerId) ? id : (int?)null;
+        });
+
+        _manager.MarkPlayerContact(npc);
+        Trace(_dc, $"player accepted {type} from npc={npcId}, pool request {poolId?.ToString() ?? "none"}, "
+                   + $"pickup {offer.PickupLocationId}, deliver {offer.DeliverLocationId}, deadline {deadline:HH:mm}");
+        return new PlayerRequest(type, npcId, npc.ClusterIndex, poolId,
+            offer.PickupLocationId, offer.PickupPosition, offer.DeliverLocationId, offer.DeliverPosition,
+            now, deadline);
+    }
+
+
+    /// <summary>"Not now": nothing for a low-stakes request; the NPC does not ask again for a while.</summary>
+    public void Decline(int npcId, string type, DateTime now)
+    {
+        _declined[(npcId, type)] = now;
+        var def = _registry.Get(type);
+        if (def?.OnDecline != null) _apply(npcId, def.OnDecline, now);
+    }
+
+
+    /// <summary>
+    /// Delivered: the success outcome on the requester (help, its properties, the favour), and the
+    /// request's signal if its pool entry still exists. Works on a kept schedule whose cluster is
+    /// not populated. False if the requester's schedule is gone.
+    /// </summary>
+    public bool Complete(PlayerRequest request, DateTime now)
+    {
+        var def = _registry.Get(request.Type);
+        if (!_apply(request.RequesterId, def?.OnSuccess, now)) return false;
+        _manager.InspectPool(request.ClusterIndex, pool =>
+        {
+            if (request.PoolRequestId is int id && pool.Requests.TryGetValue(id, out var r)
+                && r.RequesterId == request.RequesterId && r.Type == request.Type
+                && r.ClaimerId == InteractionPool.PlayerClaimerId)
+                pool.EmitSignal(id, "request_fulfilled", InteractionPool.PlayerClaimerId, now);
+            return 0;
+        });
+        Trace(_dc, $"player fulfilled {request.Type} for npc={request.RequesterId}");
+        return true;
+    }
+
+
+    /// <summary>Deadline passed or given up: the fail outcome, no favour.</summary>
+    public bool Fail(PlayerRequest request, DateTime now)
+    {
+        var def = _registry.Get(request.Type);
+        bool ok = _apply(request.RequesterId, def?.OnFail, now);
+        Trace(_dc, $"player failed {request.Type} for npc={request.RequesterId}");
+        return ok;
+    }
+
+
+    private bool _apply(int npcId, PlayerRequestOutcome outcome, DateTime now)
+    {
+        var npc = _manager.GetSchedule(npcId);
+        if (npc == null)
+        {
+            Warning(_dc, $"Player request outcome for npc={npcId}, which has no schedule; nothing changed.");
+            return false;
+        }
+        if (outcome == null) return true;
+        if (!string.IsNullOrEmpty(outcome.Interaction))
+            _manager.ApplyPlayerInteraction(npcId, outcome.Interaction, now);
+        if (outcome.RequesterProperties != null)
+        {
+            npc.Properties ??= new Dictionary<string, float>();
+            foreach (var (key, delta) in outcome.RequesterProperties)
+            {
+                float v = npc.Properties.TryGetValue(key, out var x) ? x : 0.5f;
+                npc.Properties[key] = Math.Clamp(v + delta, 0f, 1f);
+            }
+        }
+        if (outcome.Favour) PlayerFavours.Add(npc, PlayerFavours.Done);
+        _manager.MarkPlayerContact(npc);
+        return true;
+    }
+}

@@ -24,7 +24,39 @@ public static class TaleRegistryLoader
         I.Register<InteractionTypeRegistry>(() => new InteractionTypeRegistry());
         I.Register<RelationshipTierRegistry>(() => new RelationshipTierRegistry());
         I.Register<GroupTypeRegistry>(() => new GroupTypeRegistry());
+        I.Register<PlayerRequestRegistry>(_loadPlayerRequests);
         Trace("TALE: RoleRegistry, InteractionTypeRegistry, RelationshipTierRegistry, and GroupTypeRegistry registered.");
+    }
+
+
+    /**
+     * TALE S3-a: the request types the player can answer. A declared resource read through
+     * engine.Assets on first use, not part of the Mix config: an include in nogame.json would
+     * make every scenario bake look stale (Chushi checks nogame.json's timestamp) and cost each
+     * machine an hour of re-baking scenarios that never read this file.
+     */
+    public const string PlayerRequestsResource = "nogame.player-requests.json";
+
+    private static PlayerRequestRegistry _loadPlayerRequests()
+    {
+        var registry = new PlayerRequestRegistry();
+        try
+        {
+            using var stream = engine.Assets.Open(PlayerRequestsResource);
+            if (stream == null)
+            {
+                Warning($"TALE: {PlayerRequestsResource} not found; NPCs will ask the player nothing.");
+                return registry;
+            }
+            using var reader = new System.IO.StreamReader(stream);
+            registry.LoadFrom(JsonNode.Parse(reader.ReadToEnd()));
+            Trace($"TALE: Loaded {registry.InOrder.Count} player request types.");
+        }
+        catch (System.Exception e)
+        {
+            Warning($"TALE: could not load {PlayerRequestsResource}; NPCs will ask the player nothing: {e.Message}");
+        }
+        return registry;
     }
 
 

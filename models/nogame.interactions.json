@@ -231,5 +231,32 @@
         "trustDelta": 0.08,
         "targetFact": "drove_me"
       }
+    },
+    {
+      "id": "encourage",
+      "displayName": "Encouragement (player)",
+      "trustDelta": 0.03,
+      "category": "positive",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.03,
+        "cooldownMinutes": 60,
+        "repeatScale": 0.25
+      }
+    },
+    {
+      "id": "let_down",
+      "displayName": "Let down (player)",
+      "trustDelta": -0.05,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": -0.05,
+        "targetFact": "let_me_down"
+      }
     }
   ]
