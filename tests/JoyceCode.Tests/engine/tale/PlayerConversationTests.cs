@@ -196,7 +196,7 @@ public class PlayerConversationTests
 
 
     [Fact]
-    public void MerchantScript_OffersPayOnlyWithCash_AndHelp()
+    public void MerchantScript_OffersPayOnlyWithCash_AndEncouragement()
     {
         var merchant = Conversation("tale.role.merchant.json");
         var choices = Choices(merchant, "desperate").ToList();
@@ -206,7 +206,9 @@ public class PlayerConversationTests
         Assert.Equal("tale.pay", (string)Event(merchant, "paid")["type"]);
         Assert.Equal("pay", (string)Event(merchant, "paid")["id"]);
         Assert.Equal(20, (int)Event(merchant, "paid")["amount"]);
-        Assert.Equal("help", (string)Event(merchant, "helped")["id"]);
+        // TALE S3-b (KAR-505): a kind word is encouragement; the full help is earned by doing
+        // what an NPC asked for (owner, 2026-11-28; KAR-495).
+        Assert.Equal("encourage", (string)Event(merchant, "helped")["id"]);
         Assert.Contains(choices, c => (string)c["goto"] == "leave" && c["condition"] == null);
     }
 
