@@ -139,7 +139,7 @@ public sealed class TaleSocialRules
         DateTime reqTimeout = clock.AddMinutes(next.RequestPostcondition.TimeoutMinutes);
         int requestId = _pool.EmitRequest(
             npc.NpcId, next.RequestPostcondition.Type, location,
-            next.RequestPostcondition.Urgency, reqTimeout, next.Id);
+            next.RequestPostcondition.Urgency, reqTimeout, next.Id, clock);
         _logger.LogRequestEmitted(requestId, npc.NpcId, next.RequestPostcondition.Type,
             location, next.RequestPostcondition.Urgency,
             next.RequestPostcondition.TimeoutMinutes, next.Id, clock, day);

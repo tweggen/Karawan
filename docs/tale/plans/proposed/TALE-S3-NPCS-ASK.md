@@ -3,7 +3,7 @@
 > Stage S3 of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-441).
 > Depends on S1 and S2b (both done; S2b's live request pool is what S3 builds on). Folds in
 > KAR-495 (the player's "help" is almost unreachable in game).
-> **Status:** proposed; owner decisions D1, D2, D5 taken 2026-11-28 (§5); **review GREEN** (Fable, round 3, 2026-11-28; rounds 1–2 YELLOW, all findings worked in, §10) · **Written:**
+> **Status:** proposed; owner decisions D1, D2, D5, D7 taken 2026-11-28 (§5); S3-a gate passed; **review GREEN** (Fable, round 3, 2026-11-28; rounds 1–2 YELLOW, all findings worked in, §10) · **Written:**
 > 2026-11-28 · Line references are from `origin/master` at `078ed3b0` (still valid at `cab71a9e`).
 
 Until now only NPCs answer each other's requests. S3 lets the player answer them: an NPC
@@ -108,10 +108,10 @@ picking a line in a dialogue.
 **An offer comes from the NPC's need, not only from the pool.** Finding 8 rules out "talk to
 the requester while its pool entry is open" as the only route. So for each request type the
 player can take, S3 names the **need** behind it, with its own roles and thresholds — for
-`food_delivery`, a worker or drifter with `hunger ≥ 0.45` (above `lunch_break`'s 0.4, below
-`eat_at_home`/`eat_out`'s 0.5 and `order_food`'s 0.6, so a hungry NPC on the street asks; the
-gate in §6 decides whether that is common enough; finding 6). When the player
-talks to an NPC:
+`food_delivery`, **any NPC** with `hunger ≥ 0.35`; for **`lift_home`**, a second low-stakes type,
+any NPC **walking** (`in_transit`) with `fatigue ≥ 0.4`, picked up where it stands and driven
+home. (First draft: food from workers and drifters at 0.45 only — the S3-a gate measured 12 %,
+because hungry workers are indoors at work until evening; D7.) When the player talks to an NPC:
 
 - If the NPC has an **open, unclaimed request** of that type in the pool, the player is offered
   that request; accepting claims it **for the player** (`ClaimerId = InteractionPool.PlayerClaimerId`,
@@ -146,14 +146,24 @@ keyed by request type, so S5 can add types without code:
 {
   "food_delivery": {
     "kind": "low_stakes",
-    "need": { "roles": ["worker", "drifter"], "properties": { "hunger": { "min": 0.45 } } },
+    "need": { "properties": { "hunger": { "min": 0.35 } } },
     "quest": "delivery",
     "pickup": { "location": "social_venue", "shop_type": "Eat", "phrase": "the diner" },
     "deliver_to": "home",
     "deadline_game_minutes": 180,
-    "on_success": { "interaction": "help", "requester_properties": { "hunger": -0.5 },
-                    "favour": true },
-    "on_fail":    { "interaction": "let_down" },
+    "on_success": { "interaction": "help", "requester_properties": { "hunger": -0.5 }, "favour": true },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": null
+  },
+  "lift_home": {
+    "kind": "low_stakes",
+    "need": { "in_transit": true, "properties": { "fatigue": { "min": 0.4 } } },
+    "quest": "lift",
+    "pickup": { "location": "requester" },
+    "deliver_to": "home",
+    "deadline_game_minutes": 90,
+    "on_success": { "interaction": "help", "requester_properties": { "fatigue": -0.2 }, "favour": true },
+    "on_fail": { "interaction": "let_down" },
     "on_decline": null
   }
 }
@@ -312,6 +322,16 @@ them and the bake does not read them; the bake-identity check pins it.
 - **D5 — Money.** Recommended: **none in S3** — the player neither pays for the food nor is
   paid, and no NPC's wealth changes. Paying the player belongs to the
   economy plan (KAR-485). **Decided (owner, 2026-11-28): no money in S3.**
+- **D7 — What NPCs ask, after the gate (owner, 2026-11-28).** The S3-a gate (§6) first measured
+  **12 %** with food from workers and drifters at hunger ≥ 0.45: plenty of NPCs are outside
+  (2,300–2,900 of 4,095 at any daytime hour), but the hungry workers sit indoors at work until
+  evening. Decided: food from **any role at hunger ≥ 0.35**, plus a second low-stakes type,
+  **`lift_home`** — a walking NPC with fatigue ≥ 0.4 asks to be driven home (the roadmap lists a
+  lift among the low-stakes requests). The gate is judged **from 10:00 to 20:00 at 75 %**:
+  at 08:00–09:00 people have just woken (23 % and 55 %), and lowering thresholds for the
+  mornings would crowd the evening, where about 80 % of NPCs already ask something (KAR-503).
+  Measured: **80 %** from 10:00 to 20:00, 73 % from 08:00. The lift quest is built once (S3-c)
+  and serves S3-d's trust-gated lift too.
 - **D6 — The NPC side is unchanged.** NPC claims still emit `request_fulfilled` at claim time
   (finding 4); S3 does not touch `TaleSocialRules`' NPC path, so the bake stays byte-identical.
   Only the `EmittedAt` fix touches shared code: `EmittedAt` is read only by the debug snapshot
@@ -330,11 +350,11 @@ them and the bake does not read them; the bake-identity check pins it.
   emission time; **the bake reproduces byte for byte** (`ScenarioCompilerTests`, TALE suite).
 - **Measurement gate (S3-a, Perf):** in Ufyo (`LiveSocialPerfTests._ufyo()` builds the
   cluster, model and population; `OneGameDayInUfyo` advances a day), at each daytime game hour
-  (08–20), the share of NPCs that would offer the player something, and for 100 street points
+  (08–20), the share of NPCs that would offer the player something, and for 400 street points
   (`street_segment` locations, seeded draw) the number of **visible** offering NPCs within 100 m
   — in transit or at a `street_segment` (finding 15b); NPCs indoors cannot be talked to.
-  **Gate: at least one visible offering NPC within 100 m of a street point in 80 % of the
-  samples.** It is a `Perf`-tagged test (CI excludes Perf), run by hand; its numbers go into the
+  **Gate (D7): at least one visible offering NPC within 100 m of a street point in 75 % of the
+  samples from 10:00 to 20:00** — passed at 80 % (73 % over 08–20). It is a `Perf`-tagged test (CI excludes Perf), run by hand; its numbers go into the
   status-log fragment. If it fails, tune `need.properties` (or add a second
   low-stakes type) before S3-b and S3-c start. The roadmap's 4–5 opportunities within 100 m
   (§8 Q4) is S5's target, not S3's; the number tells S5 how far it is.

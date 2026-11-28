@@ -1,0 +1,24 @@
+{
+  "food_delivery": {
+    "kind": "low_stakes",
+    "need": { "properties": { "hunger": { "min": 0.35 } } },
+    "quest": "delivery",
+    "pickup": { "location": "social_venue", "shop_type": "Eat", "phrase": "the diner" },
+    "deliver_to": "home",
+    "deadline_game_minutes": 180,
+    "on_success": { "interaction": "help", "requester_properties": { "hunger": -0.5 }, "favour": true },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": null
+  },
+  "lift_home": {
+    "kind": "low_stakes",
+    "need": { "in_transit": true, "properties": { "fatigue": { "min": 0.4 } } },
+    "quest": "lift",
+    "pickup": { "location": "requester" },
+    "deliver_to": "home",
+    "deadline_game_minutes": 90,
+    "on_success": { "interaction": "help", "requester_properties": { "fatigue": -0.2 }, "favour": true },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": null
+  }
+}
