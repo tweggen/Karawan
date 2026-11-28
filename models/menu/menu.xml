@@ -111,6 +111,9 @@
                         <if test='{return not followed}'>
                             <option color='#aaaaaa' height='20' onClick='questlog:followQuest(id); jt:refresh("pausemenu","menuQuestLog")'>Follow</option>
                         </if>
+                        <if test='{return canGiveUp}'>
+                            <option color='#cc8888' height='20' onClick='questlog:giveUpQuest(id); jt:refresh("pausemenu","menuQuestLog")'>Give up</option>
+                        </if>
                     </if>
                 </hmenu>
             </for>

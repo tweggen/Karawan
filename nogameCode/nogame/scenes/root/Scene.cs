@@ -49,6 +49,7 @@ public class Scene : AModule, IScene, IInputPart
         new SharedModule<nogame.modules.story.Narration>(),
         new SharedModule<nogame.quests.Taxi.TaxiNpcSpawnerModule>(),
         new SharedModule<nogame.quests.HelloFishmonger.HelloFishmongerModule>(),
+        new SharedModule<nogame.quests.Request.RequestQuestModule>(),
         new SharedModule<nogame.modules.tale.TaleModule>(),
         new SharedModule<builtin.controllers.InputController>(),
         new SharedModule<InputEventPipeline>(),

@@ -1,0 +1,98 @@
+using System;
+using engine;
+using engine.behave;
+using engine.behave.strategies;
+using engine.world.components;
+using static engine.Logger;
+
+namespace nogame.quests.Request;
+
+/**
+ * TALE S3-c (KAR-506): a request the player accepted - to the pickup, then to the delivery
+ * point. Reaching it completes the request (help, the requester's needs, a favour); the
+ * deadline passing, or giving up in the quest log, fails it (let_down) and ends the quest
+ * with isSuccess: false. Ends exactly once (latch).
+ */
+public class RequestQuestStrategy : AOneOfStrategy
+{
+    private static readonly engine.Dc _dc = engine.Dc.TaleSocial;
+
+    private readonly string _startPhase;
+    private bool _ended;
+    private float _sinceCheck;
+
+
+    public override string GetStartStrategy() => _startPhase;
+
+
+    public RequestQuestStrategy(in RequestQuestData data)
+    {
+        _startPhase = RequestQuestRules.PhaseName(data.Phase);
+        var pickupIcon = data.Type == "food_delivery" ? MapIcon.IconCode.Eat : MapIcon.IconCode.TaxiTarget;
+        Strategies = new()
+        {
+            { "pickup", new GoToStrategy { Controller = this, Position = data.PickupPosition, Icon = pickupIcon } },
+            { "deliver", new GoToStrategy { Controller = this, Position = data.DeliverPosition } }
+        };
+    }
+
+
+    public override void GiveUpStrategy(IStrategyPart strategy)
+    {
+        if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
+        if (strategy == Strategies["pickup"])
+        {
+            _entity.Get<RequestQuestData>().Phase = 1;
+            TriggerStrategy("deliver");
+        }
+        else if (strategy == Strategies["deliver"])
+        {
+            _end(true);
+        }
+    }
+
+
+    /** The player gave up in the quest log (logical thread). */
+    public void GiveUp() => _end(false);
+
+
+    private void _end(bool success)
+    {
+        if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
+        _ended = true;
+        var request = _entity.Get<RequestQuestData>().ToPlayerRequest();
+        var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
+        var tm = I.Get<engine.tale.TaleManager>();
+        if (success) tm.CompletePlayerRequest(request, now);
+        else tm.FailPlayerRequest(request, now);
+        Trace(_dc, $"Request quest {request.Type} for npc={request.RequesterId} {(success ? "fulfilled" : "failed")}.");
+        TriggerStrategy(null);
+        I.Get<engine.quest.QuestFactory>().DeactivateQuest(_entity, success);
+    }
+
+
+    /* The deadline in game time, checked about once a real second on the logical thread. */
+    private void _onLogicalFrame(object sender, float dt)
+    {
+        _sinceCheck += dt;
+        if (_sinceCheck < 1f) return;
+        _sinceCheck = 0f;
+        if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
+        if (RequestQuestRules.IsOverdue(_entity.Get<RequestQuestData>(), nogame.modules.tale.TaleNarrationBindings.GameNow()))
+            _end(false);
+    }
+
+
+    public override void OnAttach(in Engine engine0, in DefaultEcs.Entity entity)
+    {
+        base.OnAttach(engine0, entity);
+        _engine.OnLogicalFrame += _onLogicalFrame;
+    }
+
+
+    public override void OnDetach(in DefaultEcs.Entity entity)
+    {
+        if (_engine != null) _engine.OnLogicalFrame -= _onLogicalFrame;
+        base.OnDetach(entity);
+    }
+}
