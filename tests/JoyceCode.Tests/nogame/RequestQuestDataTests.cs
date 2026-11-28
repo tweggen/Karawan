@@ -1,0 +1,65 @@
+using System;
+using System.Numerics;
+using System.Text.Json;
+using engine.tale;
+using nogame.quests.Request;
+using Xunit;
+
+namespace JoyceCode.Tests.nogame;
+
+/**
+ * KAR-506 (TALE S3-c): a request quest saves everything it needs and rebuilds the engine's
+ * PlayerRequest after a load - no pool, no spatial model, no populated cluster.
+ */
+public class RequestQuestDataTests
+{
+    private static readonly DateTime T0 = new(2000, 1, 2, 12, 0, 0);
+
+    private static PlayerRequest Request(int? poolId) => new("food_delivery", 20481, 5, poolId,
+        2, new Vector3(50, 1, 3), 1, new Vector3(-4, 2, 9), T0, T0.AddMinutes(180));
+
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(null)]
+    public void ThePlayerRequest_SurvivesTheQuestData(int? poolId)
+    {
+        var r = Request(poolId);
+        Assert.Equal(r, RequestQuestData.From(r).ToPlayerRequest());
+        Assert.Equal(0, RequestQuestData.From(r).Phase);
+    }
+
+
+    [Fact]
+    public void TheQuestData_SurvivesASaveAndLoad_WithItsPhase()
+    {
+        var data = RequestQuestData.From(Request(7));
+        data.Phase = 1;
+        var options = new JsonSerializerOptions { IncludeFields = true };
+
+        var back = JsonSerializer.Deserialize<RequestQuestData>(JsonSerializer.Serialize(data, options), options);
+
+        Assert.Equal(data.ToPlayerRequest(), back.ToPlayerRequest());
+        Assert.Equal(1, back.Phase);
+        Assert.Equal("deliver", RequestQuestRules.PhaseName(back.Phase));
+        Assert.Equal("pickup", RequestQuestRules.PhaseName(0));
+    }
+
+
+    [Fact]
+    public void TheQuestFails_OnlyOnceTheDeadlinePassed()
+    {
+        var data = RequestQuestData.From(Request(null));
+        Assert.False(RequestQuestRules.IsOverdue(data, T0.AddMinutes(179)));
+        Assert.True(RequestQuestRules.IsOverdue(data, T0.AddMinutes(180)));
+    }
+
+
+    [Fact]
+    public void EachRequestType_HasATitle()
+    {
+        Assert.Equal("Food delivery", RequestQuestRules.TitleOf("food_delivery"));
+        Assert.Equal("A lift home", RequestQuestRules.TitleOf("lift_home"));
+        Assert.Equal("A favour", RequestQuestRules.TitleOf("something_new"));
+    }
+}

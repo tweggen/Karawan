@@ -156,6 +156,40 @@ public static class NarrationBindings
                 });
             });
 
+        /*
+         * TALE S3-c (KAR-506): a request an NPC made of the player (food delivery, a lift).
+         * The accepted PlayerRequest waits in RequestQuestModule; take it before any await.
+         */
+        questFactory.RegisterQuest(nogame.quests.Request.RequestQuestRules.QuestId,
+            async (engine, eQuest) =>
+            {
+                var module = (nogame.quests.Request.RequestQuestModule)
+                    I.Get<ModuleFactory>().FindModule(typeof(nogame.quests.Request.RequestQuestModule), false);
+                var request = module?.TakePending();
+                if (request == null)
+                {
+                    Warning("NarrationBindings: request quest triggered without an accepted request.");
+                    return;
+                }
+
+                await engine.TaskMainThread(() =>
+                {
+                    var data = nogame.quests.Request.RequestQuestData.From(request);
+                    eQuest.Set(new engine.quest.components.QuestInfo
+                    {
+                        QuestId = nogame.quests.Request.RequestQuestRules.QuestId,
+                        Title = nogame.quests.Request.RequestQuestRules.TitleOf(request.Type),
+                        ShortDescription = nogame.quests.Request.RequestQuestRules.DescriptionOf(request.Type),
+                        LongDescription = nogame.quests.Request.RequestQuestRules.DescriptionOf(request.Type)
+                    });
+                    eQuest.Set(data);
+                    eQuest.Set(new engine.world.components.Creator(
+                        I.Get<engine.world.CreatorRegistry>().FindCreatorId(module.QuestCreator)));
+                    eQuest.Set(new engine.behave.components.Strategy(
+                        new nogame.quests.Request.RequestQuestStrategy(data)));
+                });
+            });
+
         questFactory.RegisterQuest("nogame.quests.Taxi.Quest",
             async (engine, eQuest) =>
             {

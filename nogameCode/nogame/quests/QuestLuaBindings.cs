@@ -26,6 +26,8 @@ public class QuestLuaBindings
             dictQuest.Add("description", cQuestInfo.ShortDescription ?? "");
             dictQuest.Add("active", cQuestInfo.IsActive);
             dictQuest.Add("followed", satnavService != null && satnavService.IsFollowed(eQuest));
+            // TALE S3-c: only request quests can be given up.
+            dictQuest.Add("canGiveUp", cQuestInfo.QuestId == nogame.quests.Request.RequestQuestRules.QuestId);
             listOfQuests.Add(dictQuest);
         }
 
@@ -36,6 +38,20 @@ public class QuestLuaBindings
     public void followQuest(string questId)
     {
         I.Get<ISatnavService>().FollowQuest(questId);
+    }
+
+
+    /// <summary>TALE S3-c: give up a request quest; it fails (let_down, "Missed").</summary>
+    public void giveUpQuest(string questId)
+    {
+        if (questId != nogame.quests.Request.RequestQuestRules.QuestId) return;
+        var engine = I.Get<Engine>();
+        engine.QueueMainThreadAction(() =>
+        {
+            var module = (nogame.quests.Request.RequestQuestModule)
+                I.Get<ModuleFactory>().FindModule(typeof(nogame.quests.Request.RequestQuestModule), false);
+            module?.GiveUp();
+        });
     }
 
 
