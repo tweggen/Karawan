@@ -169,11 +169,26 @@ public class SegmentNavigator : INavigator
     }
 
 
+    /*
+     * KAR-509: two consecutive waypoints at one position - an NPC standing on the lane end its
+     * route starts with, a destination on the last lane end - make a segment of length 0.
+     * Dividing by it made the walker's position and orientation NaN for good. A segment that
+     * short keeps the previous direction, and the walker stands at its end.
+     */
+    private const float MinSegmentLength = 0.0001f;
+
     private void _prepareSegment(float relativePosition = 0)
     {
         _vForward = (_b.Position - _a.Position);
-        _distance = (_b.Position - _a.Position).Length();
-        _vuForward = _vForward / _distance;
+        _distance = _vForward.Length();
+        if (_distance >= MinSegmentLength)
+        {
+            _vuForward = _vForward / _distance;
+        }
+        else if (!float.IsFinite(_vuForward.X) || _vuForward.LengthSquared() < 0.5f)
+        {
+            _vuForward = Vector3.UnitX;
+        }
         _absolutePos = relativePosition * _distance;
     }
 
@@ -298,7 +313,7 @@ public class SegmentNavigator : INavigator
          * Save for navigation.
          */
 
-        float relativePos = _absolutePos / _distance;
+        float relativePos = _distance >= MinSegmentLength ? _absolutePos / _distance : 1f;
         _vPosition = _a.Position + (_b.Position - _a.Position) * relativePos;
         _qOrientation = Quaternion.CreateFromRotationMatrix(
             Matrix4x4.CreateWorld(
