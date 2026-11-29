@@ -6,7 +6,11 @@ terrain-following city work.
 history document — every fix is written up there as §7a … §7z, with the measurements that
 drove it. This file is only *what is still wrong* and *what to do about it*.
 
-**Last updated:** 2026-11-29 (KAR-510: the September work below reached master, and **the width
+**Last updated:** 2026-11-29 (KAR-512: the block floor's collider is built from the drawn cap's
+triangles, so the walker stands on the drawn pavement like NPCs — before, the convex hulls'
+upper envelope floated above it by more than 0.3 m at 17 % of pavement points, up to 12 m; 39 of
+54 556 points show a fold in the drawn cap itself, open).
+**Also 2026-11-29** (KAR-510: the September work below reached master, and **the width
 floor is 2.5 m** by owner decision, closing "the four ribbons between 2.0 and 2.5 m" — flag on
 27 pieces refused, 25 842 buildings, thinnest 2.56 m; flag off unchanged; STREETS-3D-TOPOLOGY
 §7z.11).
