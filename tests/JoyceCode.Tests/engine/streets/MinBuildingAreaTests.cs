@@ -562,9 +562,20 @@ public class MinBuildingAreaTests
     {
         Assert.Equal(10f, MetaGen.MinBuildingArea);
 
-        Assert.True(QuarterGenerator.CanCarryABuilding(_rect(40, 25)),
+        /*
+         * Exactly 1000 units (10.00 m²), at least 3.1 m across. Since the width floor went to
+         * 2.5 m (KAR-510) no rectangle on the decimetre grid can be both: 1000 has no factor
+         * pair above 25 x 40, and a 2.5 m strip is refused by the (exclusive) width term. So
+         * 3.2 x 3.1 m (992) with a 0.08 m² gable on top.
+         */
+        var exactlyTen = new List<IntPoint>
+        {
+            new(0, 0), new(32, 0), new(32, 31), new(24, 31), new(16, 32), new(8, 31), new(0, 31)
+        };
+        Assert.Equal(1000.0, Math.Abs(Clipper.Area(exactlyTen)));
+        Assert.True(QuarterGenerator.CanCarryABuilding(exactlyTen),
             "exactly ten square metres has to be enough");
-        Assert.False(QuarterGenerator.CanCarryABuilding(_rect(40, 24)),
+        Assert.False(QuarterGenerator.CanCarryABuilding(_rect(32, 30)),
             "nine point six square metres has to be refused");
 
         /*

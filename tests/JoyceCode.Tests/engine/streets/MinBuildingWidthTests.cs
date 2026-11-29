@@ -333,27 +333,24 @@ public class MinBuildingWidthTests
      * building the owner's area rule permits - which is why the number is 2 and why moving
      * it upward is not a free tightening.
      */
+    /* Measured on CI (the reference: this population drifts by a few on some machines, KAR-461). */
+    private const int SliverCountBelow275 = 19;
+    private const int SliverCountBelow300 = 49;
+
     [Fact]
     public void TheSliverPopulationEndsWhereTheFloorIs()
     {
         var t = World(true).SurvivingThickness;
 
-        Assert.Equal(0, t.Count(x => x < 2.00));
-        Assert.Equal(2, t.Count(x => x < 2.25));
-        Assert.Equal(4, t.Count(x => x < 2.50));
-        Assert.Equal(23, t.Count(x => x < 2.75));
-        Assert.Equal(53, t.Count(x => x < 3.00));
-
         /*
-         * The cliff, as a statement rather than as five numbers: the quarter metre above
-         * 2.5 holds several times what the whole half metre below it does.
+         * KAR-510: the floor now sits at the natural break (owner, 2026-11-29). In September,
+         * at a 2 m floor, 2 buildings stood under 2.25 m and 4 under 2.5 m - the ribbons - and
+         * the quarter metre above 2.5 held several times that. At 2.5 m nothing stands below
+         * the floor, and what stands just above it is the start of the compact population.
          */
-        int belowTheBreak = t.Count(x => x < 2.50);
-        int theQuarterAbove = t.Count(x => x < 2.75) - belowTheBreak;
-
-        Assert.True(theQuarterAbove > 4 * belowTheBreak,
-            $"{theQuarterAbove} buildings in [2.50, 2.75) is not a cliff "
-            + $"against {belowTheBreak} in [2.00, 2.50)");
+        Assert.Equal(0, t.Count(x => x < MetaGen.MinBuildingWidth));
+        Assert.Equal(SliverCountBelow275, t.Count(x => x < 2.75));
+        Assert.Equal(SliverCountBelow300, t.Count(x => x < 3.00));
     }
 
 
@@ -378,14 +375,14 @@ public class MinBuildingWidthTests
     public void TheAreaFloorAndTheWidthFloorAreIndependent()
     {
         Assert.Equal(10f, MetaGen.MinBuildingArea);
-        Assert.Equal(2f, MetaGen.MinBuildingWidth);
+        Assert.Equal(2.5f, MetaGen.MinBuildingWidth);   // owner, 2026-11-29 (KAR-510)
 
         /*
          * The reason they can be: the largest disc the width rule insists on holds
          * π·(w/2)² square metres, and that is a third of the area floor.
          */
         double disc = Math.PI * 0.25 * MetaGen.MinBuildingWidth * MetaGen.MinBuildingWidth;
-        Assert.InRange(disc, 3.0, 3.2);
+        Assert.InRange(disc, 4.9, 5.0);
         Assert.True(disc < MetaGen.MinBuildingArea);
 
         var ribbon = _rect(200, 10);
@@ -395,10 +392,10 @@ public class MinBuildingWidthTests
         Assert.False(BlockGraph.SurvivesInsetBy(ribbon, 0.5f * MetaGen.MinBuildingWidth));
         Assert.False(QuarterGenerator.CanCarryABuilding(ribbon));
 
-        var stub = _rect(22, 22);
-        Assert.InRange(Math.Abs(Clipper.Area(stub)) / 100.0, 4.8, 4.9);
+        var stub = _rect(27, 27);
+        Assert.InRange(Math.Abs(Clipper.Area(stub)) / 100.0, 7.2, 7.3);
         Assert.True(BlockGraph.SurvivesInsetBy(stub, 0.5f * MetaGen.MinBuildingWidth),
-            "a 2.2 m square has to clear the width floor");
+            "a 2.7 m square has to clear the width floor");
         Assert.False(QuarterGenerator.CanCarryABuilding(stub));
 
         /*
@@ -429,9 +426,9 @@ public class MinBuildingWidthTests
     {
         float radius = 0.5f * MetaGen.MinBuildingWidth;
 
-        Assert.False(BlockGraph.SurvivesInsetBy(_rect(2000, 19), radius));
-        Assert.False(BlockGraph.SurvivesInsetBy(_rect(2000, 20), radius));
-        Assert.True(BlockGraph.SurvivesInsetBy(_rect(2000, 21), radius));
+        Assert.False(BlockGraph.SurvivesInsetBy(_rect(2000, 24), radius));
+        Assert.False(BlockGraph.SurvivesInsetBy(_rect(2000, 25), radius));   // exactly the 2.5 m floor
+        Assert.True(BlockGraph.SurvivesInsetBy(_rect(2000, 26), radius));
 
         /*
          * A polygon that encloses nothing at all is refused by the same expression rather
@@ -464,9 +461,10 @@ public class MinBuildingWidthTests
     [Fact]
     public void TheInsetIsTheEstatesOwnMitreAndTheJoinTypeDecides()
     {
-        var dart = new List<IntPoint> { new(0, 0), new(30, 25), new(60, 0), new(30, 60) };
+        // Re-cut for the 2.5 m floor (KAR-510): the old 10.5 m² dart vanishes under either join at 1.25 m.
+        var dart = new List<IntPoint> { new(0, 0), new(30, 21), new(60, 0), new(30, 63) };
 
-        Assert.InRange(Math.Abs(Clipper.Area(dart)) / 100.0, 10.4, 10.6);
+        Assert.InRange(Math.Abs(Clipper.Area(dart)) / 100.0, 12.5, 12.7);
         Assert.True(Math.Abs(Clipper.Area(dart)) >= 100.0 * MetaGen.MinBuildingArea,
             "the dart has to clear the area floor, or this measures the wrong term");
 

@@ -126,8 +126,12 @@ public class MetaGen
      * 206 m perimeter), and immediately above them begins the run of perfectly good compact
      * triangles that sit exactly on MinBuildingArea - an equilateral triangle of 10 m² is
      * 2.77 m thick, so anything much over 2.5 would start refusing the smallest building
-     * the owner's own area rule permits. Two metres is the derived number and is safely
-     * below that; moving it is an owner decision.
+     * the owner's own area rule permits. Two metres was the derived number and safely
+     * below that; moving it was left to the owner.
+     *
+     * ⚠️ OWNER DECISION 2026-11-29 (KAR-510): 2.5 m, at the natural break - the four ribbons
+     * between 2.0 and 2.5 m go too. Still below the 2.77 m of the smallest equilateral
+     * building the area floor allows, so no compact 10 m² building is refused by width.
      *
      * The instrument is NOT minHouseSide. A polygon's shortest SIDE is short at a mitred
      * corner as often as on a sliver - 1442 flag-off and 921 flag-on BUILDINGS still have a
@@ -137,7 +141,7 @@ public class MetaGen
      * streets.generation.BlockGraph.SurvivesInsetBy, which is §7x's half-width expression
      * at one radius.
      */
-    public static float MinBuildingWidth = 2f;
+    public static float MinBuildingWidth = 2.5f;
 
     public Vector3 MaxPos;
     public Vector3 MinPos;
