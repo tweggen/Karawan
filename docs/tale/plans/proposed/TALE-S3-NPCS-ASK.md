@@ -332,6 +332,13 @@ them and the bake does not read them; the bake-identity check pins it.
   mornings would crowd the evening, where about 80 % of NPCs already ask something (KAR-503).
   Measured: **80 %** from 10:00 to 20:00, 73 % from 08:00. The lift quest is built once (S3-c)
   and serves S3-d's trust-gated lift too.
+- **D8 — Where the trust-gated lift goes (owner, 2026-11-29).** A desperate NPC in a group
+  asks to be taken to its **group's hangout** ("my people"); one without a group, or whose
+  hangout is within walking reach, to the **nearest bar** (a "Drink" social venue) at least
+  150 m from where it stands ("a bar"). As built in S3-d: type `help_request` (the request
+  `ask_for_help` emits), workers and drifters with desperation ≥ 0.5, gate trust ≥ 0.3 or group
+  standing ≥ 0.15, 90 minutes, success `help` and anger −0.2 and a favour, decline `refused_me`
+  (−0.08) and `player_fact.favour_refused`.
 - **D6 — The NPC side is unchanged.** NPC claims still emit `request_fulfilled` at claim time
   (finding 4); S3 does not touch `TaleSocialRules`' NPC path, so the bake stays byte-identical.
   Only the `EmittedAt` fix touches shared code: `EmittedAt` is read only by the debug snapshot

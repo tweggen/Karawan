@@ -174,16 +174,20 @@ names the pickup, e.g. "the diner") — what the NPC would ask, reset to empty �
 | `need.roles` | roles that have the need; none: any |
 | `need.properties` | `{ "<property>": { "min": …, "max": … } }` on the NPC's current state; an NPC in a storylet that lowers a `min` property (eating) does not ask |
 | `need.in_transit` | only an NPC on its way somewhere |
+| `need.desperation` | `{ "min": … }` on the computed desperation (hunger, wealth, anger, health) |
+| `gate.trust_min`, `gate.group_standing_min` | (`trust_gated`) the NPC asks only if it trusts the player that much, or its group's standing is that high |
 | `quest` | the quest kind (`delivery`, `lift`) |
 | `pickup.location` | a SpatialModel location type searched from the requester's home (food shops are `social_venue`), or `requester` (where it stands) |
 | `pickup.shop_type`, `pickup.phrase` | shop type filter; how the NPC names the place |
-| `deliver_to` | `home` |
+| `deliver_to` | `home`, or `hangout_or_bar`: the group's hangout, else the nearest "Drink" social venue, at least `deliver_min_distance` (150 m) from the pickup |
 | `deadline_game_minutes` | after acceptance |
 | `on_success`, `on_fail`, `on_decline` | `interaction` applied to the requester, `requester_properties` added (clamped), `favour` |
 
-Shipped: `food_delivery` (hunger ≥ 0.35, diner, 180 min, `help`, hunger −0.5, favour; fail
+Shipped: `help_request` (trust-gated: workers and drifters with desperation ≥ 0.5, trust ≥ 0.3
+or group standing ≥ 0.15; a lift to the hangout or a bar, 90 min, `help`, anger −0.2, favour;
+declining applies `refused_me` −0.08 and sets `player_fact.favour_refused`), `food_delivery` (hunger ≥ 0.35, diner, 180 min, `help`, hunger −0.5, favour; fail
 `let_down`) and `lift_home` (walking, fatigue ≥ 0.4, 90 min, `help`, fatigue −0.2, favour).
-New player-only interaction ids: `encourage` (+0.03, 60 min, ×0.25 — the desperate merchant's
+New player-only interaction ids: `refused_me` (−0.08), `encourage` (+0.03, 60 min, ×0.25 — the desperate merchant's
 "put in a word") and `let_down` (−0.05, `let_me_down`).
 
 ## NPC Roles

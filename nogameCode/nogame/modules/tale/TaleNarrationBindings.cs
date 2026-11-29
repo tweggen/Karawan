@@ -291,9 +291,11 @@ public static class TaleNarrationBindings
             CurrentOffer = offer;
             Props.Set("npc.offer.type", offer?.Type ?? "");
             Props.Set("npc.offer.pickup", offer?.PickupPhrase ?? "");
+            Props.Set("npc.offer.destination", offer?.DeliverPhrase ?? "");
             Props.Set("player.has_delivery", busy ? "true" : "false");
             _injectedKeys.Add("npc.offer.type");
             _injectedKeys.Add("npc.offer.pickup");
+            _injectedKeys.Add("npc.offer.destination");
 
             Trace($"TALE NARRATION BINDINGS: Injected props for NPC {schedule.NpcId}");
         }
