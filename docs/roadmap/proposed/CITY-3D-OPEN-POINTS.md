@@ -6,7 +6,11 @@ terrain-following city work.
 history document — every fix is written up there as §7a … §7z, with the measurements that
 drove it. This file is only *what is still wrong* and *what to do about it*.
 
-**Last updated:** 2026-09-09 (**the owner's two metre width floor**: a piece of buildable land
+**Last updated:** 2026-11-29 (KAR-510: the September work below reached master, and **the width
+floor is 2.5 m** by owner decision, closing "the four ribbons between 2.0 and 2.5 m" — flag on
+27 pieces refused, 25 842 buildings, thinnest 2.56 m; flag off unchanged; STREETS-3D-TOPOLOGY
+§7z.11).
+**Before that:** 2026-09-09 (**the owner's two metre width floor**: a piece of buildable land
 narrower than `engine.world.MetaGen.MinBuildingWidth` = 2 m gets **no building**, which closes
 §7y.6's slivers — buildings under two metres thick **0 / 14 → 0 / 0**, thinnest building
 anywhere 2.90 / 0.32 → **2.90 / 2.17 m**, at a cost of **0 and 14** buildings and **0 and 271**

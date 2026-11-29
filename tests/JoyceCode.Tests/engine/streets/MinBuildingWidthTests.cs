@@ -222,8 +222,8 @@ public class MinBuildingWidthTests
     [Theory]
     //                 buildings  thinnest lo/hi (m)
     [InlineData(false, 27387, 2.89, 2.91)]
-    [InlineData(true, 25842, 2.5, 9.9)]
-    public void NoBuildingIsUnderTwoMetresAcross(
+    [InlineData(true, 25842, 2.55, 2.57)]   // 2.56 m: the natural break, now the floor (KAR-510)
+    public void NoBuildingIsUnderTheWidthFloor(
         bool gradeSeparation, int buildings, double thinLo, double thinHi)
     {
         var m = World(gradeSeparation);
@@ -259,7 +259,7 @@ public class MinBuildingWidthTests
     [Theory]
     //                 pieces  refused for width  thickest refused lo/hi   largest area lo/hi
     [InlineData(false, 40914, 0, 0.0, 0.0, 0.0, 0.0)]
-    [InlineData(true, 38797, 27, 2.0, 2.5, 0.0, 999.0)]
+    [InlineData(true, 38797, 27, 2.45, 2.47, 166.0, 167.0)]
     public void WhatTheWidthFloorTakesAwayIsARibbonPopulation(
         bool gradeSeparation, int pieces, int refused,
         double thickestLo, double thickestHi, double largestLo, double largestHi)

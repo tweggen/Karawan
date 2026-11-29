@@ -6580,7 +6580,7 @@ makes one refused piece take the rest of its block with it.
   Its successor is `AreaAloneStillDoesNotBoundASliverAndTheSecondTermDoes` in the same file,
   which keeps the half that is about **area** — the 21 pieces the width term refuses have
   12.75 to 93.97 m² of floor, so no area threshold could have reached them — and asserts the
-  thin count at zero. `MinBuildingWidthTests.NoBuildingIsUnderTwoMetresAcross` carries the
+  thin count at zero. `MinBuildingWidthTests.NoBuildingIsUnderTheWidthFloor` carries the
   zero and the thinnest survivor.
 
 - **`MinBuildingAreaTests.World`** — everything that file counts is now the **area term**
@@ -6645,3 +6645,25 @@ against 1847, TALE 200/200.
   blocks that just lost their building become tree candidates at that density — §7x.11's item,
   reachable on a few more blocks.
 - Everything in §7y.10 that this does not reach.
+
+## §7z.11 2026-11-29: the floor moves to 2.5 m (owner decision, KAR-510)
+
+The four commits of §7x–§7z reached master on 2026-11-29 (KAR-510), three months after they
+were written, with the first item of §7z.10 decided: **the width floor is 2.5 m**, at the
+natural break. Measured on CI, the reference — this machine's street counts drift by a few
+(KAR-461), the flat city's do not differ on CI from September:
+
+- flag on: **27 pieces refused for width** (was 21 at 2 m), the thickest refused 2.463 m, the
+  largest 166.4 m² of floor; **25 842 buildings** (was 25 846), 25 008 pieces carrying one;
+  the **thinnest building is now 2.560 m** — exactly the compact population §7z.1 put the break
+  at, so no compact 10 m² building is refused by width. Blocks tagged `estateTooSmall`: 852.
+- flag off: unchanged — no piece of buildable land in the flat city is under 2.5 m across
+  either (27 387 buildings, thinnest 2.90 m).
+- The equilateral 10 m² triangle is 2.77 m thick, still above the floor; the area term and the
+  width term stay independent (the width floor's disc is now 4.9 m², half the area floor).
+
+The fixtures of §7z that sat on the old boundary were re-cut: the exclusive boundary strips are
+2.4 / 2.5 / 2.6 m; the dart that separates a mitred from a round inset is
+(0,0)–(30,21)–(60,0)–(30,63), 12.6 m²; the inclusive 10 m² area fixture is 3.2 × 3.1 m with a
+0.08 m² gable, because no rectangle on the decimetre grid is both exactly 10 m² and wider than
+2.5 m. `NoBuildingIsUnderTwoMetresAcross` became `NoBuildingIsUnderTheWidthFloor`.

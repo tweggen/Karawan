@@ -510,7 +510,7 @@ public class MinBuildingAreaTests
      *      Assert.Equal(thin, m.Thin.Count);
      *      Assert.InRange(2.0 * m.Thin.Min(t => t.HalfWidth), thinnestLo, thinnestHi);
      *
-     * The successor is MinBuildingWidthTests.NoBuildingIsUnderTwoMetresAcross, which carries
+     * The successor is MinBuildingWidthTests.NoBuildingIsUnderTheWidthFloor, which carries
      * the zero and the thinnest survivor there is.
      */
     [Theory]
