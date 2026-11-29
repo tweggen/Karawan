@@ -248,6 +248,10 @@ public class Narration : AModule, IInputPart
         }
 
         _currentResult = result;
+
+        // A select key still held from before this node (the E that opened the conversation,
+        // auto-repeat) must be let go before it can choose here.
+        _selectGate.OnShown(_nowSeconds());
         _prepareSentence();
 
         string strContent = result.Text;
@@ -298,8 +302,32 @@ public class Narration : AModule, IInputPart
 
     #region Input
 
+    /*
+     * KAR-511: one press of E opened a conversation AND chose in it. E opens a conversation as
+     * <interact> (ANearbyBehavior); this handler took <interact> - and the raw "e" - as "select",
+     * so the same press, or its auto-repeat, advanced the first line or picked option 1 of a
+     * menu before it could be read ("I'll get it." on a request NPC). A select now counts only
+     * after the key was released since the node appeared. The held state is tracked even while
+     * no narration runs, because the opening press arrives before the runner exists.
+     */
+    private readonly NarrationSelectGate _selectGate = new();
+
+    private static double _nowSeconds() =>
+        System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+
+    private static bool _isSelectKey(Event ev) =>
+        ((ev.Type == Event.INPUT_BUTTON_PRESSED || ev.Type == Event.INPUT_BUTTON_RELEASED) && ev.Code == "<interact>")
+        || ((ev.Type == Event.INPUT_KEY_PRESSED || ev.Type == Event.INPUT_KEY_RELEASED) && (ev.Code == " " || ev.Code == "(enter)"));
+
+
     public void InputPartOnInputEvent(Event ev)
     {
+        if (_isSelectKey(ev))
+        {
+            bool released = ev.Type == Event.INPUT_BUTTON_RELEASED || ev.Type == Event.INPUT_KEY_RELEASED;
+            _selectGate.OnSelectKey(!released);
+        }
+
         var manager = M<NarrationManager>();
         if (manager.IsIdle() || manager.ActiveRunner == null)
         {
@@ -332,7 +360,6 @@ public class Narration : AModule, IInputPart
             {
                 case " ":
                 case "(enter)":
-                case "e":
                     doSelect = true;
                     break;
                 case "(cursorup)":
@@ -356,6 +383,12 @@ public class Narration : AModule, IInputPart
 
                     break;
             }
+        }
+
+        if (doSelect && !_selectGate.TrySelect(_nowSeconds()))
+        {
+            ev.IsHandled = true;   // held over from before this node: swallow, do not choose
+            doSelect = false;
         }
 
         if (doSelect)
