@@ -28,6 +28,24 @@ public class EmissionContext
 
 
 
+/// <summary>Helpers of the subscription manager that are testable on their own.</summary>
+public static class SubscriptionDistances
+{
+    /// <summary>
+    /// KAR-509: order two subscriber distances, nearest first. A non-finite distance (NaN, an
+    /// NPC with a broken pose) counts as infinitely far. Single.Sign(NaN) threw
+    /// ArithmeticException out of the event dispatch; CompareTo on sanitised values is also a
+    /// consistent order, so List.Sort cannot report an inconsistent comparer.
+    /// </summary>
+    public static int Compare(float a, float b)
+    {
+        if (!float.IsFinite(a)) a = Single.MaxValue;
+        if (!float.IsFinite(b)) b = Single.MaxValue;
+        return a.CompareTo(b);
+    }
+}
+
+
 class SubscriberEntry : IComparable<SubscriberEntry>
 {
     public string Path;
@@ -347,7 +365,7 @@ public class SubscriptionManager
             {
                 float distA = a.DistanceFunc != null ? a.DistanceFunc(ev, ectx) : Single.MaxValue;
                 float distB = b.DistanceFunc != null ? b.DistanceFunc(ev, ectx) : Single.MaxValue;
-                return Single.Sign(distA - distB);
+                return SubscriptionDistances.Compare(distA, distB);
             });
         }
         listSubscribers.ForEach(sub => listActions.Add(sub.Handler));

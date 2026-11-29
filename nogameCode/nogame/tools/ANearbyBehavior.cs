@@ -22,6 +22,9 @@ public abstract class ANearbyBehavior : ABehavior
     public DefaultEcs.Entity EPOI;
     private DefaultEcs.Entity _eActionMarker;
     private bool _mayConverse = true;
+    private bool _warnedNonFinite = false;
+
+    private static bool _isFinite(in Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
 
     // --- Static registry for best-candidate selection ---
     private static readonly HashSet<ANearbyBehavior> _inRangeSet = new();
@@ -59,6 +62,23 @@ public abstract class ANearbyBehavior : ABehavior
         if (!EPOI.IsAlive || !EPOI.Has<Transform3ToWorld>()) return Single.MaxValue;
 
         Vector3 npcPos = EPOI.Get<Transform3ToWorld>().Matrix.Translation;
+
+        /*
+         * KAR-509: an NPC whose pose went non-finite is out of reach - its NaN score made the
+         * interact event's subscriber sort throw. Say once which one it is, so the broken pose
+         * can be traced.
+         */
+        if (!_isFinite(npcPos) || !_isFinite(ectx.PlayerPos))
+        {
+            if (!_warnedNonFinite)
+            {
+                _warnedNonFinite = true;
+                Logger.Warning($"{Name}: entity {EPOI} has a non-finite world position {npcPos} " +
+                               $"(player at {ectx.PlayerPos}); it cannot be talked to.");
+            }
+            return Single.MaxValue;
+        }
+
         Vector3 toNpc = npcPos - ectx.PlayerPos;
         float distSq = toNpc.LengthSquared();
 
