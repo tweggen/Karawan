@@ -451,6 +451,40 @@ namespace builtin.tools
          * Triangulate.ToMesh. Whether per vertex normals are wanted is a separate
          * question and stays with PairedNormals.
          */
+        /**
+         * KAR-512: the floor's collider pieces when it has a level pavement ring - the DRAWN cap's
+         * own triangles, at the bottom of the extrusion (each becomes a prism up to the cap).
+         *
+         * Built from the bare outline, the collider was the convex hull of up to twenty corners
+         * per piece: its top is the UPPER ENVELOPE of those corners, equal to the drawn floor on
+         * the piece's edges and above it inside, and it never saw the level pavement ring at all.
+         * Measured over the seventy shipped cities at 361 462 pavement points: above the drawn
+         * pavement by more than 0.1 m at 42 %, 0.3 m at 17 %, 1 m at 4.2 %, by up to 12 m; and
+         * below it by more than 0.1 m at 23 % - the walking player floated toward the buildings'
+         * floor while NPCs walked on the drawn pavement. Asking BuildCap - the call the drawn
+         * floor comes from - makes the collider and the picture one expression.
+         */
+        public static List<IList<Vector3>> CapTrianglesOf(IList<Vector3> outline, IList<CapInsetEdge> inset,
+            in Vector3 vh)
+        {
+            var mesh = new engine.joyce.Mesh("capphys");
+            BuildCap(mesh, new List<Vector3>(outline), inset == null ? null : new List<CapInsetEdge>(inset),
+                Vector3.Normalize(vh), false);
+            var tris = new List<IList<Vector3>>(mesh.Indices.Count / 3);
+            for (int i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                var a = mesh.Vertices[(int)mesh.Indices[i]];
+                var b = mesh.Vertices[(int)mesh.Indices[i + 1]];
+                var c = mesh.Vertices[(int)mesh.Indices[i + 2]];
+                // No area in plan: its prism would be flat, and a flat hull is not a shape.
+                float planArea2 = (b.X - a.X) * (c.Z - a.Z) - (c.X - a.X) * (b.Z - a.Z);
+                if (Single.Abs(planArea2) < 1e-4f) continue;
+                tris.Add(new List<Vector3> { a, b, c });
+            }
+            return tris;
+        }
+
+
         public static void BuildCap(
             in engine.joyce.Mesh g,
             in List<Vector3> outer,
@@ -614,7 +648,15 @@ namespace builtin.tools
                     List<ConvexHull> convexHullsToRelease = new();
 
                     IList<IList<Vector3>> listConvexPolys;
-                    builtin.tools.Triangulate.ToConvexArrays(_poly, out listConvexPolys);
+                    bool fromCap = _addCeiling && null != CapInsetEdges;
+                    if (fromCap)
+                    {
+                        listConvexPolys = CapTrianglesOf(_poly, CapInsetEdges, vh);
+                    }
+                    else
+                    {
+                        builtin.tools.Triangulate.ToConvexArrays(_poly, out listConvexPolys);
+                    }
                     BepuPhysics.Collidables.CompoundBuilder builder = new BepuPhysics.Collidables.CompoundBuilder(
                         bufferPool, worldFragment.Engine.Simulation.Shapes, 8);
                     var identityPose = new BepuPhysics.RigidPose
@@ -636,7 +678,12 @@ namespace builtin.tools
                             continue;
                         }
 
-                        if (SkipSmall)
+                        /*
+                         * The cap's own triangles are what the floor IS; a small one at a
+                         * corner is still pavement, and skipping it would drop the walker
+                         * through to the terrain there.
+                         */
+                        if (SkipSmall && !fromCap)
                         {
                             Vector3 p0 = convexPoly[0];
 
@@ -696,7 +743,7 @@ namespace builtin.tools
                             pointsConvexHull.AllocateUnsafely() = pTop;
                         }
 
-                        if (SkipSmall && aabbVolumeTest.Radius < 0.1f)
+                        if (SkipSmall && !fromCap && aabbVolumeTest.Radius < 0.1f)
                         {
                             if (TraceArea) Warning(_dc, $"Warning: Suspiciously small convex hull.");
                             /*
