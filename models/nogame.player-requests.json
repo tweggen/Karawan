@@ -1,4 +1,17 @@
 {
+  "help_request": {
+    "kind": "trust_gated",
+    "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },
+    "need": { "roles": ["worker", "drifter"], "desperation": { "min": 0.5 } },
+    "quest": "lift",
+    "pickup": { "location": "requester" },
+    "deliver_to": "hangout_or_bar",
+    "deliver_min_distance": 150,
+    "deadline_game_minutes": 90,
+    "on_success": { "interaction": "help", "requester_properties": { "anger": -0.2 }, "favour": true },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": { "interaction": "refused_me" }
+  },
   "food_delivery": {
     "kind": "low_stakes",
     "need": { "properties": { "hunger": { "min": 0.35 } } },

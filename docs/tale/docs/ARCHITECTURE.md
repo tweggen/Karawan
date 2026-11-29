@@ -499,7 +499,9 @@ player, so they are kept and saved.
 The request types the player can answer are data, `models/nogame.player-requests.json`, a
 declared resource read through `engine.Assets` (`PlayerRequestRegistry`): `food_delivery` (any
 NPC with hunger ≥ 0.35; pick up at the nearest "Eat" diner, deliver home) and `lift_home` (a
-walking NPC with fatigue ≥ 0.4; pick it up where it stands, drive it home).
+walking NPC with fatigue ≥ 0.4; pick it up where it stands, drive it home), and, trust-gated,
+`help_request` (a desperate worker or drifter who trusts the player, or whose group does, asks
+for a lift to its group's hangout or a bar; refusing costs trust).
 `TaleManager.FindPlayerOffer` offers one from the NPC's **need** or from its own open pool
 request — a pool request lives 60 game minutes, 75 real seconds, so the need is what makes
 offers reachable. An NPC's claim always wins; the player claims with

@@ -258,5 +258,18 @@
         "trustDelta": -0.05,
         "targetFact": "let_me_down"
       }
+    },
+    {
+      "id": "refused_me",
+      "displayName": "Refused a favour (player)",
+      "trustDelta": -0.08,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": -0.08,
+        "targetFact": "refused_me"
+      }
     }
   ]

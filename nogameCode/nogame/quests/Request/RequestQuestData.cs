@@ -62,6 +62,7 @@ public static class RequestQuestRules
     {
         "food_delivery" => "Food delivery",
         "lift_home" => "A lift home",
+        "help_request" => "Someone in trouble",
         _ => "A favour"
     };
 
@@ -69,6 +70,7 @@ public static class RequestQuestRules
     {
         "food_delivery" => "Pick up food at the diner and bring it to their home.",
         "lift_home" => "Pick them up and drive them home.",
+        "help_request" => "Pick them up and get them where they need to be.",
         _ => "Do what was asked."
     };
 

@@ -27,8 +27,15 @@ public class PlayerRequestDefinition
 
     public PlayerRequestPickup Pickup { get; set; }
 
-    /// <summary>Where it is delivered: "home" (the requester's home location).</summary>
+    /// <summary>
+    /// Where it is delivered: "home" (the requester's home), or "hangout_or_bar" (S3-d: its
+    /// group's hangout, else the nearest bar - a "Drink" social venue - at least
+    /// DeliverMinDistance from the pickup).
+    /// </summary>
     [JsonPropertyName("deliver_to")] public string DeliverTo { get; set; } = "home";
+
+    /// <summary>Metres a "hangout_or_bar" destination must be from the pickup; a drive, not a step.</summary>
+    [JsonPropertyName("deliver_min_distance")] public float DeliverMinDistance { get; set; } = 150f;
 
     [JsonPropertyName("deadline_game_minutes")] public float DeadlineGameMinutes { get; set; } = 180f;
 
@@ -51,6 +58,9 @@ public class PlayerRequestNeed
 
     /// <summary>True: only an NPC on its way somewhere has the need (a lift).</summary>
     [JsonPropertyName("in_transit")] public bool InTransit { get; set; }
+
+    /// <summary>S3-d: bounds on the computed desperation (StoryletSelector.ComputeDesperation).</summary>
+    public PropertyBound Desperation { get; set; }
 }
 
 

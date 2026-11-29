@@ -90,6 +90,13 @@ public class PlayerRequestsTests
             Position = new Vector3(5, 0, 0), EntryPosition = new Vector3(5, 0, 1) });
         model.Locations.Add(new Location { Id = 5, Type = "street_segment",
             Position = new Vector3(0, 0, 20), EntryPosition = new Vector3(1, 0, 20) });
+        // S3-d: two bars far enough for a lift, and a group hangout.
+        model.Locations.Add(new Location { Id = 6, Type = "social_venue", ShopType = "Drink",
+            Position = new Vector3(300, 0, 0), EntryPosition = new Vector3(300, 0, 1) });
+        model.Locations.Add(new Location { Id = 7, Type = "social_venue", ShopType = "Drink",
+            Position = new Vector3(400, 0, 0), EntryPosition = new Vector3(400, 0, 1) });
+        model.Locations.Add(new Location { Id = 8, Type = "social_venue",
+            Position = new Vector3(0, 0, 250), EntryPosition = new Vector3(0, 0, 251) });
         model.BuildIndex();
 
         if (npcs.Length == 0) npcs = new[] { ("worker", 0.5f) };
@@ -320,6 +327,103 @@ public class PlayerRequestsTests
         Assert.NotNull(tm.FindPlayerOffer(Id(0), T0.AddMinutes(121)));
         Assert.False(tm.GetSchedule(Id(0)).IsKnownToPlayer);   // a low-stakes "no" changes nothing
     }
+
+
+    #region S3-d: the trust-gated lift
+
+    /* Desperate (0.4·0.3 + 0.3·1 + 0.2·0.5 + 0.1·0.5 = 0.57), not hungry enough for food, standing still. */
+    private static void _makeDesperate(NpcSchedule npc)
+    {
+        npc.Properties["hunger"] = 0.3f;
+        npc.Properties["wealth"] = 0f;
+        npc.Properties["anger"] = 0.5f;
+        npc.Properties["health"] = 0.5f;
+    }
+
+
+    [Fact]
+    public void ADesperateStranger_DoesNotAsk_SomeoneWhoTrustsThePlayer_Does()
+    {
+        var tm = Setup(1, ("worker", 0.3f));
+        var npc = tm.GetSchedule(Id(0));
+        _makeDesperate(npc);
+        Assert.Null(tm.FindPlayerOffer(Id(0), T0));
+        Assert.Null(tm.AcceptPlayerOffer(Id(0), "help_request", T0));
+
+        tm.ApplyPlayerTrust(npc, 0.2f, T0);                   // 0.15 + 0.2 = 0.35 >= 0.3
+        var offer = tm.FindPlayerOffer(Id(0), T0);
+        Assert.NotNull(offer);
+        Assert.Equal("help_request", offer.Type);
+        Assert.Equal(6, offer.DeliverLocationId);            // the nearest bar at least 150 m away
+        Assert.Equal("a bar", offer.DeliverPhrase);
+        Assert.Equal(tm.GetWorldPosition(Id(0), T0), offer.PickupPosition);
+    }
+
+
+    [Fact]
+    public void HisGroupsStanding_OpensTheGate_AndTakesHimToTheHangout()
+    {
+        var tm = Setup(1, ("worker", 0.3f), ("worker", 0.1f));
+        var npc = tm.GetSchedule(Id(0));
+        var mate = tm.GetSchedule(Id(1));
+        _makeDesperate(npc);
+        npc.GroupId = mate.GroupId = 4;
+        tm.GetOrCreateSocialState(Cluster).Groups[4] = new RuntimeGroup
+        {
+            GroupId = 4, MemberIds = new List<int> { Id(0), Id(1) }, HangoutLocationId = 8
+        };
+        Assert.Null(tm.FindPlayerOffer(Id(0), T0));
+
+        tm.ApplyPlayerInteraction(Id(1), "help", T0);         // helping a groupmate warms the group
+        Assert.False(PlayerTrust.Knows(npc));
+        var offer = tm.FindPlayerOffer(Id(0), T0);
+        Assert.Equal("help_request", offer?.Type);
+        Assert.Equal(8, offer.DeliverLocationId);
+        Assert.Equal("my people", offer.DeliverPhrase);
+
+        // A hangout within reach on foot is no lift: the bar instead.
+        tm.GetOrCreateSocialState(Cluster).Groups[4].HangoutLocationId = 3;
+        Assert.Equal(6, tm.FindPlayerOffer(Id(0), T0)?.DeliverLocationId);
+    }
+
+
+    [Fact]
+    public void RefusingSomeoneInTrouble_CostsTrust_AndIsRemembered_ButIsNoFavourDirection()
+    {
+        var tm = Setup(1, ("worker", 0.3f));
+        var npc = tm.GetSchedule(Id(0));
+        _makeDesperate(npc);
+        tm.ApplyPlayerTrust(npc, 0.2f, T0);
+        float before = PlayerTrust.Get(npc);
+
+        tm.DeclinePlayerOffer(Id(0), "help_request", T0);
+
+        Assert.Equal(before - 0.08f, PlayerTrust.Get(npc), 3);
+        Assert.Equal(1f, npc.Properties["player_fact.refused_me"]);
+        Assert.Equal(1f, PlayerFavours.Count(npc, PlayerFavours.Refused));
+        Assert.False(PlayerFavours.HasOwed(npc));
+        Assert.Null(tm.FindPlayerOffer(Id(0), T0.AddMinutes(60)));   // quiet for a while
+    }
+
+
+    [Fact]
+    public void ALiftForSomeoneInTrouble_EndsWithHelpAndLessAnger()
+    {
+        var tm = Setup(1, ("worker", 0.3f));
+        var npc = tm.GetSchedule(Id(0));
+        _makeDesperate(npc);
+        tm.ApplyPlayerTrust(npc, 0.2f, T0);
+
+        var request = tm.AcceptPlayerOffer(Id(0), "help_request", T0);
+        Assert.Equal(6, request.DeliverLocationId);
+        Assert.True(tm.CompletePlayerRequest(request, T0.AddMinutes(20)));
+
+        Assert.Equal(0.3f, npc.Properties["anger"], 3);
+        Assert.Equal(1f, PlayerFavours.Count(npc, PlayerFavours.Done));
+        Assert.True(PlayerTrust.Get(npc) > 0.35f + 0.2f);
+    }
+
+    #endregion
 
 
     [Fact]

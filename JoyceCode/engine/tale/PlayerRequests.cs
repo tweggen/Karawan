@@ -13,7 +13,7 @@ namespace engine.tale;
 public sealed record PlayerOffer(
     int RequesterId, string Type, int? PoolRequestId,
     int PickupLocationId, Vector3 PickupPosition, string PickupPhrase,
-    int DeliverLocationId, Vector3 DeliverPosition);
+    int DeliverLocationId, Vector3 DeliverPosition, string DeliverPhrase = "home");
 
 
 /// <summary>
@@ -94,7 +94,7 @@ public class PlayerRequests
         if (npc == null) return null;
         foreach (var def in _registry.InOrder)
         {
-            if (def.IsTrustGated) continue;   // S3-d
+            if (def.IsTrustGated && !PassesGate(npc, def.Gate)) continue;
             var offer = _offerOf(npc, def, now);
             if (offer != null) return offer;
         }
@@ -136,9 +136,69 @@ public class PlayerRequests
             pickupPos = pickup.EntryPosition;
         }
 
+        var (deliver, deliverPhrase) = _destinationOf(npc, def, model, home, pickupPos);
+        if (deliver == null) return null;
+
         return new PlayerOffer(npc.NpcId, def.Type, pool.OpenRequestId,
             pickupId, pickupPos, p.Phrase,
-            home.Id, home.EntryPosition);
+            deliver.Id, deliver.EntryPosition, deliverPhrase);
+    }
+
+
+    /*
+     * Where the request ends. "home": the requester's home. "hangout_or_bar" (S3-d, owner
+     * 2026-11-29): its group's hangout, else the nearest bar ("Drink" social venue) - in both
+     * cases at least DeliverMinDistance from the pickup, so it is a drive.
+     */
+    private (Location Location, string Phrase) _destinationOf(NpcSchedule npc, PlayerRequestDefinition def,
+        SpatialModel model, Location home, Vector3 from)
+    {
+        if (def.DeliverTo != "hangout_or_bar") return (home, "home");
+        float minSq = def.DeliverMinDistance * def.DeliverMinDistance;
+
+        if (npc.GroupId >= 0)
+        {
+            var group = _manager.GetGroup(npc.ClusterIndex, npc.GroupId);
+            var hangout = group == null || group.HangoutLocationId < 0 ? null : model.GetLocation(group.HangoutLocationId);
+            if (hangout != null && _flatDistanceSq(hangout.EntryPosition, from) >= minSq)
+                return (hangout, "my people");
+        }
+
+        Location best = null;
+        float bestSq = float.MaxValue;
+        foreach (var loc in model.Locations)
+        {
+            if (loc.Type != "social_venue" || loc.ShopType != "Drink") continue;
+            float dSq = _flatDistanceSq(loc.EntryPosition, from);
+            if (dSq < minSq || dSq >= bestSq) continue;
+            best = loc;
+            bestSq = dSq;
+        }
+        return (best, "a bar");
+    }
+
+
+    private static float _flatDistanceSq(Vector3 a, Vector3 b)
+    {
+        float dx = a.X - b.X, dz = a.Z - b.Z;
+        return dx * dx + dz * dz;
+    }
+
+
+    /// <summary>
+    /// S3-d: whether the NPC trusts the player enough to ask a trust-gated favour - its own
+    /// trust at least TrustMin, or its group's standing with the player at least
+    /// GroupStandingMin. A gate with neither bound lets everyone through.
+    /// </summary>
+    public bool PassesGate(NpcSchedule npc, PlayerRequestGate gate)
+    {
+        if (gate == null || (!gate.TrustMin.HasValue && !gate.GroupStandingMin.HasValue)) return true;
+        if (gate.TrustMin.HasValue && PlayerTrust.Knows(npc) && PlayerTrust.Get(npc) >= gate.TrustMin.Value)
+            return true;
+        if (gate.GroupStandingMin.HasValue && npc.GroupId >= 0
+            && _manager.GetGroupStanding(npc.NpcId).Standing >= gate.GroupStandingMin.Value)
+            return true;
+        return false;
     }
 
 
@@ -166,6 +226,8 @@ public class PlayerRequests
         var need = def.Need;
         if (need == null) return false;
         if (need.InTransit && !npc.IsInTransit) return false;
+        if (need.Desperation != null && npc.Properties != null
+            && !need.Desperation.Contains(StoryletSelector.ComputeDesperation(npc))) return false;
         if (need.Roles != null && need.Roles.Count > 0
             && !need.Roles.Exists(r => string.Equals(r, npc.Role, StringComparison.OrdinalIgnoreCase))) return false;
         if (need.Properties == null) return true;
@@ -205,6 +267,7 @@ public class PlayerRequests
         var npc = _manager.GetSchedule(npcId);
         var def = _registry.Get(type);
         if (npc == null || def == null) return null;
+        if (def.IsTrustGated && !PassesGate(npc, def.Gate)) return null;
         var offer = _offerOf(npc, def, now);
         if (offer == null) return null;
 
@@ -225,12 +288,21 @@ public class PlayerRequests
     }
 
 
-    /// <summary>"Not now": nothing for a low-stakes request; the NPC does not ask again for a while.</summary>
+    /// <summary>
+    /// "Not now": the NPC does not ask again for a while. A low-stakes request changes nothing
+    /// else; refusing a trust-gated one applies its decline outcome (refused_me) and is
+    /// remembered as a refused favour (trust only, not a favour direction).
+    /// </summary>
     public void Decline(int npcId, string type, DateTime now)
     {
         _declined[(npcId, type)] = now;
         var def = _registry.Get(type);
         if (def?.OnDecline != null) _apply(npcId, def.OnDecline, now);
+        if (def != null && def.IsTrustGated && _manager.GetSchedule(npcId) is { } npc)
+        {
+            PlayerFavours.Add(npc, PlayerFavours.Refused);
+            _manager.MarkPlayerContact(npc);
+        }
     }
 
 

@@ -65,6 +65,7 @@ public class ConversationOfferTests
     {
         Assert.Equal("offer_food", EntryTarget(file, Props("food_delivery")));
         Assert.Equal("offer_lift", EntryTarget(file, Props("lift_home")));
+        Assert.Equal("offer_help", EntryTarget(file, Props("help_request")));
     }
 
 
@@ -72,7 +73,7 @@ public class ConversationOfferTests
     [MemberData(nameof(Scripts))]
     public void NoOffer_OrARunningRequestQuest_RoutesPastIt(string file)
     {
-        Assert.DoesNotContain(EntryTarget(file, Props("")), new[] { "offer_food", "offer_lift" });
+        Assert.DoesNotContain(EntryTarget(file, Props("")), new[] { "offer_food", "offer_lift", "offer_help" });
         Assert.DoesNotContain(EntryTarget(file, Props("food_delivery", busy: true)), new[] { "offer_food", "offer_lift" });
     }
 
@@ -99,6 +100,9 @@ public class ConversationOfferTests
         Assert.Contains("\"food_delivery\"", EventOf("offer_food_yes"));
         Assert.Contains("\"lift_home\"", EventOf("offer_lift_yes"));
         Assert.Contains("\"tale.request.decline\"", EventOf("offer_no"));
+        Assert.Contains("\"help_request\"", EventOf("offer_help_yes"));
+        Assert.Contains("\"tale.request.decline\"", EventOf("offer_help_no"));
+        Assert.Contains("{props.npc.offer.destination}", nodes["offer_help"]!.ToJsonString());
         Assert.Contains("{props.npc.offer.pickup}", nodes["offer_food"]!.ToJsonString());
     }
 
