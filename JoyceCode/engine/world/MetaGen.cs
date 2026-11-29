@@ -78,6 +78,71 @@ public class MetaGen
      */
     public static float StoryHeight = 3f;
 
+    /**
+     * The smallest piece of ground anybody builds a building on, in square metres.
+     *
+     * ⚠️ AN OWNER-GIVEN REAL-WORLD NUMBER, in the same sense StoryHeight above is one, and
+     * it is beside StoryHeight for that reason rather than because two subsystems read it:
+     * these are the two dimensions of "what a building is" that the generator is not free
+     * to derive. The owner's words, 2026-09-08:
+     *
+     *      "I think it's safe to assume that in real world, the smallest buildings (apart
+     *      from temporary things like tents) would be a 10m2 building, in the context of
+     *      slums or small convenience stores, but not really in city centers."
+     *
+     * Do not tune it and do not scale it with downtownness without saying so. The second
+     * half of that sentence is an observation about where such buildings occur and not an
+     * instruction to make the floor depend on where the block is - measured, the floor
+     * fires on about 1 % of downtown blocks and 0.4 % of outlying ones, so it binds a
+     * little MORE downtown rather than less, and it is a flat floor everywhere (§7y.1).
+     *
+     * It is an AREA and nothing else, which is what was asked for. Area alone does not
+     * bound a sliver - §7y.6 counted fourteen buildings of the shipped world under two
+     * metres thick, the thinnest 0.32 m thick with a 95.7 m perimeter round 17.2 m² of
+     * floor, and every one of them clears this floor several times over. That is the
+     * second decision and it is MinBuildingWidth below.
+     */
+    public static float MinBuildingArea = 10f;
+
+    /**
+     * The narrowest a building may be, in metres, measured across rather than along.
+     *
+     * ⚠️ THE SECOND HALF OF "WHAT IS A BUILDING", asked for by the owner on 2026-09-09 with
+     * the number left to be derived, and derived rather than chosen (§7z.1):
+     *
+     *   - `QuarterGenerator._designBuilding` has held a building whose shortest side is
+     *     2.0 m or less to a SINGLE STOREY since long before any of this work. The tree
+     *     already states that below two metres of side, a thing is barely a building; this
+     *     is the same magnitude in the same domain, deciding existence where that decides
+     *     height.
+     *   - Measured over the seventy shipped cities, that is where the sliver population
+     *     ends. Fourteen flag-on buildings are under 2 m thick and every one of them is a
+     *     ribbon - the thinnest 0.32 m over a 95.7 m perimeter. Flag off there are none at
+     *     all, so this floor does not move the flat city by a single building.
+     *
+     * ⚠️ IT IS A FLOOR AND NOT THE NATURAL BREAK, which is said out loud because the two
+     * are half a metre apart. The distribution's own cliff is at about 2.55 m: four more
+     * ribbons stand between 2.0 and 2.5 m (the worst 140 m² of floor 2.17 m thick round a
+     * 206 m perimeter), and immediately above them begins the run of perfectly good compact
+     * triangles that sit exactly on MinBuildingArea - an equilateral triangle of 10 m² is
+     * 2.77 m thick, so anything much over 2.5 would start refusing the smallest building
+     * the owner's own area rule permits. Two metres was the derived number and safely
+     * below that; moving it was left to the owner.
+     *
+     * ⚠️ OWNER DECISION 2026-11-29 (KAR-510): 2.5 m, at the natural break - the four ribbons
+     * between 2.0 and 2.5 m go too. Still below the 2.77 m of the smallest equilateral
+     * building the area floor allows, so no compact 10 m² building is refused by width.
+     *
+     * The instrument is NOT minHouseSide. A polygon's shortest SIDE is short at a mitred
+     * corner as often as on a sliver - 1442 flag-off and 921 flag-on BUILDINGS still have a
+     * side under 2 m after this rule and they are ordinary fat ones, against the 0 and 14
+     * it removed - so the question is asked as "does this piece of land survive being inset
+     * by MinBuildingWidth / 2 all round", through
+     * streets.generation.BlockGraph.SurvivesInsetBy, which is §7x's half-width expression
+     * at one radius.
+     */
+    public static float MinBuildingWidth = 2.5f;
+
     public Vector3 MaxPos;
     public Vector3 MinPos;
 

@@ -3,10 +3,48 @@
 **Status:** open ledger. This is the file to read first when picking up the
 terrain-following city work.
 **Companion:** [`STREETS-3D-TOPOLOGY.md`](STREETS-3D-TOPOLOGY.md) is the design and
-history document — every fix is written up there as §7a … §7w, with the measurements that
+history document — every fix is written up there as §7a … §7z, with the measurements that
 drove it. This file is only *what is still wrong* and *what to do about it*.
 
-**Last updated:** 2026-09-07 (item **(o)** is **CLOSED**, and **PART 1b IS CLEAR**. **WP-O3**:
+**Last updated:** 2026-11-29 (KAR-510: the September work below reached master, and **the width
+floor is 2.5 m** by owner decision, closing "the four ribbons between 2.0 and 2.5 m" — flag on
+27 pieces refused, 25 842 buildings, thinnest 2.56 m; flag off unchanged; STREETS-3D-TOPOLOGY
+§7z.11).
+**Before that:** 2026-09-09 (**the owner's two metre width floor**: a piece of buildable land
+narrower than `engine.world.MetaGen.MinBuildingWidth` = 2 m gets **no building**, which closes
+§7y.6's slivers — buildings under two metres thick **0 / 14 → 0 / 0**, thinnest building
+anywhere 2.90 / 0.32 → **2.90 / 2.17 m**, at a cost of **0 and 14** buildings and **0 and 271**
+shopfronts. ⚠️ **The number is derived** — `_designBuilding` has capped a building with a 2 m
+side at one storey since long before this work — **and it is a floor, not the distribution's
+break**, which is at ~2.55 m where the compact 10 m² triangles begin; four ribbons survive in
+between and that is said out loud. ⚠️ **The flat city does not move by a single building.**
+⚠️ **And §7y.5 has a sign**: the draw shift **takes a 28 411 m² building away** where §7y saw it
+give a 1450 m² one, so the −14 is one gain cancelling one loss. The instrument is §7x's
+half-width hoisted into production, **not** `minHouseSide`, which after the rule is still short
+on 1442 / 921 perfectly fat buildings. No baseline moved, no `DbVersion` bump.
+`STREETS-3D-TOPOLOGY.md` §7z. The day before, **the owner's ten square metre floor**: a piece of buildable land
+under `engine.world.MetaGen.MinBuildingArea` = 10 m² gets **no building**, which closes §7x.8's
+matchboxes — buildings under a square metre **4 / 53 → 0**, smallest building anywhere
+0.030 / 0.005 → **11.92 / 10.05 m²**, at a cost of **16 and 194** buildings and **2 and 13**
+shopfronts of half a million. ⚠️ **The brief's expectation was backwards**: the floor binds
+**more** downtown, not less — flag off it fires **only** downtown — so it ships flat everywhere
+and the table in §7y.1 is why. ⚠️ **And a 1450 m² building APPEARS** on one flag-on block,
+because refusing before the 30 % design draw hands the good piece the draw its matchbox
+neighbour used to take. No baseline moved, no `DbVersion` bump, the player start does not move.
+`STREETS-3D-TOPOLOGY.md` §7y. Earlier the same day, **measurement only**: the last open number
+under item (o) — the
+**522 flag-on blocks with no buildable land** against 9 flag off — turns out to be **correct
+behaviour**. Every one of them is a block that is **entirely pavement**, the equivalence is
+exact in both directions over all 78 500 blocks, and **every one is emptied by the pavement
+inset alone**: no structure and no spur subtraction empties a block anywhere. **Ledger item (o)
+did not make them** — `6c228797^`, restored into a worktree, produced exactly 9 and exactly 522
+with byte-identical outlines and no building on any of them. **9 → 522 is the heavy-first
+city's roads** (median street 9.85 → 18.82 m), not its structures, and the ten structure-free
+flag-on cities are the control. ⚠️ **What IS wrong is on the other side of the same cliff**:
+4 / 53 blocks carry a building under one square metre, smallest 0.005 m² — an owner decision,
+costed in §7x.9. `STREETS-3D-TOPOLOGY.md` §7x.
+
+2026-09-07: item **(o)** is **CLOSED**, and **PART 1b IS CLEAR**. **WP-O3**:
 a building is founded on its own piece of ground rather than on the block's lowest corner —
 and ⚠️ **the per-piece bound the work package was briefed to build is not a bound at all**,
 because the block floor's INTERIOR is one tessellation of the ring inside the pavement rim and
@@ -1601,8 +1639,10 @@ of ground, over seventy cities, on both flags, with 0 footprint corners in the a
   spur involved;
 - **121 / 10 blocks losing a median 1.0 m² to a neighbour's corridor**, with one unexplained
   1180 m² flag-off outlier;
-- ⚠️ **522 flag-on blocks with no buildable land at all** against 9 flag off, which nothing
-  looks at;
+- ✅ **522 flag-on blocks with no buildable land at all** against 9 flag off — **measured
+  2026-09-08 and they are CORRECT**: every one is a block that is entirely pavement. See the
+  section below and `STREETS-3D-TOPOLOGY.md` §7x. ✅ **And the matchbox on the other side of
+  that same cliff is gone the same day** — the owner set a ten square metre floor, §7y;
 - ⚠️ **the block floor's interior is a tessellation artefact and it is metres deep** — the
   finding behind §7w.1, not merely a fact about the bound. The gap between the lowest height
   anywhere on a footprint's own boundary and the lowest the floor actually gets over that
@@ -1618,6 +1658,245 @@ of ground, over seventy cities, on both flags, with 0 footprint corners in the a
   start city as well, so if the sighting recurs it is something else.
 
 ---
+
+### ✅ 2026-09-08: the blocks with no buildable land are traffic islands — MEASUREMENT ONLY
+
+The last open number under (o). WP-O2 recorded *"522 flag-on blocks have no buildable land at
+all after their structures are subtracted, against 9 flag off; nothing looks at what a block
+with no estate should be"* on the strength of one cell of one table. Measured now — **not one
+byte under `JoyceCode/` changed, no baseline moved, `ClusterStorage.DbVersion` untouched.**
+Full write-up and every number in `STREETS-3D-TOPOLOGY.md` §7x.
+
+⚠️ **THE ANSWER IS THAT THEY ARE CORRECT, and the sentence they were recorded under is wrong
+in both of its halves.**
+
+**They are blocks that are entirely pavement.** The equivalence is exact over all 78 500
+blocks of both worlds, in **both directions with 0 exceptions**: the buildable land is empty
+exactly when the block's own half-width — the widest uniform inset its outline survives — is
+under its `Quarter.SidewalkWidth`. They are small triangles between three roads, median
+**68 m² flag on** against a block median of 7692, narrowest width a median **7.0 m** where the
+pavement asks for 12, **517 of 522 with three corners**. The largest is a 1136 m² ribbon 11 m
+wide and 100 m long between two parallel arterials — a boulevard median. A traffic island is
+what that is, and a paved island with no building is what the generator makes of it.
+
+⚠️ **NOT "after their structures are subtracted": every one of the 531 is emptied by the
+PAVEMENT INSET ALONE.** Asked four ways through `QuarterGenerator.BuildableLandOf` itself:
+empty after the inset with nothing subtracted on **9 / 522**, emptied by a structure
+carriageway on **0 / 0**, by a spur corridor on **0 / 0**, and **there is no block anywhere
+whose land the inset leaves and a subtraction then takes away (0 / 0)**.
+
+⚠️ **AND LEDGER ITEM (o) DID NOT MAKE THEM — measured by restoring `6c228797^` into a
+worktree, not reasoned about.** That tree tagged **exactly 9 and exactly 522** blocks
+`estateTooSmall`, every one with a byte-identical outline to one of today's, and **not one of
+them carried a building there either**. No regression: WP-O1/O2/O3 neither created these
+blocks nor took a building off one. What a *player* saw change was **WP-B6** on 2026-09-06,
+when grade separation became the default.
+
+⚠️ **9 → 522 is the heavy-first city's ROADS, not its structures.** The street graph's own
+face is never small — the smallest of the 531 is **471 / 486 m²**, and on **all 531** that face
+is wide enough for the pavement. What eats it is the carriageway: `outline half-width = face
+half-width − street width / 2`, and the world's median street is **18.82 m flag on against
+9.85 flag off**. That is §13's *"a heavy-first city has no alleys in it"* followed through to
+what stands on the network for the first time. **The control**: the ten cities that get no
+structure at all with the flag on still go from **0 empty blocks of 441 flag off to 4 of 355
+flag on**; and 515 of the 522 have no structure whose footprint even reaches them.
+
+**Nothing could stand there anyway.** The most generous relaxation that keeps the block's
+shape recovers a median **0.75 m²** and leaves **516 of 522** capped to one storey by
+`minHouseSide <= 2`. **Two expressions already agree and one has been writing it down all
+along**: `_createBuildings` tags exactly this set `estateTooSmall` (0 disagreements) and
+nothing has ever read it, and §7c's `SidewalkRing.InsetOf` refuses all 531 through a rule
+written for another purpose entirely.
+
+**What a player sees**: a small paved triangle with nothing on it, which is right. No shops
+and no TALE building locations, and no nav consequence — `Placer` and `GenerateNavMapOperator`
+read quarters and junctions rather than estates, so an island is an ordinary block to both. Two consumers do reach it — `GenerateTreesOperator`
+plants on 30 % of building-less estates at 1.6 m² per tree over the *whole block outline*, so
+one of these would get ~43 trees standing on pavement; and `PlayerStart.PoseIn` starts a new
+game on the first building-less estate of the start city, which one of these is by
+construction — **`cluster-clusters-mydear-0` has none of them in either flag state**, so that
+branch cannot be reached today and nothing protects it.
+
+⚠️ **THE ONE THING THAT IS WRONG IS ON THE OTHER SIDE OF THE SAME CLIFF, and it is recorded
+rather than fixed.** The rule refuses a block with 0 m² of land and accepts one with
+**0.005 m²**: **4 blocks flag off and 53 flag on carry a building under one square metre**
+(8 / 126 under four, 91 / 733 under a hundred), the smallest fifty square centimetres and
+three metres tall, on exactly the same tiny triangles. `minHouseSide <= 2.0f` holds them to
+one storey and nothing holds them to existing. **Whether a block should need a minimum area to
+be built on is a design decision** and is the owner's, exactly as §7t.5 was; §7x.9 costs it
+(no baseline file moves; `BlockGraphTests`' two census tables, `SpurEstateTests` and
+`BuildingFootingWorldTests` would have to be re-taken; it would be the first threshold
+constant this rule carries, which §7t.10 and §7v were built to avoid).
+✅ **The owner decided the same day and it is the section below.**
+
+Gate: `tests/JoyceCode.Tests/engine/streets/EmptyBlockTests.cs` (18 new; **1830 xUnit**
+against 1812, TALE 200/200).
+
+---
+
+### ✅ 2026-09-08: a piece of land under ten square metres carries no building
+
+§7x.8's matchboxes, closed by an owner decision rather than by a derivation. In the owner's
+words: *"I think it's safe to assume that in real world, the smallest buildings (apart from
+temporary things like tents) would be a 10m2 building, in the context of slums or small
+convenience stores, but not really in city centers."* Full write-up and every number in
+`STREETS-3D-TOPOLOGY.md` §7y.
+
+**What was built.** `engine.world.MetaGen.MinBuildingArea = 10f`, beside `MetaGen.StoryHeight`
+because they are the same kind of number — the two dimensions of *what a building is* that the
+generator is not free to derive — with the owner's sentence quoted on it. And
+`QuarterGenerator.CanCarryABuilding`, **one predicate**: the loop's own
+`if (0 == polygon.Count)` is this rule with its threshold at zero, so it is replaced rather
+than joined, and a polygon with no points, two points or no area falls out of the same
+expression. The `estateTooSmall` debug tag follows the predicate, deliberately.
+
+⚠️ **THE BRIEF'S EXPECTATION IS BACKWARDS AND THIS IS THE FINDING.** *"A downtown block is
+large enough that the floor will rarely bind anyway"* — measured, the refusal rate rises with
+downtownness in both flag states, and **flag off it fires only downtown**: 0 of 13 444 blocks
+below downtownness 0.5, 18 of 14 251 above 0.7. Flag on it is 0.39 % below 0.3 against
+**1.01 %** above 0.7. The mechanism is §7x's — a 6 m pavement exists only above downtownness
+0.7 and the heaviest roads are downtown — so the owner's *"not really in city centers"*
+describes the real world and not this generator: the matchboxes were **concentrated** in the
+centres and the floor removes them exactly there. It ships **flat everywhere** anyway, because
+at one per cent of blocks there is nothing a second rule would fix.
+
+**What it costs, both flag states (grade separation is the default, so flag on is shipped):**
+
+| | flag off | flag on |
+|---|---|---|
+| pieces of land refused | **20** of 40 914 | **310** of 38 797 |
+| buildings | 27 403 → **27 387** | 26 054 → **25 860** |
+| blocks carrying a building | 27 390 → **27 374** | 25 216 → **25 025** |
+| shopfronts | 572 404 → **572 402** | 527 807 → **527 794** |
+| smallest building anywhere | 0.030 → **11.92 m²** | 0.005 → **10.05 m²** |
+| `estateTooSmall` | 9 → **29** | 522 → **828** |
+
+The refused land is a median 4.00 / 2.65 m², nowhere near the boundary, and the smallest
+survivor is a twentieth of a square metre over the floor — so it is a floor and not a filter
+with a margin.
+
+⚠️ **AND A 1450 m² BUILDING APPEARS, which nobody asked about.** The flag-on total falls by
+**194** while 195 buildings were removed. Refusing before the 30 % design draw — which is where
+the `mn == 0` gate already was — means a refused piece no longer consumes that draw. Three
+flag-on blocks in the world hold both a refused piece and a good one; on
+`cluster-clusters-mydear-580` the 1450 m² piece had lost its own draw to a 3.5 m² matchbox that
+won one, and now takes it. Measured by rebuilding the world at `91244e45` and diffing block by
+block, and visible independently as `ACornerOfTheFloorInsideAFootprintIsAlwaysOnItsBoundary`
+going **up** by three.
+
+**The knock-on is nothing new.** A building-less block is the ordinary case — 13 517 and 12 584
+of them, because `_designBuilding` refuses 30 % on a draw — so this adds 16 and 191 to
+thousands and reaches no branch that was not already reached on every start. All six consumers
+handle it; `PlayerStart.PoseIn` is the one that could have moved the player and **does not**,
+because the start city has no piece under the floor in either flag state (asserted on the
+float). **No baseline file moved** (all five byte-identical to `7755a7b1`) and
+**`ClusterStorage.DbVersion` is not bumped** — quarters, estates and buildings are rebuilt from
+the stored stroke network on every start.
+
+⚠️ **RECORDED AND NOT ACTED ON: area alone does not bound a sliver.** Fourteen flag-on
+buildings are under **two metres thick**, the thinnest **0.32 m** with a 95.7 m perimeter round
+17.2 m² of floor, and the largest of them has 83 m² — no area threshold reaches that shape.
+A minimum WIDTH is a second owner decision. If it is ever taken, the instrument is the
+outline's own half-width and **not** `minHouseSide`, which is short at a mitred corner far more
+often than on a sliver: 1439 / 725 blocks have a building with a side under 2 m and they are
+ordinary fat buildings.
+✅ **The owner decided the next day and it is the section below — including the instrument,
+which is exactly the half-width this paragraph named.**
+
+Gate: `tests/JoyceCode.Tests/engine/streets/MinBuildingAreaTests.cs` (17 new; **1847 xUnit**
+against 1830, TALE 200/200). Twelve mutations, **none survived**; ⚠️ two of them are killed by
+exactly one fixture each and by no amount of real data — `>` for `>=` (the world's smallest
+survivor is 10.05 m² and its largest refusal 9.98) and a missing `Math.Abs` (every piece is
+wound the same way).
+
+✅ ⚠️ **Fixed on the way, and the entry above had it wrong**:
+`DBStorageCollectionTests.AnUnreadableCollectionSaysWhatItIsThrowingAway` is **not** a
+`LogCapture` race. It asserted that LiteDB's exception names `FlatStreetHeight`, and in the
+**shipped** configuration a `ClusterDesc` gets a `RelaxedStreetHeight` — which of the two
+depends on `StreetHeightSources.FollowsTerrain`, i.e. on whether some **other** test in the
+assembly has loaded the game's global settings first. So it passed or failed on the run order:
+near-always red in a tree that has baked assets under `nogame/generated/` and never red in one
+without, which is why it was seen once and called intermittent. The gate takes the type off the
+objects it is about to store now.
+
+---
+
+### ✅ 2026-09-09: a piece of land under two metres across carries no building
+
+§7y's own *found and not fixed* — *"area alone does not bound a sliver"* — closed by the
+owner's second decision, with the number left to be derived. Full write-up and every number in
+`STREETS-3D-TOPOLOGY.md` §7z.
+
+**The number, derived and checked before it was adopted.**
+`engine.world.MetaGen.MinBuildingWidth = 2f`, from `_designBuilding`'s `minHouseSide <= 2.0f`
+— the tree has held a building whose shortest side is 2 m or less to a **single storey** since
+long before this work, so the same magnitude in the same domain deciding existence rather than
+height. ⚠️ **And it is a FLOOR, not the distribution's break, which is the thing to lead with.**
+The cliff is at about **2.55 m**: four ribbons stand between 2.0 and 2.5 and survive (the worst
+**140 m² of floor 2.17 m thick round a 206 m perimeter**), and immediately above them begins the
+run of perfectly good compact triangles sitting exactly on `MinBuildingArea` — an equilateral
+triangle of 10 m² is **2.77 m** thick, so a floor much over 2.5 would refuse the smallest
+building the owner's own area rule permits. Two metres is safely below that; moving it up is an
+owner decision, not a free tightening.
+
+**The instrument is §7x's half-width, hoisted into production.**
+`engine.streets.generation.BlockGraph.SurvivesInsetBy` — *does this polygon survive being inset
+by r all round* — through the very `ClipperOffset` the estate's own inset goes through. §7x's
+half-width is that predicate binary searched; there were **two copies of the search in the test
+tree and none in production**, and there is one of each now.
+`QuarterGenerator.CanCarryABuilding` gains a **second term of one predicate**, not a third gate:
+⚠️ the two are independent and neither subsumes the other — the disc the width rule asks for has
+an area of π ≈ **3.14 m²**, so a 20 m² ribbon passes area and fails width and a 2.2 m square
+passes width and fails area, both as fixtures.
+
+**What it costs (grade separation is the default, so flag on is shipped):**
+
+| | flag off | flag on |
+|---|---|---|
+| pieces of land refused for width | **0** of 40 914 | **21** of 38 797 |
+| buildings | 27 387 → **27 387** | 25 860 → **25 846** |
+| blocks carrying a building | 27 374 → **27 374** | 25 025 → **25 012** |
+| shopfronts | 572 402 → **572 402** | 527 794 → **527 523** |
+| thinnest building anywhere | 2.90 → **2.90 m** | 0.32 → **2.17 m** |
+| `estateTooSmall` | 29 → **29** | 828 → **846** |
+
+**14 removed against §7y.6's predicted 14.** ⚠️ **The flat city does not move by a single
+building** — no piece of land in any flag-off city is that thin — verified block by block
+against `88fde8ac` rebuilt in a worktree, all 40 891 blocks identical. That makes it §9's
+lesson for the fifth time: a rule invisible to unlimited real data, driven by fixture.
+
+⚠️ **A ribbon is expensive in shopfronts and cheap in area**: 271 shopfronts go, against the 13
+that §7y's 195 matchboxes cost, because `_addShops` sizes a building's shop count by
+**perimeter**. The thinnest carried about nineteen 5 m shopfronts on a wall 0.32 m thick.
+
+⚠️ **AND §7y.5 HAS A SIGN.** Refusing before the 30 % design draw hands the pieces behind a
+refused one the draws their neighbour used to take. §7y saw that **give** a block a 1450 m²
+building; here it **takes a 28 411 m² one away** from `cluster-clusters-mydear-505` while giving
+a 155 m² one to `-190`. So the total falling by exactly 14 is one gain cancelling one loss, not
+a subtraction — measured block by block, and visible independently as
+`ACornerOfTheFloorInsideAFootprintIsAlwaysOnItsBoundary` going **down** by the same three §7y
+took it up.
+
+⚠️ **`minHouseSide` would have been wrong by two orders of magnitude**, which is now a gate
+rather than a note: after the rule, **1442 flag-off and 921 flag-on** buildings still have a
+side of 2 m or less and are ordinary fat buildings, against the 0 and 14 the width rule removed.
+
+**No baseline file moved** (all five byte-identical to `7755a7b1`), **`ClusterStorage.DbVersion`
+is not bumped**, quarters and estates do not move anywhere, `BlockGraphTests`' two censuses do
+not move at all, and the player start does not move.
+
+Gate: `tests/JoyceCode.Tests/engine/streets/MinBuildingWidthTests.cs` (19 new; **1866 xUnit**
+against 1847, TALE 200/200). Fourteen mutations, **three survivors, all provable equivalences
+inside Clipper** (the fewer-than-three-points guard, which `ClipperOffset` enforces itself; "a
+non-empty solution LIST", which its union output can never contradict; and a winding
+normalisation, which its own `FixOrientations` makes redundant). ⚠️ **A fourth survived its
+first round and named something**: swapping the estate's `jtMiter` for a `jtRound` join passes
+over all 79 711 real pieces, so *does a disc fit* is the intuition and *the estate's own mitred
+inset* is the rule — killed by a fixture, a 10.5 m² dart that survives a round inset of a metre
+and not a mitred one.
+
+---
+
 
 # Part 2 — Carried over, known and deliberately deferred
 
