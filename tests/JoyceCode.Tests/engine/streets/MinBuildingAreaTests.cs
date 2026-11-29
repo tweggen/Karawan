@@ -220,7 +220,7 @@ public class MinBuildingAreaTests
     [Theory]
     //                 buildings  smallest lo/hi (m²)
     [InlineData(false, 27387, 11.9, 12.0)]
-    [InlineData(true, 25846, 10.0, 10.1)]
+    [InlineData(true, 25842, 10.0, 10.1)]
     public void NoBuildingStandsOnLessThanTenSquareMetres(
         bool gradeSeparation, int buildings, double smallLo, double smallHi)
     {
@@ -262,7 +262,7 @@ public class MinBuildingAreaTests
     [Theory]
     //                 pieces  refused  blocks with a building  refused-area p50 lo/hi
     [InlineData(false, 40914, 20, 27374, 3.0, 5.0)]
-    [InlineData(true, 38797, 310, 25012, 2.0, 3.5)]
+    [InlineData(true, 38797, 310, 25008, 2.0, 3.5)]
     public void WhatTheFloorTakesAwayIsTheMatchboxPopulation(
         bool gradeSeparation, int pieces, int refused, int withABuilding,
         double p50Lo, double p50Hi)
@@ -400,7 +400,7 @@ public class MinBuildingAreaTests
     [Theory]
     //                 tagged (was 828 flag on)  of which no land at all (§7x's own count)
     [InlineData(false, 29, 9)]
-    [InlineData(true, 846, 522)]
+    [InlineData(true, 852, 522)]
     public void TheGeneratorRecordsTheRefusalWithTheSamePredicateItMakesItWith(
         bool gradeSeparation, int tagged, int noLandAtAll)
     {
@@ -443,7 +443,7 @@ public class MinBuildingAreaTests
     [Theory]
     //                 shopfronts  building-less blocks  blocks with more than one building
     [InlineData(false, 572402, 13517, 13)]
-    [InlineData(true, 527523, 12597, 790)]
+    [InlineData(true, 527523, 12601, 790)]
     public void ARemovedBuildingTakesItsShopfrontsAndNothingElse(
         bool gradeSeparation, int shopFronts, int buildingLess, int several)
     {
@@ -516,7 +516,7 @@ public class MinBuildingAreaTests
     [Theory]
     //                 pieces the WIDTH term refuses  smallest of them lo/hi (m²)
     [InlineData(false, 0, 0.0, 0.0)]
-    [InlineData(true, 21, 12.7, 12.8)]
+    [InlineData(true, 27, 12.7, 12.8)]
     public void AreaAloneStillDoesNotBoundASliverAndTheSecondTermDoes(
         bool gradeSeparation, int refusedForWidth, double smallestLo, double smallestHi)
     {

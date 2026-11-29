@@ -289,7 +289,7 @@ public class SpurEstateTests
     // because no piece of land in it is under two metres across. The sliver count does not
     // move under either: none of the 13 is a matchbox and none of them is a ribbon.
     [InlineData(false, 9840, 6422, 27387, 13)]
-    [InlineData(true, 8100, 5498, 25846, 0)]
+    [InlineData(true, 8100, 5498, 25842, 0)]
     public void NoBuildingStandsOnASpurOrAStructure(
         bool gradeSeparation, int spurs, int inside, int buildings, int slivers)
     {

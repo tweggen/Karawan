@@ -531,7 +531,7 @@ public class EmptyBlockTests
     [Theory]
     //                 estateTooSmall (also the pre-(o) count)  the whole tag today
     [InlineData(false, 9, 29)]
-    [InlineData(true, 522, 846)]
+    [InlineData(true, 522, 852)]
     public void TheGeneratorAlreadyTagsThemAndTheCountIsOlderThanLedgerItemO(
         bool gradeSeparation, int noLand, int tagged)
     {
@@ -612,7 +612,7 @@ public class EmptyBlockTests
     [Theory]
     //                 no building below the floor  one-storey blocks (was 1445 / 814, 725)
     [InlineData(false, 11.9, 12.0, 1439)]
-    [InlineData(true, 10.0, 10.1, 713)]
+    [InlineData(true, 10.0, 10.1, 709)]
     public void AMatchboxStandsOnTheOtherSideOfTheSameCliff(
         bool gradeSeparation, double smallLo, double smallHi, int narrow)
     {

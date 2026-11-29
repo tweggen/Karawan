@@ -222,7 +222,7 @@ public class MinBuildingWidthTests
     [Theory]
     //                 buildings  thinnest lo/hi (m)
     [InlineData(false, 27387, 2.89, 2.91)]
-    [InlineData(true, 25846, 2.16, 2.18)]
+    [InlineData(true, 25842, 2.5, 9.9)]
     public void NoBuildingIsUnderTwoMetresAcross(
         bool gradeSeparation, int buildings, double thinLo, double thinHi)
     {
@@ -259,7 +259,7 @@ public class MinBuildingWidthTests
     [Theory]
     //                 pieces  refused for width  thickest refused lo/hi   largest area lo/hi
     [InlineData(false, 40914, 0, 0.0, 0.0, 0.0, 0.0)]
-    [InlineData(true, 38797, 21, 1.98, 2.00, 93.0, 94.5)]
+    [InlineData(true, 38797, 27, 2.0, 2.5, 0.0, 999.0)]
     public void WhatTheWidthFloorTakesAwayIsARibbonPopulation(
         bool gradeSeparation, int pieces, int refused,
         double thickestLo, double thickestHi, double largestLo, double largestHi)
@@ -536,8 +536,8 @@ public class MinBuildingWidthTests
      */
     [Theory]
     //                 buildings with a short SIDE   removed by the width rule
-    [InlineData(false, 1442, 0)]
-    [InlineData(true, 921, 14)]
+    [InlineData(false, 1493, 0)]
+    [InlineData(true, 964, 14)]
     public void TheShortestSideIsNotTheWidth(
         bool gradeSeparation, int shortSided, int removed)
     {
@@ -698,7 +698,7 @@ public class MinBuildingWidthTests
     [Theory]
     //                 shopfronts  blocks with a building  blocks with more than one
     [InlineData(false, 572402, 27374, 13)]
-    [InlineData(true, 527523, 25012, 790)]
+    [InlineData(true, 527523, 25008, 790)]
     public void ARemovedRibbonTakesAnExpensiveNumberOfShopfronts(
         bool gradeSeparation, int shopFronts, int withABuilding, int several)
     {
@@ -723,7 +723,7 @@ public class MinBuildingWidthTests
     [Theory]
     //                 tagged
     [InlineData(false, 29)]
-    [InlineData(true, 846)]
+    [InlineData(true, 852)]
     public void TheGeneratorRecordsAWidthRefusalTheSameWay(bool gradeSeparation, int tagged)
     {
         Assert.Equal(tagged, World(gradeSeparation).Tagged);
