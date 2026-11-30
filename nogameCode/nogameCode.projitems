@@ -120,6 +120,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\story\PersonSpeakingEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\GroupNameGenerator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleModule.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\RequestMarkerModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleRegistryLoader.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleNarrationBindings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\PlayerActionReporter.cs" />
@@ -168,6 +169,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\terrain\PlaceDebrisOperator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\map\WorldMapFragmentProvider.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\tools\ANearbyBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\tools\NpcLabels.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\tools\ConversationTimeout.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\world\DropCoinModule.cs" />
   </ItemGroup>

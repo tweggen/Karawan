@@ -36,55 +36,15 @@ public class TaleOverlayModule : AModule
     private const uint TextColor = 0xffeeee22;
     private const uint FontSize = 12;
 
-
-    private class Label
+    /* Built on first use: the properties above may be set after construction. */
+    private nogame.tools.NpcLabels _labelsBuilt;
+    private nogame.tools.NpcLabels _labels => _labelsBuilt ??= new nogame.tools.NpcLabels
     {
-        public Entity ENpc;
-        public Entity ELabel;
-        public string Text;
-    }
-
-    /**
-     * Only touched on the logical thread.
-     */
-    private readonly Dictionary<int, Label> _labels = new();
+        EntityName = "nogame.debugger.taleOverlay", Offset = LabelOffset, MaxDistance = MaxDistance,
+        FontSize = FontSize
+    };
 
     private float _sinceRefresh = 0f;
-
-
-    private void _deleteLabel(Label label)
-    {
-        if (label.ELabel.IsAlive)
-        {
-            label.ELabel.Dispose();
-        }
-    }
-
-
-    private void _deleteAllLabels()
-    {
-        if (_labels.Count == 0) return;
-        foreach (var label in _labels.Values)
-        {
-            _deleteLabel(label);
-        }
-
-        _labels.Clear();
-    }
-
-
-    private Entity _createLabel(in Entity eNpc, string text)
-    {
-        var eLabel = _engine.CreateEntity("nogame.debugger.taleOverlay");
-        eLabel.Set(new OSDText(
-            new Vector2(-100f, 0f), new Vector2(200f, 30f),
-            text, FontSize, TextColor,
-            0x00000000, engine.draw.HAlign.Center) { MaxDistance = MaxDistance, CameraMask = 1 });
-        I.Get<HierarchyApi>().SetParent(eLabel, eNpc);
-        I.Get<TransformApi>().SetTransforms(eLabel, true,
-            0x00000001, Quaternion.Identity, LabelOffset);
-        return eLabel;
-    }
 
 
     private void _refresh()
@@ -93,90 +53,28 @@ public class TaleOverlayModule : AModule
         var taleManager = I.TryGet<TaleManager>();
         if (!isOn || null == taleManager)
         {
-            _deleteAllLabels();
+            _labels.Clear();
             return;
         }
 
-        /*
-         * Collect first: creating label entities while enumerating the world
-         * would change the set being enumerated.
-         */
-        var npcs = new List<(int NpcId, Entity ENpc)>();
-        foreach (var e in _engine.GetEcsWorld().GetEntities().With<TaleNpcId>().AsEnumerable())
+        var wanted = new Dictionary<int, (Entity, string, uint)>();
+        foreach (var (npcId, eNpc) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
-            npcs.Add((e.Get<TaleNpcId>().NpcId, e));
-        }
-
-        var seen = new HashSet<int>();
-        foreach (var (npcId, eNpc) in npcs)
-        {
-            if (!eNpc.IsAlive || !seen.Add(npcId)) continue;
-
+            if (!eNpc.IsAlive || wanted.ContainsKey(npcId)) continue;
             var schedule = taleManager.GetSchedule(npcId);
             if (null == schedule) continue;
-
-            string text;
             try
             {
-                text = TaleOverlayText.Format(schedule,
+                wanted[npcId] = (eNpc, TaleOverlayText.Format(schedule,
                     taleManager.GetGroup(schedule.ClusterIndex, schedule.GroupId),
-                    taleManager.IsTier2(npcId));
+                    taleManager.IsTier2(npcId)), TextColor);
             }
             catch (System.InvalidOperationException)
             {
-                /*
-                 * A worker thread changed Trust while we read it. This is a
-                 * debug view; try again on the next refresh.
-                 */
-                continue;
-            }
-
-            if (_labels.TryGetValue(npcId, out var label))
-            {
-                if (label.ENpc != eNpc || !label.ELabel.IsAlive)
-                {
-                    /*
-                     * The NPC was re-materialised as a new entity, or the label
-                     * went down with its parent: start over.
-                     */
-                    _deleteLabel(label);
-                    label.ENpc = eNpc;
-                    label.ELabel = _createLabel(eNpc, text);
-                    label.Text = text;
-                }
-                else if (label.Text != text)
-                {
-                    label.ELabel.Get<OSDText>().Text = text;
-                    label.Text = text;
-                }
-            }
-            else
-            {
-                _labels[npcId] = new Label { ENpc = eNpc, ELabel = _createLabel(eNpc, text), Text = text };
-                Trace(_dc, $"TALE overlay: label for NPC {npcId}");
+                /* A worker thread changed Trust while we read it. A debug view; next refresh. */
             }
         }
-
-        /*
-         * Labels whose NPC is no longer materialised (or no longer alive).
-         */
-        List<int> gone = null;
-        foreach (var (npcId, label) in _labels)
-        {
-            if (!seen.Contains(npcId) || !label.ENpc.IsAlive)
-            {
-                (gone ??= new()).Add(npcId);
-            }
-        }
-
-        if (gone != null)
-        {
-            foreach (var npcId in gone)
-            {
-                _deleteLabel(_labels[npcId]);
-                _labels.Remove(npcId);
-            }
-        }
+        _labels.Sync(_engine, wanted);
     }
 
 
@@ -192,7 +90,7 @@ public class TaleOverlayModule : AModule
     protected override void OnModuleDeactivate()
     {
         _engine.OnLogicalFrame -= _onLogicalFrame;
-        _deleteAllLabels();
+        _labels.Clear();
     }
 
 

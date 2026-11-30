@@ -51,6 +51,7 @@ public class Scene : AModule, IScene, IInputPart
         new SharedModule<nogame.quests.HelloFishmonger.HelloFishmongerModule>(),
         new SharedModule<nogame.quests.Request.RequestQuestModule>(),
         new SharedModule<nogame.modules.tale.TaleModule>(),
+        new MyModule<nogame.modules.tale.RequestMarkerModule>(),
         new SharedModule<builtin.controllers.InputController>(),
         new SharedModule<InputEventPipeline>(),
     };
