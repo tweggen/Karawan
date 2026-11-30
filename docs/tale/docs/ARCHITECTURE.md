@@ -495,7 +495,7 @@ by environment bodies (`WitnessSelector.IsOccluder`; NPCs, the player and vehicl
 block, terrain has no collider). Witnesses get `player_fact.saw_<…>` and become known to the
 player, so they are kept and saved.
 
-**NPCs ask the player** (S3, KAR-504…508; plan `../plans/proposed/TALE-S3-NPCS-ASK.md`).
+**NPCs ask the player** (S3, KAR-504…508; plan `../plans/done/TALE-S3-NPCS-ASK.md`).
 The request types the player can answer are data, `models/nogame.player-requests.json`, a
 declared resource read through `engine.Assets` (`PlayerRequestRegistry`): `food_delivery` (any
 NPC with hunger ≥ 0.35; pick up at the nearest "Eat" diner, deliver home) and `lift_home` (a
