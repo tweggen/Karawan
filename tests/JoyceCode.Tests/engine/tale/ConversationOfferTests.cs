@@ -103,6 +103,12 @@ public class ConversationOfferTests
         Assert.Contains("\"help_request\"", EventOf("offer_help_yes"));
         Assert.Contains("\"tale.request.decline\"", EventOf("offer_help_no"));
         Assert.Contains("{props.npc.offer.destination}", nodes["offer_help"]!.ToJsonString());
+
+        // KAR-514: every accepting choice shows what it brings; KAR-513 (b): a lift does not wait.
+        Assert.Contains("{props.npc.offer.benefit}", nodes["offer_food"]!.ToJsonString());
+        Assert.Contains("{props.npc.offer.benefit}", nodes["offer_lift"]!.ToJsonString());
+        Assert.Contains("{props.npc.offer.benefit}", nodes["offer_help"]!.ToJsonString());
+        Assert.DoesNotContain("wait right here", nodes["offer_lift_yes"]!.ToJsonString());
         Assert.Contains("{props.npc.offer.pickup}", nodes["offer_food"]!.ToJsonString());
     }
 

@@ -11,7 +11,7 @@
         },
         {
           "choices": [
-            { "text": "Get in.", "goto": "offer_help_yes" },
+            { "text": "Get in. {props.npc.offer.benefit}", "goto": "offer_help_yes" },
             { "text": "I can't.", "goto": "offer_help_no" }
           ]
         }
@@ -39,7 +39,7 @@
         },
         {
           "choices": [
-            { "text": "I'll get it.", "goto": "offer_food_yes" },
+            { "text": "I'll get it. {props.npc.offer.benefit}", "goto": "offer_food_yes" },
             { "text": "Not now.", "goto": "offer_no" }
           ]
         }
@@ -61,7 +61,7 @@
         },
         {
           "choices": [
-            { "text": "Get in.", "goto": "offer_lift_yes" },
+            { "text": "Get in. {props.npc.offer.benefit}", "goto": "offer_lift_yes" },
             { "text": "Not now.", "goto": "offer_no" }
           ]
         }
@@ -70,7 +70,7 @@
     "offer_lift_yes": {
       "flow": [
         { "events": [ { "type": "tale.request.accept", "request": "lift_home" } ] },
-        { "texts": [ "Thanks. I'll wait right here.", "You're a star. I'm not moving." ] }
+        { "texts": [ "Thanks. Let's go.", "You're a star. My place isn't far." ] }
       ]
     },
     "offer_no": {

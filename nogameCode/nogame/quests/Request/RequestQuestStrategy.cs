@@ -21,6 +21,35 @@ public class RequestQuestStrategy : AOneOfStrategy
     private bool _ended;
     private float _sinceCheck;
 
+    /* KAR-513 (d): the countdown under the compass, while the quest runs. */
+    private DefaultEcs.Entity _eCountdown;
+    private const uint CountdownColor = 0xffffaa22;   // amber, as the request markers
+    private const uint UrgentColor = 0xffff4433;      // red
+
+
+    private void _updateCountdown()
+    {
+        if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
+        var data = _entity.Get<RequestQuestData>();
+        var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
+        string text = RequestQuestRules.CountdownText(data, now);
+        uint color = RequestQuestRules.IsUrgent(data, now) ? UrgentColor : CountdownColor;
+        if (!_eCountdown.IsAlive)
+        {
+            _eCountdown = _engine.CreateEntity("nogame.quests.request.countdown");
+        }
+        _eCountdown.Set(new engine.draw.components.OSDText(
+            new System.Numerics.Vector2(768f / 2f - 128f, 64f), new System.Numerics.Vector2(256f, 16f),
+            text, 10, color, 0x00000000, engine.draw.HAlign.Center));
+    }
+
+
+    private void _removeCountdown()
+    {
+        if (_eCountdown.IsAlive) _eCountdown.Dispose();
+        _eCountdown = default;
+    }
+
 
     public override string GetStartStrategy() => _startPhase;
 
@@ -60,6 +89,7 @@ public class RequestQuestStrategy : AOneOfStrategy
     {
         if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
         _ended = true;
+        _removeCountdown();
         var request = _entity.Get<RequestQuestData>().ToPlayerRequest();
         var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
         var tm = I.Get<engine.tale.TaleManager>();
@@ -80,6 +110,8 @@ public class RequestQuestStrategy : AOneOfStrategy
         if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
         if (RequestQuestRules.IsOverdue(_entity.Get<RequestQuestData>(), nogame.modules.tale.TaleNarrationBindings.GameNow()))
             _end(false);
+        else
+            _updateCountdown();
     }
 
 
@@ -87,12 +119,14 @@ public class RequestQuestStrategy : AOneOfStrategy
     {
         base.OnAttach(engine0, entity);
         _engine.OnLogicalFrame += _onLogicalFrame;
+        _sinceCheck = 1f;   // show the countdown on the first frame, not a second later
     }
 
 
     public override void OnDetach(in DefaultEcs.Entity entity)
     {
         if (_engine != null) _engine.OnLogicalFrame -= _onLogicalFrame;
+        _removeCountdown();
         base.OnDetach(entity);
     }
 }
