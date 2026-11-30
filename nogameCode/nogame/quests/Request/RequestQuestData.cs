@@ -74,6 +74,26 @@ public static class RequestQuestRules
         _ => "Do what was asked."
     };
 
+    /**
+     * KAR-513 (d): the on-screen countdown, in game time like the HUD clock: "Food delivery:
+     * 2h 05m left", minutes only under an hour, "due" once it is up.
+     */
+    public static string CountdownText(in RequestQuestData data, DateTime gameNow)
+    {
+        var left = data.Deadline - gameNow;
+        string title = TitleOf(data.Type);
+        if (left <= TimeSpan.Zero) return $"{title}: due";
+        int minutes = (int)Math.Ceiling(left.TotalMinutes);
+        return minutes >= 60
+            ? $"{title}: {minutes / 60}h {minutes % 60:00}m left"
+            : $"{title}: {minutes}m left";
+    }
+
+    /** The countdown turns red in its last stretch. */
+    public static bool IsUrgent(in RequestQuestData data, DateTime gameNow) =>
+        data.Deadline - gameNow < TimeSpan.FromMinutes(15);
+
+
     /** The deadline has passed: the quest fails. */
     public static bool IsOverdue(in RequestQuestData data, DateTime gameNow) => gameNow >= data.Deadline;
 

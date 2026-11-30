@@ -289,6 +289,36 @@ public class PlayerRequests
 
 
     /// <summary>
+    /// KAR-514: what fulfilling the offer would bring the player, for the dialogue - the
+    /// requester's trust gain as it would be applied now (repeat scale and flattening
+    /// included, nothing applied), its group if it has one (S1-e: the group's standing moves
+    /// with it, S2: its circle hears of it), and a favour owed. S3 pays no money (D5).
+    /// E.g. "(+0.34 trust · the Rusted Syndicate will hear of it · a favour owed)".
+    /// </summary>
+    public string BenefitOf(PlayerOffer offer, DateTime now)
+    {
+        var def = offer == null ? null : _registry.Get(offer.Type);
+        if (def?.OnSuccess == null) return "";
+        var npc = _manager.GetSchedule(offer.RequesterId);
+        if (npc == null) return "";
+
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(def.OnSuccess.Interaction))
+        {
+            float delta = _manager.PlayerInteractions.PreviewTrustDelta(offer.RequesterId, def.OnSuccess.Interaction, now);
+            if (delta > 0.005f) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{delta:0.00} trust"));
+        }
+        if (npc.GroupId >= 0)
+        {
+            var group = _manager.GetGroup(npc.ClusterIndex, npc.GroupId);
+            if (!string.IsNullOrEmpty(group?.Name)) parts.Add($"the {group.Name} will hear of it");
+        }
+        if (def.OnSuccess.Favour) parts.Add("a favour owed");
+        return parts.Count == 0 ? "" : "(" + string.Join(" · ", parts) + ")";
+    }
+
+
+    /// <summary>
     /// "Not now": the NPC does not ask again for a while. A low-stakes request changes nothing
     /// else; refusing a trust-gated one applies its decline outcome (refused_me) and is
     /// remembered as a refused favour (trust only, not a favour direction).

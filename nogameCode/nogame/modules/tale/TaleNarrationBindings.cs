@@ -292,10 +292,19 @@ public static class TaleNarrationBindings
             Props.Set("npc.offer.type", offer?.Type ?? "");
             Props.Set("npc.offer.pickup", offer?.PickupPhrase ?? "");
             Props.Set("npc.offer.destination", offer?.DeliverPhrase ?? "");
+            // KAR-514: what accepting would bring, shown on the accepting choice.
+            string benefit = "";
+            if (offer != null)
+            {
+                try { benefit = I.Get<TaleManager>().PlayerRequests.BenefitOf(offer, now); }
+                catch (Exception e) { Warning($"TALE: the benefit of NPC {schedule.NpcId}'s request: {e.Message}"); }
+            }
+            Props.Set("npc.offer.benefit", benefit);
             Props.Set("player.has_delivery", busy ? "true" : "false");
             _injectedKeys.Add("npc.offer.type");
             _injectedKeys.Add("npc.offer.pickup");
             _injectedKeys.Add("npc.offer.destination");
+            _injectedKeys.Add("npc.offer.benefit");
 
             Trace($"TALE NARRATION BINDINGS: Injected props for NPC {schedule.NpcId}");
         }

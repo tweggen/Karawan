@@ -56,6 +56,20 @@ public class RequestQuestDataTests
 
 
     [Fact]
+    public void TheCountdown_ShowsGameTimeLeft_AndTurnsUrgentNearTheEnd()   // KAR-513 (d)
+    {
+        var data = RequestQuestData.From(Request(null));   // deadline T0 + 180 min
+        Assert.Equal("Food delivery: 3h 00m left", RequestQuestRules.CountdownText(data, T0));
+        Assert.Equal("Food delivery: 1h 05m left", RequestQuestRules.CountdownText(data, T0.AddMinutes(115)));
+        Assert.Equal("Food delivery: 59m left", RequestQuestRules.CountdownText(data, T0.AddMinutes(121)));
+        Assert.Equal("Food delivery: 1m left", RequestQuestRules.CountdownText(data, T0.AddMinutes(179.5)));
+        Assert.Equal("Food delivery: due", RequestQuestRules.CountdownText(data, T0.AddMinutes(180)));
+        Assert.False(RequestQuestRules.IsUrgent(data, T0.AddMinutes(165)));
+        Assert.True(RequestQuestRules.IsUrgent(data, T0.AddMinutes(166)));
+    }
+
+
+    [Fact]
     public void EachRequestType_HasATitle()
     {
         Assert.Equal("Food delivery", RequestQuestRules.TitleOf("food_delivery"));

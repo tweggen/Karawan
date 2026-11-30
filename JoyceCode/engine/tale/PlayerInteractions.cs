@@ -143,6 +143,36 @@ public class PlayerInteractions
 
 
     /// <summary>
+    /// KAR-514: how much the NPC's trust in the player would change if the player did
+    /// <paramref name="interactionId"/> now - the same arithmetic as <see cref="Apply"/>
+    /// (repeat scale inside the cooldown, a gain flattened by 1 − trust), without applying
+    /// anything or advancing the cooldown. 0 for an unknown NPC or type.
+    /// </summary>
+    public float PreviewTrustDelta(int npcId, string interactionId, DateTime gameNow)
+    {
+        var npc = _manager.GetSchedule(npcId);
+        if (npc == null || string.IsNullOrEmpty(interactionId) || _types == null || !_types.Has(interactionId)) return 0f;
+        var def = _types.Get(interactionId);
+        var spec = def.Player;
+        float delta = (spec?.TrustDelta ?? def.TrustDelta) * (spec == null ? 1f : _peekRepeatScale(npcId, interactionId, spec, gameNow));
+        float before = PlayerTrust.StartFor(npc, gameNow);
+        if (delta > 0f) delta *= 1f - before;
+        return Math.Clamp(before + delta, 0f, 1f) - before;
+    }
+
+
+    /* _repeatScale's answer, without recording the repeat. */
+    private float _peekRepeatScale(int npcId, string key, PlayerInteractionSpec spec, DateTime gameNow)
+    {
+        if (spec.CooldownMinutes is not { } minutes || minutes <= 0f) return 1f;
+        if (_cooldowns.TryGetValue((npcId, key), out var entry)
+            && gameNow >= entry.Since && gameNow < entry.Since.AddMinutes(minutes))
+            return MathF.Pow(spec.RepeatScale, entry.Repeats + 1);
+        return 1f;
+    }
+
+
+    /// <summary>
     /// Distance and group weighting of a witness (Factor not included):
     /// 1 at the event, 0.5 at the radius, × GroupmateFactor for the victim's groupmates.
     /// </summary>

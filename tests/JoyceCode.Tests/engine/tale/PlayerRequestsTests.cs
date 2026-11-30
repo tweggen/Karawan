@@ -329,6 +329,46 @@ public class PlayerRequestsTests
     }
 
 
+    #region KAR-514: the benefit, shown when the request is offered
+
+    [Fact]
+    public void TheBenefit_IsTheTrustGainAsItWouldBeApplied_AndAFavour()
+    {
+        var tm = Setup(1, ("worker", 0.7f));
+        var offer = tm.FindPlayerOffer(Id(0), T0);
+
+        // help from first contact: 0.4 · (1 − 0.15) = 0.34
+        Assert.Equal("(+0.34 trust · a favour owed)", tm.PlayerRequests.BenefitOf(offer, T0));
+
+        // Showing it twice changes nothing: the real delivery still gains the full 0.34.
+        tm.PlayerRequests.BenefitOf(offer, T0);
+        var npc = tm.GetSchedule(Id(0));
+        tm.CompletePlayerRequest(tm.AcceptPlayerOffer(Id(0), "food_delivery", T0), T0.AddMinutes(30));
+        Assert.Equal(0.49f, PlayerTrust.Get(npc), 3);
+
+        // A second one inside help's cooldown shows the smaller gain it would really bring.
+        npc.Properties["hunger"] = 0.9f;
+        string second = tm.PlayerRequests.BenefitOf(tm.FindPlayerOffer(Id(0), T0.AddMinutes(200)), T0.AddMinutes(200));
+        Assert.StartsWith("(+0.0", second);
+    }
+
+
+    [Fact]
+    public void TheBenefit_NamesTheGroupThatWillHearOfIt()
+    {
+        var tm = Setup(1, ("worker", 0.7f));
+        tm.GetSchedule(Id(0)).GroupId = 4;
+        tm.GetOrCreateSocialState(Cluster).Groups[4] = new RuntimeGroup
+        {
+            GroupId = 4, Name = "Yellowjackets", MemberIds = new List<int> { Id(0) }
+        };
+        Assert.Equal("(+0.34 trust · the Yellowjackets will hear of it · a favour owed)",
+            tm.PlayerRequests.BenefitOf(tm.FindPlayerOffer(Id(0), T0), T0));
+    }
+
+    #endregion
+
+
     #region S3-d: the trust-gated lift
 
     /* Desperate (0.4·0.3 + 0.3·1 + 0.2·0.5 + 0.1·0.5 = 0.57), not hungry enough for food, standing still. */
