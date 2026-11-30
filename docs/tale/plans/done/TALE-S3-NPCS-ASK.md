@@ -1,9 +1,9 @@
 # TALE S3 — NPCs ask the player (stage plan)
 
-> Stage S3 of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-441).
+> Stage S3 of [TALE-EMERGENT-STORIES.md](../proposed/TALE-EMERGENT-STORIES.md) (KAR-441).
 > Depends on S1 and S2b (both done; S2b's live request pool is what S3 builds on). Folds in
 > KAR-495 (the player's "help" is almost unreachable in game).
-> **Status:** proposed; owner decisions D1, D2, D5, D7 taken 2026-11-28 (§5); S3-a gate passed; **review GREEN** (Fable, round 3, 2026-11-28; rounds 1–2 YELLOW, all findings worked in, §10) · **Written:**
+> **Status:** done 2026-11-30 (owner confirmed in game: NPCs asked for food and for a lift home);  owner decisions D1, D2, D5, D7 taken 2026-11-28 (§5); S3-a gate passed; **review GREEN** (Fable, round 3, 2026-11-28; rounds 1–2 YELLOW, all findings worked in, §10) · **Written:**
 > 2026-11-28 · Line references are from `origin/master` at `078ed3b0` (still valid at `cab71a9e`).
 
 Until now only NPCs answer each other's requests. S3 lets the player answer them: an NPC
