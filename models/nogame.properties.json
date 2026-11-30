@@ -12,6 +12,7 @@
     "world.CreateClusterQuarters": true,
     "debug.options.flatshading": false,
     "debug.tale.overlay": false,
+    "nogame.tale.requestMarkers": true,
     "nogame.characters.cube.maxDistance": 400.0,
     "nogame.characters.car3.maxDistance": 800.0,
     "nogame.characters.tram.maxDistance": 1600.0,
