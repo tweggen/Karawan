@@ -141,7 +141,8 @@ public class TaleSocialRulesTests
         Assert.Contains("_rules.EmitRequest(npc, next, destination, _clock, day)", des);
         Assert.Contains("_rules.ClaimRequests(schedA, encounterTime, day)", des);
         Assert.Contains("_rules.ClaimRequests(schedB, encounterTime, day)", des);
-        Assert.Contains("_rules.ApplyEncounterConditionals(schedA, schedB, encounterTime, day)", des);
+        Assert.Contains("_rules.ApplyEncounterConditionals(schedA, schedB, encounterTime, day,", des);
+        Assert.Contains("new GroupRelationRules.EncounterContext(locationId, interactionType,", des);   // S4-b
         Assert.Contains("_rules.ResolveDaily(dayBoundary, completedDay, _npcs.Values, GetCapableRoles, _rng)", des);
         Assert.DoesNotContain("private void CheckAndClaimRequests", des);
     }

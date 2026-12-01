@@ -354,8 +354,22 @@ and otherwise resumes travel, so a schedule cannot advance twice (S0 W5).
     communities every `RedetectGameHours` (2).
   - `GroupActions` executes the storylet group verbs form / join / leave.
   - `TaleManager.ResolveSocialVenue` sends grouped NPCs to their group's
-    hangout.
+    hangout (since S4-b the DES does too; one rule, `GroupAggregates.ModalHangout`).
   - Names come from `nogame.modules.tale.GroupNameGenerator`.
+- **Groups with aims (S4):**
+  - `GroupAggregates` reads each group from its members (size, means, type,
+    hangout, highest tension); storylets test it with `group.*` preconditions
+    (§3) through the `IGroupView` the rules hold.
+  - `GroupRelations` (in `ClusterSocialState`, saved) holds tension and
+    affinity per pair of groups. `TaleSocialRules.ApplyEncounterConditionals`
+    grows them when members of two groups meet at either group's hangout: a
+    hostile encounter (negative trust delta) adds |delta| × the type pair's
+    factor (`tension` in `nogame.group-types.json`) to tension, a friendly one
+    adds delta to affinity. Both halve every 3 game days, computed from the
+    time since the last change. Rival: tension ≥ 0.5.
+  - Both drivers keep group ids through re-detection with the same
+    `RuntimeSocialEvolver.Reconcile` (GroupMatching; authored groups survive),
+    so relations survive it; a dissolved group's relations are dropped.
   - Detail: [phases/PHASE_E_SOCIAL.md](phases/PHASE_E_SOCIAL.md).
 
 ## 7. The player: conversations (Phase C)

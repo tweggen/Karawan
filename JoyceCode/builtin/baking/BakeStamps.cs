@@ -41,9 +41,10 @@ public static class BakeVersions
      * Scenarios are NOT keyed on the baker assemblies: a full scenario bake takes about an
      * hour and the DES code changes with nearly every engine commit. Bump this to re-bake
      * them after a change to the simulation, the selector or the classifier. Version 1
-     * adopts scenario bakes made before stamps existed.
+     * adopts scenario bakes made before stamps existed. Version 2: TALE S4-b (stable group
+     * ids in the DES, groupmates at their hangout, relations between groups).
      */
-    public const int Scenario = 1;
+    public const int Scenario = 2;
 }
 
 

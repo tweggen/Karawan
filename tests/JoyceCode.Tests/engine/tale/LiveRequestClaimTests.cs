@@ -92,7 +92,7 @@ public class LiveRequestClaimTests
         var spatial = tm.GetSpatialModel(Cluster);
         evolver.TickEncounters(Cluster, npcs, spatial, t);
         evolver.TickEncounters(Cluster, npcs, spatial, t.AddMinutes(30),
-            (a, b, at) => tm.OnLiveEncounter(Cluster, a, b, at));
+            (a, b, at, ctx) => tm.OnLiveEncounter(Cluster, a, b, at, ctx));
         tm.TickLiveSocial(t.AddMinutes(30), int.MaxValue);   // run every queued encounter
     }
 

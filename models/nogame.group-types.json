@@ -16,6 +16,7 @@
       "id": "criminal",
       "displayName": "Criminal Syndicate",
       "priority": 90,
+      "tension": { "patrol_unit": 2.0, "trade": 1.5 },
       "rules": [
         {
           "type": "combined_threshold",

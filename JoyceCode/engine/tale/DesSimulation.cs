@@ -103,7 +103,9 @@ public class DesSimulation
         _rules = new TaleSocialRules(_library, _storylets, _interactionPool, _logger, _metrics)
         {
             Groups = _groupAggregates,
-            NpcLookup = id => _npcs.GetValueOrDefault(id)
+            NpcLookup = id => _npcs.GetValueOrDefault(id),
+            RelationsOf = _ => _simSocial.Relations,
+            TensionFactor = GroupRelationRules.RegistryTensionFactor()
         };
         _lastGroupDetectionDay = 0;
         _socialHistory = new SocialMetricsHistory();
@@ -152,6 +154,7 @@ public class DesSimulation
                 {
                     LastGroupDetection = _groupDetector.Detect(_relationships, _npcs);
                     _metrics.OnGroupDetection(LastGroupDetection, completedDay);
+                    _reconcileGroups();
                     _lastGroupDetectionDay = completedDay;
                 }
 
@@ -197,6 +200,8 @@ public class DesSimulation
         // Final group detection
         LastGroupDetection = _groupDetector.Detect(_relationships, _npcs);
         _metrics.OnGroupDetection(LastGroupDetection, finalDay);
+        _reconcileGroups();
+        RefreshGroupAggregates();
 
         _metrics.OnDayEnd();
         _logger.Flush();
@@ -210,14 +215,8 @@ public class DesSimulation
     /// </summary>
     public SocialMetrics ComputeSocialMetrics()
     {
-        var table = new Dictionary<int, RuntimeGroup>();
-        if (LastGroupDetection != null)
-        {
-            foreach (var g in LastGroupDetection.Groups)
-                table[g.GroupId] = new RuntimeGroup { GroupId = g.GroupId, Type = g.Type, MemberIds = g.MemberIds };
-        }
-        foreach (var (id, g) in _simSocial.Groups)
-            table[id] = g;
+        // Since S4-b the DES keeps one group table, reconciled at each detection as live.
+        var table = new Dictionary<int, RuntimeGroup>(_simSocial.Groups);
 
         return SocialMetricsCalculator.Compute(
             _npcs.Values.ToList(), TrustPair.FromTracker(_relationships, _npcs.Keys), table,
@@ -233,19 +232,40 @@ public class DesSimulation
      */
     public void RefreshGroupAggregates()
     {
-        var types = new Dictionary<int, string>();
-        if (LastGroupDetection != null)
-        {
-            foreach (var g in LastGroupDetection.Groups)
-                types[g.GroupId] = g.Type;
-        }
-        foreach (var (id, g) in _simSocial.Groups)
-            types[id] = g.Type;
-
         foreach (var cluster in _npcs.Values.GroupBy(n => n.ClusterIndex))
             _groupAggregates.SetCluster(cluster.Key,
-                GroupAggregates.Compute(cluster.Key, cluster, id => types.GetValueOrDefault(id)));
+                GroupAggregates.Compute(cluster.Key, cluster,
+                    id => _simSocial.Groups.TryGetValue(id, out var g) ? g.Type : null,
+                    HangoutOf, _simSocial.Relations, _clock));
     }
+
+
+    /**
+     * A group's hangout, computed on first request and kept on the group, as live
+     * (TaleManager.GetGroupHangout): the same rule, GroupAggregates.ModalHangout.
+     */
+    public int HangoutOf(int groupId)
+    {
+        if (!_simSocial.Groups.TryGetValue(groupId, out var group)) return -1;
+        if (group.HangoutLocationId < 0)
+            group.HangoutLocationId = GroupAggregates.ModalHangout(group.MemberIds, id => _npcs.GetValueOrDefault(id));
+        return group.HangoutLocationId;
+    }
+
+
+    /**
+     * TALE S4-b: the detection's communities continue the groups they most overlap, keeping
+     * ids (and so relations); authored groups survive; the rest dissolve. Live does the same
+     * (RuntimeSocialEvolver.Redetect). LastGroupDetection keeps the detector's own result.
+     */
+    private void _reconcileGroups()
+    {
+        RuntimeSocialEvolver.Reconcile(_simSocial.ClusterIndex, _simSocial, LastGroupDetection, _npcs, null);
+    }
+
+
+    /** The DES's group table and relations, reconciled at each detection (S4-b). */
+    public ClusterSocialState SocialState => _simSocial;
 
 
     private int DayOf(DateTime t) => (int)(t.Date - _startTime.Date).TotalDays + 1;
@@ -440,7 +460,8 @@ public class DesSimulation
         }
 
         // Phase 5: conditional postconditions, escalation and interrupts (TaleSocialRules)
-        _rules.ApplyEncounterConditionals(schedA, schedB, encounterTime, day);
+        _rules.ApplyEncounterConditionals(schedA, schedB, encounterTime, day,
+            new GroupRelationRules.EncounterContext(locationId, interactionType, _relationships.TrustDelta(interactionType)));
     }
 
 
@@ -523,6 +544,15 @@ public class DesSimulation
     {
         if (npc.SocialVenueIds == null || npc.SocialVenueIds.Count == 0)
             return npc.HomeLocationId;
+
+        // TALE S4-b: groupmates meet at their hangout, as live (Phase E5) - so encounters on
+        // contested ground happen in the bake by more than chance.
+        if (npc.GroupId >= 0)
+        {
+            int hangout = HangoutOf(npc.GroupId);
+            if (hangout >= 0) return hangout;
+        }
+
         int idx = npc.ScheduleStep % npc.SocialVenueIds.Count;
         return npc.SocialVenueIds[idx];
     }

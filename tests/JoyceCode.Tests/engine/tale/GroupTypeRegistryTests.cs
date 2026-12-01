@@ -39,7 +39,7 @@ public class GroupTypeRegistryTests
     /// Builds the same registry content as models/nogame.group-types.json
     /// (mirrored by Chushi/ConsoleMain.cs and TestRunner/TestRunnerMain.cs).
     /// </summary>
-    private static GroupTypeRegistry MakeDefaultRegistry()
+    internal static GroupTypeRegistry MakeDefaultRegistry()
     {
         var r = new GroupTypeRegistry();
         r.Add("patrol_unit", new GroupTypeDefinition
@@ -52,7 +52,8 @@ public class GroupTypeRegistryTests
         {
             Id = "criminal", DisplayName = "Criminal Syndicate", Priority = 90,
             Rules = { new GroupClassificationRule
-                { Type = "combined_threshold", Parameters = { ["wealth_max"] = 0.3f, ["morality_max"] = 0.4f } } }
+                { Type = "combined_threshold", Parameters = { ["wealth_max"] = 0.3f, ["morality_max"] = 0.4f } } },
+            Tension = { ["patrol_unit"] = 2f, ["trade"] = 1.5f }
         });
         r.Add("trade", new GroupTypeDefinition
         {
@@ -176,6 +177,15 @@ public class GroupTypeRegistryTests
                     string expected = $"Type=\"{ruleType}\",Parameters={{{string.Join(",", parms)}}}";
                     Assert.True(src.Contains(expected), $"{file} lacks {type["id"]}'s rule {expected}");
                 }
+            }
+            // TALE S4-b: the tension factors, as one initializer per type.
+            foreach (var type in json)
+            {
+                if (type!["tension"] is not System.Text.Json.Nodes.JsonObject tension) continue;
+                var entries = tension.Select(kv =>
+                    $"[\"{kv.Key}\"]={kv.Value!.GetValue<float>().ToString(System.Globalization.CultureInfo.InvariantCulture)}f");
+                string expected = $"Tension={{{string.Join(",", entries)}}}";
+                Assert.True(src.Contains(expected), $"{file} lacks {type["id"]}'s tension {expected}");
             }
             // The old trade rule, as a mirror wrote it.
             Assert.DoesNotContain("[\"wealth_min\"]=0.5f,[\"reputation_min\"]", src);

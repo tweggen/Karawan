@@ -83,6 +83,12 @@ public class ClusterSocialState
     public Dictionary<int, NpcSocialSnapshot> Snapshots = new();
 
     /// <summary>
+    /// TALE S4-b: tension and affinity between this cluster's groups. Saved; a save from
+    /// before S4-b loads with none.
+    /// </summary>
+    public GroupRelations Relations = new();
+
+    /// <summary>
     /// Group movement over the last days, for the social metrics (S0 W6).
     /// Transient: not part of ToJson, so a loaded game starts a fresh history.
     /// </summary>
@@ -179,7 +185,8 @@ public class ClusterSocialState
             ["clusterIndex"] = ClusterIndex,
             ["nextGroupId"] = NextGroupId,
             ["groups"] = jGroups,
-            ["snapshots"] = jSnapshots
+            ["snapshots"] = jSnapshots,
+            ["relations"] = Relations.ToJson()
         };
     }
 
@@ -253,6 +260,7 @@ public class ClusterSocialState
             }
         }
 
+        social.Relations = GroupRelations.FromJson(jo["relations"]);
         return social;
     }
 }

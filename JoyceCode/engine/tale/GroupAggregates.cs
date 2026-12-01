@@ -27,8 +27,11 @@ public sealed class GroupAggregate
     public float AuthorityRatio;
     public float TraderRatio;
 
-    /** The group's highest tension with another group; 0 until S4-b grows relations. */
+    /** The group's highest tension with another group (S4-b), at the time of the refresh. */
     public float TensionMax;
+
+    /** The group's hangout venue (-1: none); encounters there are on contested ground (S4-b). */
+    public int HangoutLocationId = -1;
 
     public bool HasRival => TensionMax >= RivalTension;
 
@@ -145,7 +148,8 @@ public static class GroupAggregates
      * verb-formed groups) and live alike. <paramref name="typeOf"/> names a group's type.
      */
     public static Dictionary<int, GroupAggregate> Compute(
-        int clusterIndex, IEnumerable<NpcSchedule> npcs, Func<int, string> typeOf)
+        int clusterIndex, IEnumerable<NpcSchedule> npcs, Func<int, string> typeOf,
+        Func<int, int>? hangoutOf = null, GroupRelations? relations = null, DateTime now = default)
     {
         var sums = new Dictionary<int, Sum>();
         foreach (var npc in npcs)
@@ -158,8 +162,42 @@ public static class GroupAggregates
 
         var result = new Dictionary<int, GroupAggregate>(sums.Count);
         foreach (var (groupId, sum) in sums)
-            result[groupId] = sum.Finish(clusterIndex, groupId, typeOf?.Invoke(groupId));
+        {
+            var a = sum.Finish(clusterIndex, groupId, typeOf?.Invoke(groupId));
+            a.HangoutLocationId = hangoutOf?.Invoke(groupId) ?? -1;
+            a.TensionMax = relations?.TensionMax(groupId, now) ?? 0f;
+            result[groupId] = a;
+        }
         return result;
+    }
+
+
+    /**
+     * A group's hangout: the venue most of its members name first among their social venues,
+     * ties to the lower venue id; -1 when no member has one. Deterministic, draws nothing, and
+     * by construction a real venue. One rule for both drivers (TALE S4-b; it was live-only).
+     */
+    public static int ModalHangout(IEnumerable<int> memberIds, Func<int, NpcSchedule?> lookup)
+    {
+        var counts = new Dictionary<int, int>();
+        foreach (int memberId in memberIds)
+        {
+            var member = lookup(memberId);
+            if (member?.SocialVenueIds == null || member.SocialVenueIds.Count == 0) continue;
+            int venue = member.SocialVenueIds[0];
+            counts[venue] = counts.GetValueOrDefault(venue) + 1;
+        }
+
+        int best = -1, bestCount = 0;
+        foreach (var (venue, count) in counts)
+        {
+            if (count > bestCount || (count == bestCount && venue < best))
+            {
+                best = venue;
+                bestCount = count;
+            }
+        }
+        return best;
     }
 }
 

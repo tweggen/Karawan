@@ -58,6 +58,15 @@ public sealed class TaleSocialRules
      */
     public Func<int, NpcSchedule?>? NpcLookup { get; set; }
 
+    /**
+     * TALE S4-b: the relations between a cluster's groups, which encounters on contested ground
+     * change. Null (or a null result): relations do not change.
+     */
+    public Func<int, GroupRelations?>? RelationsOf { get; set; }
+
+    /** TALE S4-b: the factor tension grows by between two group types (GroupTypeRegistry); null = 1. */
+    public Func<string, string, float>? TensionFactor { get; set; }
+
 
     public TaleSocialRules(StoryletLibrary library, StoryletSelector selector, InteractionPool pool,
         IEventLogger logger, MetricsCollector? metrics)
@@ -264,6 +273,22 @@ public sealed class TaleSocialRules
     }
 
 
+    /*
+     * TALE S4-b: members of two different groups meeting on contested ground change how the
+     * groups regard each other. Reads the aggregates (type, hangout) the driver refreshed.
+     */
+    private void _growGroupRelations(NpcSchedule a, NpcSchedule b, in GroupRelationRules.EncounterContext ctx,
+        DateTime time)
+    {
+        if (a.GroupId < 0 || b.GroupId < 0 || a.GroupId == b.GroupId) return;
+        if (a.ClusterIndex != b.ClusterIndex || Groups == null || RelationsOf == null) return;
+        var relations = RelationsOf(a.ClusterIndex);
+        if (relations == null) return;
+        GroupRelationRules.Apply(relations, Groups.Get(a.ClusterIndex, a.GroupId), Groups.Get(b.ClusterIndex, b.GroupId),
+            ctx, TensionFactor, time);
+    }
+
+
     public static InterruptScope ClaimScopeOf(InteractionClaimTrigger trigger) =>
         (trigger?.InterruptScope ?? "").ToLowerInvariant() switch
         {
@@ -279,9 +304,12 @@ public sealed class TaleSocialRules
      * the next storylet (escalation), and - only then - interrupts the partner's
      * lower-priority storylet if its own priority is 5 or more.
      */
-    public void ApplyEncounterConditionals(NpcSchedule schedA, NpcSchedule schedB, DateTime encounterTime, int day)
+    public void ApplyEncounterConditionals(NpcSchedule schedA, NpcSchedule schedB, DateTime encounterTime, int day,
+        GroupRelationRules.EncounterContext? context = null)
     {
         if (schedA == null || schedB == null) return;
+
+        if (context.HasValue) _growGroupRelations(schedA, schedB, context.Value, encounterTime);
 
         // Check if A's current storylet has conditional postconditions
         var defA = _library.GetById(schedA.CurrentStorylet);

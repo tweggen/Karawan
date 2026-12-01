@@ -520,6 +520,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\GroupActions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\GroupMatching.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\GroupAggregates.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\GroupRelations.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\GroupDetectionResult.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\TaleManager.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\JsonlEventLogger.cs" />

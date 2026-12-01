@@ -118,7 +118,7 @@ public class TaleManager
         public int NetworkCursor = int.MaxValue;
         public DateTime ToldDay = DateTime.MinValue;
         public readonly HashSet<long> ToldToday = new();
-        public readonly Queue<(NpcSchedule A, NpcSchedule B, DateTime Time)> PendingEncounters = new();
+        public readonly Queue<(NpcSchedule A, NpcSchedule B, DateTime Time, GroupRelationRules.EncounterContext? Context)> PendingEncounters = new();
     }
 
     private readonly ConcurrentDictionary<int, LiveSocial> _liveSocial = new();
@@ -431,7 +431,9 @@ public class TaleManager
         {
             InterruptSet = npc => OnInterruptSet?.Invoke(npc.NpcId),
             Groups = _groupAggregates,
-            NpcLookup = id => _schedules.GetValueOrDefault(id)
+            NpcLookup = id => _schedules.GetValueOrDefault(id),
+            RelationsOf = _relationsOf,
+            TensionFactor = GroupRelationRules.RegistryTensionFactor()
         };
         _liveSocial[clusterIndex] = live;
         RefreshGroupAggregates(clusterIndex);
@@ -813,18 +815,34 @@ public class TaleManager
     public void RefreshGroupAggregates(int clusterIndex)
     {
         var npcs = GetNpcsInCluster(clusterIndex);
-        Dictionary<int, string> types = new();
+        Dictionary<int, GroupAggregate> aggregates;
         lock (_loSocial)
         {
-            if (_socialStates.TryGetValue(clusterIndex, out var social))
-            {
-                foreach (var (id, g) in social.Groups)
-                    types[id] = g.Type;
-            }
+            // Under the lock: the relations change there (the rules run under it).
+            _socialStates.TryGetValue(clusterIndex, out var social);
+            aggregates = GroupAggregates.Compute(clusterIndex, npcs,
+                id => social != null && social.Groups.TryGetValue(id, out var g) ? g.Type : null,
+                id => GetGroupHangout(clusterIndex, id), social?.Relations, _lastSocialTickTime);
         }
-        _groupAggregates.SetCluster(clusterIndex,
-            GroupAggregates.Compute(clusterIndex, npcs, id => types.GetValueOrDefault(id)));
+        _groupAggregates.SetCluster(clusterIndex, aggregates);
     }
+
+
+    /*
+     * The relations of a cluster, for the rules. They run under _loSocial (TickLiveSocial), so
+     * the lock taken here is re-entrant.
+     */
+    private GroupRelations? _relationsOf(int clusterIndex)
+    {
+        lock (_loSocial)
+        {
+            return _socialStates.TryGetValue(clusterIndex, out var social) ? social.Relations : null;
+        }
+    }
+
+
+    /* The game time of the last social tick: the time relations are read at when aggregates refresh. */
+    private DateTime _lastSocialTickTime;
 
 
     /// <summary>
@@ -1518,13 +1536,14 @@ public class TaleManager
      * to 4.9 ms p99. An index by request type would claim a different request first than
      * the DES does, which changes every bake.
      */
-    public void OnLiveEncounter(int clusterIndex, NpcSchedule a, NpcSchedule b, DateTime time)
+    public void OnLiveEncounter(int clusterIndex, NpcSchedule a, NpcSchedule b, DateTime time,
+        GroupRelationRules.EncounterContext? context = null)
     {
         if (a == null || b == null) return;
         if (!_liveSocial.TryGetValue(clusterIndex, out var live)) return;
         lock (live.Lock)
         {
-            live.PendingEncounters.Enqueue((a, b, time));
+            live.PendingEncounters.Enqueue((a, b, time, context));
         }
     }
 
@@ -1548,6 +1567,7 @@ public class TaleManager
 
     public void TickLiveSocial(DateTime gameNow, int encounterBudget)
     {
+        _lastSocialTickTime = gameNow;
         foreach (var (clusterIndex, live) in _liveSocial)
         {
             lock (live.Lock)
@@ -1558,10 +1578,10 @@ public class TaleManager
                     {
                         for (int i = 0; i < encounterBudget && live.PendingEncounters.Count > 0; i++)
                         {
-                            var (a, b, time) = live.PendingEncounters.Dequeue();
+                            var (a, b, time, context) = live.PendingEncounters.Dequeue();
                             live.Rules.ClaimRequests(a, time, 0);
                             live.Rules.ClaimRequests(b, time, 0);
-                            live.Rules.ApplyEncounterConditionals(a, b, time, 0);
+                            live.Rules.ApplyEncounterConditionals(a, b, time, 0, context);
                             _gossip(a, b, time, new Random(_gossipSeed(a.NpcId, b.NpcId, time)));
                         }
                     }
@@ -1997,29 +2017,11 @@ public class TaleManager
             if (!social.Groups.TryGetValue(groupId, out var group)) return -1;
             if (group.HangoutLocationId >= 0) return group.HangoutLocationId;
 
-            var counts = new Dictionary<int, int>();
-            foreach (int memberId in group.MemberIds)
-            {
-                if (!_schedules.TryGetValue(memberId, out var member)) continue;
-                if (member.SocialVenueIds == null || member.SocialVenueIds.Count == 0) continue;
-                int venue = member.SocialVenueIds[0];
-                counts.TryGetValue(venue, out int c);
-                counts[venue] = c + 1;
-            }
-            if (counts.Count == 0) return -1;
-
-            int best = -1, bestCount = 0;
-            foreach (var (venue, count) in counts)
-            {
-                if (count > bestCount || (count == bestCount && venue < best))
-                {
-                    best = venue;
-                    bestCount = count;
-                }
-            }
+            int best = GroupAggregates.ModalHangout(group.MemberIds, id => _schedules.GetValueOrDefault(id));
+            if (best < 0) return -1;
             group.HangoutLocationId = best;
             Trace(engine.Dc.TaleSocial, $"Group {groupId} (cluster {clusterIndex}) hangout: " +
-                  $"venue {best} ({bestCount}/{group.MemberIds.Count} members' first choice).");
+                  $"venue {best} (the members' most common first choice).");
             return best;
         }
     }
