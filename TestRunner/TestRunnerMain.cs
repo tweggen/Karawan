@@ -101,7 +101,8 @@ public class TestRunnerMain
         {
             Id = "criminal", DisplayName = "Criminal Syndicate", Priority = 90,
             Rules = { new engine.tale.GroupClassificationRule
-                { Type = "combined_threshold", Parameters = { ["wealth_max"] = 0.3f, ["morality_max"] = 0.4f } } }
+                { Type = "combined_threshold", Parameters = { ["wealth_max"] = 0.3f, ["morality_max"] = 0.4f } } },
+            Tension = { ["patrol_unit"] = 2f, ["trade"] = 1.5f }
         });
         registry.Add("trade", new engine.tale.GroupTypeDefinition
         {

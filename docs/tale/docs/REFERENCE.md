@@ -330,7 +330,11 @@ NPCs form relationships through repeated interaction:
 The ranges come from `models/nogame.relationship-tiers.json` (`/relationships/tiers`,
 `RelationshipTierRegistry`). There is no rival tier; hostility shows as low trust and high
 anger or fear. Group types are configured in `models/nogame.group-types.json`
-(`/groups/types`, `GroupTypeRegistry`).
+(`/groups/types`, `GroupTypeRegistry`). A type's `tension` map (S4-b) says how much faster
+tension grows when its members meet another type's on contested ground, e.g. criminal
+`{ "patrol_unit": 2.0, "trade": 1.5 }`; a pair uses the larger entry, absent = 1. The bake does
+not read this file: Chushi, TestRunner and `GroupTypeRegistryTests` mirror it in code, and a
+test checks the mirrors.
 
 ---
 

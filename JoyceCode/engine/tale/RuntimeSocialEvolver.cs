@@ -96,7 +96,7 @@ public class RuntimeSocialEvolver
         IReadOnlyList<NpcSchedule> npcs,
         SpatialModel spatial,
         DateTime gameNow,
-        Action<NpcSchedule, NpcSchedule, DateTime> onEncounter = null)
+        Action<NpcSchedule, NpcSchedule, DateTime, GroupRelationRules.EncounterContext> onEncounter = null)
     {
         var stats = new TickStats();
         var st = _getTickState(clusterIndex);
@@ -169,7 +169,7 @@ public class RuntimeSocialEvolver
                     for (int j = i + 1; j < present.Count; j++)
                     {
                         stats.PairsSampled++;
-                        _tryEncounter(present[i], present[j], p, rng, st, stats, gameNow, onEncounter);
+                        _tryEncounter(present[i], present[j], locId, p, rng, st, stats, gameNow, onEncounter);
                     }
                 }
             }
@@ -182,7 +182,7 @@ public class RuntimeSocialEvolver
                     int j = rng.Next(present.Count);
                     if (i == j) continue;
                     stats.PairsSampled++;
-                    _tryEncounter(present[i], present[j], p, rng, st, stats, gameNow, onEncounter);
+                    _tryEncounter(present[i], present[j], locId, p, rng, st, stats, gameNow, onEncounter);
                 }
             }
         }
@@ -191,9 +191,9 @@ public class RuntimeSocialEvolver
     }
 
 
-    private void _tryEncounter(NpcSchedule a, NpcSchedule b, float p, Random rng,
+    private void _tryEncounter(NpcSchedule a, NpcSchedule b, int locationId, float p, Random rng,
         ClusterTickState st, TickStats stats, DateTime gameNow,
-        Action<NpcSchedule, NpcSchedule, DateTime> onEncounter)
+        Action<NpcSchedule, NpcSchedule, DateTime, GroupRelationRules.EncounterContext> onEncounter)
     {
         long pairKey = RelationshipTracker.PairKey(a.NpcId, b.NpcId);
         if (st.DailyDedup.Contains(pairKey)) return;
@@ -237,7 +237,8 @@ public class RuntimeSocialEvolver
 
         // S2b-c (KAR-488): what else the meeting means - claims, escalation, interrupts -
         // by the shared rules, after the trust change, as in the DES's ProcessEncounter.
-        onEncounter?.Invoke(a, b, gameNow);
+        // S4-b: where and what, so the rules can change how the two groups regard each other.
+        onEncounter?.Invoke(a, b, gameNow, new GroupRelationRules.EncounterContext(locationId, type, delta));
     }
 
 
@@ -252,10 +253,27 @@ public class RuntimeSocialEvolver
         IReadOnlyDictionary<int, NpcSchedule> npcs,
         Func<int, int, string, string> nameProvider)
     {
-        var stats = new RedetectStats();
-        if (npcs.Count == 0) return stats;
+        if (npcs.Count == 0) return new RedetectStats();
+        return Reconcile(clusterIndex, social, Detector.DetectFromSchedules(npcs), npcs, nameProvider);
+    }
 
-        var detection = Detector.DetectFromSchedules(npcs);
+
+    /// <summary>
+    /// Reconcile a fresh detection with the cluster's group table: each community continues the
+    /// group it most overlaps (GroupMatching), keeping its id, name, hangout and relations;
+    /// authored groups survive with the members no community claimed; the rest dissolve, and
+    /// their relations with them (S4-b). Rewrites npc.GroupId to the table's ids. Shared by the
+    /// live re-detection and, since TALE S4-b, the DES's detection, so group ids are stable in
+    /// both.
+    /// </summary>
+    public static RedetectStats Reconcile(
+        int clusterIndex,
+        ClusterSocialState social,
+        GroupDetectionResult detection,
+        IReadOnlyDictionary<int, NpcSchedule> npcs,
+        Func<int, int, string, string> nameProvider)
+    {
+        var stats = new RedetectStats();
         stats.Communities = detection.TotalGroups;
 
         var newTable = new Dictionary<int, RuntimeGroup>();
@@ -343,6 +361,7 @@ public class RuntimeSocialEvolver
         }
 
         social.Groups = newTable;
+        social.Relations.Prune(newTable.Keys);
         return stats;
     }
 

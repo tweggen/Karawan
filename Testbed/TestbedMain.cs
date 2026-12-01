@@ -417,6 +417,21 @@ public class TestbedMain
             foreach (var (type, count) in sim.LastGroupDetection.GroupsByType)
                 Log($"    {type}: {count}");
         }
+        {
+            // TALE S4-b: relations between the groups at the end of the run.
+            var social = sim.SocialState;
+            var pairs = social.Relations.Pairs();
+            var now = simEnd;
+            var live = pairs.Select(p => (p.GroupA, p.GroupB, Rel: social.Relations.Get(p.GroupA, p.GroupB, now))).ToList();
+            string typeOf(int g) => social.Groups.TryGetValue(g, out var rg) ? rg.Type : "?";
+            Log($"  Group relations:    {pairs.Count} pairs, " +
+                $"{live.Count(p => p.Rel.Tension >= GroupAggregate.RivalTension)} rival, " +
+                $"{live.Count(p => p.Rel.Affinity >= GroupRelations.AlliedAffinity && p.Rel.Tension < GroupRelations.AlliedMaxTension)} allied, " +
+                $"max tension {(live.Count > 0 ? live.Max(p => p.Rel.Tension) : 0f):F2}");
+            foreach (var p in live.OrderByDescending(p => p.Rel.Tension).Take(5))
+                Log($"    {p.GroupA} ({typeOf(p.GroupA)}) x {p.GroupB} ({typeOf(p.GroupB)}): " +
+                    $"tension {p.Rel.Tension:F2}, affinity {p.Rel.Affinity:F2}");
+        }
         Log($"  Wall-clock time:    {sw.Elapsed.TotalMilliseconds:F1} ms");
         Log($"  Events/second:      {sim.EventsProcessed / Math.Max(sw.Elapsed.TotalSeconds, 0.001):F0}");
 

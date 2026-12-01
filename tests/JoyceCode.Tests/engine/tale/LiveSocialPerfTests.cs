@@ -132,7 +132,7 @@ public class LiveSocialPerfTests : IClassFixture<ScenarioCompilerTests.RegistryF
             var list = tm.GetNpcsInCluster(cd.Index);
             sw.Restart();
             var st = evolver.TickEncounters(cd.Index, list, model, now,
-                encounterRules ? (a, b, t) => tm.OnLiveEncounter(cd.Index, a, b, t) : null);
+                encounterRules ? (a, b, t, ctx) => tm.OnLiveEncounter(cd.Index, a, b, t, ctx) : null);
             sw.Stop();
             encounters.Add(sw.Elapsed.TotalMilliseconds);
             met += st.Encounters;

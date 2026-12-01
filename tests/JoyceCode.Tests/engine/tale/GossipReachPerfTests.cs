@@ -82,7 +82,7 @@ public class GossipReachPerfTests : IClassFixture<ScenarioCompilerTests.Registry
                 lastSocial = now;
                 tm.CatchUpCluster(cd.Index, now);
                 evolver.TickEncounters(cd.Index, tm.GetNpcsInCluster(cd.Index), model, now,
-                    (a, b, t) => tm.OnLiveEncounter(cd.Index, a, b, t));
+                    (a, b, t, ctx) => tm.OnLiveEncounter(cd.Index, a, b, t, ctx));
             }
             tm.TickLiveSocial(now, int.MaxValue);
 

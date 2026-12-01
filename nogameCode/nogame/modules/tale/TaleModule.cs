@@ -797,7 +797,7 @@ public class TaleModule : AModule
         var spatial = _taleManager.GetSpatialModel(clusterIndex);
 
         var stats = _socialEvolver.TickEncounters(clusterIndex, npcs, spatial, gameNow,
-            (a, b, t) => _taleManager.OnLiveEncounter(clusterIndex, a, b, t));
+            (a, b, t, ctx) => _taleManager.OnLiveEncounter(clusterIndex, a, b, t, ctx));
         if (stats.Encounters > 0 || stats.PairsSampled > 0)
         {
             Trace(_dcSocial, $"Cluster {clusterIndex} tick @{gameNow:HH:mm}: " +

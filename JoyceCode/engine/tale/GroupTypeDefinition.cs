@@ -20,6 +20,13 @@ public class GroupTypeDefinition
 
     /// <summary>Priority for classification (higher = checked first, useful for overlapping rules).</summary>
     public int Priority { get; set; } = 0;
+
+    /// <summary>
+    /// TALE S4-b: how much faster tension grows when a member of this type meets a member of
+    /// the named type on contested ground, by type id (absent = 1). The pair uses the larger of
+    /// the two types' entries for each other.
+    /// </summary>
+    public Dictionary<string, float> Tension { get; set; } = new();
 }
 
 /// <summary>

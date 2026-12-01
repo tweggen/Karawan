@@ -80,6 +80,27 @@ public class GroupTypeRegistry : ObjectRegistry<GroupTypeDefinition>
     }
 
     /// <summary>
+    /// TALE S4-b: the factor tension grows by between two group types - the larger of the two
+    /// types' <see cref="GroupTypeDefinition.Tension"/> entries for each other, 1 if neither
+    /// names the other.
+    /// </summary>
+    public float TensionFactor(string typeA, string typeB)
+    {
+        float f = 0f;
+        if (_tensionOf(typeA)?.TryGetValue(typeB ?? "", out float fa) == true) f = fa;
+        if (_tensionOf(typeB)?.TryGetValue(typeA ?? "", out float fb) == true) f = MathF.Max(f, fb);
+        return f > 0f ? f : 1f;
+    }
+
+
+    private Dictionary<string, float>? _tensionOf(string type)
+    {
+        if (string.IsNullOrEmpty(type) || !Has(type)) return null;
+        return Get(type)?.Tension;
+    }
+
+
+    /// <summary>
     /// Evaluate a single classification rule against group statistics.
     /// </summary>
     private bool EvaluateRule(GroupClassificationRule rule, GroupStatistics stats)
