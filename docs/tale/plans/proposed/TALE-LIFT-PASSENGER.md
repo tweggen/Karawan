@@ -2,7 +2,7 @@
 
 > KAR-513 (c). Builds on TALE S3's lift requests (`lift_home`, the trust-gated `help_request`;
 > done, [TALE-S3-NPCS-ASK.md](../done/TALE-S3-NPCS-ASK.md)).
-> **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-01; rounds 1–2 YELLOW, all findings worked in, §9); owner decisions D1–D6 open · **Written:** 2026-12-01 · Line references are from
+> **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-01; rounds 1–2 YELLOW, all findings worked in, §9); owner decisions taken 2026-12-01 (D1 with the handover, D3; §5) · **Written:** 2026-12-01 · Line references are from
 > `origin/master` at `e8b86d61`.
 
 Today a lift is a quest without a passenger: the player accepts, drives to the requester's home
@@ -172,6 +172,14 @@ For lifts, `RequestQuestStrategy` gets a **riding** phase:
    - the stand-in is removed;
    - `ReleaseFromPlayer(requester, destination)` places the NPC;
    - `CompletePlayerRequest` applies the trust gain as today.
+**The handover** (owner, 2026-12-01: "the actual NPC would need to be there departing"). Whenever
+the ride ends, at the destination or not, the real NPC takes over in place: `ReleaseFromPlayer`
+first, so its schedule stands where the passenger is; the stand-in stays until the spawn operator
+reports the real entity for that id (materialised in a loaded fragment), at most 2 s, and is then
+removed. Released at the destination, the real NPC is placed at the location's entry, so the
+stand-in walks there before the handover, or the handover happens at the entry if the stand-in
+is hidden in the car.
+
 3. **Fail or give up** (deadline, or the quest log's give-up): the passenger "gets out where it
    is" (§5 D5), with a toast ("I'll walk from here."). The stand-in is removed, and
    `ReleaseFromPlayer` releases the NPC without a location, at the player's position (§2.1,
@@ -226,12 +234,15 @@ to the spawn operator's pass and to the background tick.
 
 ## 5. Decisions (owner)
 
-- **D1: a stand-in for the ride, not the TALE NPC itself.** Recommended (§2). The alternative,
+- **D1: a stand-in for the ride, not the TALE NPC itself.** **Decided (owner, 2026-12-01), with
+  the handover:** the owner asked whether the real NPC must not be there when the passenger gets
+  out mid-ride. It is: released where the passenger stands, and the handover (§2.3) keeps the
+  stand-in until the real entity exists, so nobody vanishes. Recommended (§2). The alternative,
   a follow mode in `TaleEntityStrategy` (re-owning the entity, exempting it from the wiper,
   freezing the schedule inside the strategy), is more invasive and buys nothing visible: the
   player sees the same model either way.
 - **D2: one passenger.** Recommended. It follows from one request quest at a time.
-- **D3: a lost passenger steps back in** 2 m behind the player, after 3 s at more than 25 m.
+- **D3: a lost passenger steps back in** (**decided, owner, 2026-12-01**) 2 m behind the player, after 3 s at more than 25 m.
   Recommended over failing the quest ("you lost your passenger"). Without path-finding, a
   passenger can get stuck on a building corner, and that should not cost the player the request.
 - **D4: arriving counts in either mode.** Recommended. Arriving on foot or by car, within the
@@ -283,9 +294,8 @@ to the spawn operator's pass and to the background tick.
   covers getting stuck. Proper path-finding to a moving target would be its own work.
 - **A held NPC is the only NPC that stops living** while the player has it. The two repairs
   in §2.5 and the deadline bound how long that lasts.
-- **The release spawn.** The NPC appears at its door on the spawn operator's next pass, which
-  may be a moment after the stand-in disappears. Mitigation: release before removing the
-  stand-in. L-c checks how it looks.
+- **The release spawn.** The real NPC appears on the spawn operator's next pass; the handover
+  (§2.3) keeps the stand-in until then, at most 2 s. L-c checks how it looks.
 
 ## 8. Not in this plan
 

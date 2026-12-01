@@ -3,7 +3,7 @@
 > Stage S4 of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-442).
 > Depends on S2b (the shared rules, requests, interrupts; done) and S1 (group standing; done).
 > S4b (NPCs confront the player physically) is **not** in this plan; it gets its own.
-> **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-01; rounds 1–2 YELLOW, all findings worked in, §10); owner decisions D1–D7 open ·
+> **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-01; rounds 1–2 YELLOW, all findings worked in, §10); owner decisions D1–D7 taken 2026-12-01 as recommended (§5) ·
 > **Written:** 2026-12-01 · Line references are from `origin/master` at `e8b86d61`.
 
 Groups form, gather and dissolve (Phase E, S2b), but they want nothing as groups. S4 gives each
@@ -300,13 +300,14 @@ New files are added to `JoyceCode/JoyceCode.projitems` by hand. Traces go under 
 
 ## 5. Decisions (owner)
 
-- **D1 — Where tension comes from.** Recommended: from encounters on contested ground (either
+- **D1 — Where tension comes from.** **Decided (owner, 2026-12-01): as recommended.** Recommended: from encounters on contested ground (either
   group's hangout). The encounter's trust delta gives the sign, and a type-pair factor the size.
   - The alternative is type pairs alone (every criminal group is the patrol's rival). It is
     simpler, but nothing the groups do would matter.
   - This departs from the roadmap's "aggregate trust between groups": `InterGroupTrust` stays a
     metric. The roadmap's §S4 will record that.
-- **D2 — The first consequences.** Recommended: raids between rivals, trade groups seeking
+- **D2 — The first consequences.** **Decided (owner, 2026-12-01), together with D3–D7: as
+  recommended.** Recommended: raids between rivals, trade groups seeking
   protection, members leaving a group at war, and peace talks. Alliances appear only as a
   reading; there are no alliance storylets yet.
 - **D3 — The "large" scenario category stays off.** Recommended. S4-d measures whether a fresh
