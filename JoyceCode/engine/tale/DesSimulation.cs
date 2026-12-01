@@ -31,6 +31,10 @@ public class DesSimulation
     /// trust graph — gangs need trust maintenance to survive in the DES.
     /// </summary>
     private ClusterSocialState _simSocial;
+
+    /* TALE S4-a: what the group.* preconditions read, refreshed at each day boundary. */
+    private readonly GroupAggregateTable _groupAggregates = new();
+    public IGroupView GroupView => _groupAggregates;
     private InteractionPool _interactionPool;
     private TaleSocialRules _rules;
     private DateTime _clock;
@@ -96,7 +100,11 @@ public class DesSimulation
         _groupDetector = new CommunityDetector();
         _simSocial = new ClusterSocialState { NextGroupId = 100000 };
         _interactionPool = new InteractionPool();
-        _rules = new TaleSocialRules(_library, _storylets, _interactionPool, _logger, _metrics);
+        _rules = new TaleSocialRules(_library, _storylets, _interactionPool, _logger, _metrics)
+        {
+            Groups = _groupAggregates,
+            NpcLookup = id => _npcs.GetValueOrDefault(id)
+        };
         _lastGroupDetectionDay = 0;
         _socialHistory = new SocialMetricsHistory();
 
@@ -146,6 +154,8 @@ public class DesSimulation
                     _metrics.OnGroupDetection(LastGroupDetection, completedDay);
                     _lastGroupDetectionDay = completedDay;
                 }
+
+                RefreshGroupAggregates();
 
                 _socialHistory.RollDay(nextDayBoundary, _npcs.Values);
 
@@ -212,6 +222,29 @@ public class DesSimulation
         return SocialMetricsCalculator.Compute(
             _npcs.Values.ToList(), TrustPair.FromTracker(_relationships, _npcs.Keys), table,
             bake: null, history: _socialHistory);
+    }
+
+
+    /**
+     * TALE S4-a: recompute every group's aggregate from its members, after the day's abstract
+     * resolution and any detection. Types come from the last detection and the verb-formed
+     * groups, as in <see cref="ComputeSocialMetrics"/>. No draw, no state change: the bake
+     * stays what it was.
+     */
+    public void RefreshGroupAggregates()
+    {
+        var types = new Dictionary<int, string>();
+        if (LastGroupDetection != null)
+        {
+            foreach (var g in LastGroupDetection.Groups)
+                types[g.GroupId] = g.Type;
+        }
+        foreach (var (id, g) in _simSocial.Groups)
+            types[id] = g.Type;
+
+        foreach (var cluster in _npcs.Values.GroupBy(n => n.ClusterIndex))
+            _groupAggregates.SetCluster(cluster.Key,
+                GroupAggregates.Compute(cluster.Key, cluster, id => types.GetValueOrDefault(id)));
     }
 
 

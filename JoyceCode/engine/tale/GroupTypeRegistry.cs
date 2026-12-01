@@ -62,39 +62,21 @@ public class GroupTypeRegistry : ObjectRegistry<GroupTypeDefinition>
     /// </summary>
     private GroupStatistics ComputeGroupStatistics(List<int> memberIds, IReadOnlyDictionary<int, NpcSchedule> npcs)
     {
-        var stats = new GroupStatistics();
-        int count = 0;
-
-        foreach (int id in memberIds)
+        /*
+         * TALE S4-a: one aggregation for classification and the group.* preconditions. Its
+         * defaults and arithmetic are the ones this method had, so no group changes type.
+         */
+        var a = GroupAggregates.Of(memberIds, npcs);
+        return new GroupStatistics
         {
-            if (!npcs.TryGetValue(id, out var npc))
-                continue;
-
-            stats.TotalMembers++;
-            stats.AverageWealth += npc.Properties.GetValueOrDefault("wealth", 0.5f);
-            stats.AverageMorality += npc.Properties.GetValueOrDefault("morality", 0.7f);
-            stats.AverageAnger += npc.Properties.GetValueOrDefault("anger", 0f);
-            stats.AverageReputation += npc.Properties.GetValueOrDefault("reputation", 0.5f);
-
-            if (npc.Role == "authority")
-                stats.AuthorityCount++;
-            if (npc.Role is "merchant" or "hustler")
-                stats.TraderCount++;
-
-            count++;
-        }
-
-        if (count > 0)
-        {
-            stats.AverageWealth /= count;
-            stats.AverageMorality /= count;
-            stats.AverageAnger /= count;
-            stats.AverageReputation /= count;
-            stats.AuthorityRatio = (float)stats.AuthorityCount / count;
-            stats.TraderRatio = (float)stats.TraderCount / count;
-        }
-
-        return stats;
+            TotalMembers = a.Size,
+            AuthorityRatio = a.AuthorityRatio,
+            TraderRatio = a.TraderRatio,
+            AverageWealth = a.WealthMean,
+            AverageMorality = a.MoralityMean,
+            AverageAnger = a.AngerMean,
+            AverageReputation = a.ReputationMean
+        };
     }
 
     /// <summary>
@@ -173,9 +155,7 @@ public class GroupTypeRegistry : ObjectRegistry<GroupTypeDefinition>
     private class GroupStatistics
     {
         public int TotalMembers;
-        public int AuthorityCount;
         public float AuthorityRatio;
-        public int TraderCount;
         public float TraderRatio;
         public float AverageWealth;
         public float AverageMorality;

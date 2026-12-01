@@ -75,7 +75,7 @@ Storylets are JSON arrays in `models/tale/*.json`. The parser is
 | `location_type` | `LocationType` | `workplace`, `home`, `social_venue`, … (`ResolveLocationType`). |
 | `duration_minutes` or `duration_minutes_min`/`_max` | `DurationMinutesMin/Max` | |
 | `time_of_day` `{min,max}` | `TimeOfDay` | Top-level, not inside `preconditions`. |
-| `preconditions` `{prop: {min,max}}` | `PropertyPreconditions` | `desperation_min` and `morality_max` become `DesperationMin`/`MoralityMax`; `in_group` / `not_in_group` test `GroupId`. |
+| `preconditions` `{prop: {min,max}}` | `PropertyPreconditions` | `desperation_min` and `morality_max` become `DesperationMin`/`MoralityMax`; `in_group` / `not_in_group` test `GroupId`. `group.*` keys go to `GroupPreconditions` / `GroupType` / `GroupHasRival` (S4-a): tested by `StoryletSelector.PassesGroupPreconditions` against the `IGroupView` the rules hold (`GroupAggregateTable`, keyed by cluster and group id; the DES refreshes it each day boundary, live after re-detection and at populate). Malformed values, unknown `group.*` keys and unknown locations are load errors. |
 | `postconditions` `{prop: "+0.1" \| "-0.2" \| "=0.5"}` | `Postconditions` | `"group": "form" \| "join" \| "leave"` becomes `GroupAction`; `"request": {…}` becomes `RequestPostcondition`. |
 | `postconditions_if` `[{condition, then, storylet_next}]` | `PostconditionsIf` | Conditions on self, or on the encounter partner with a `target_` prefix. |
 | `claim_trigger` `{request_type, role_match, interrupt_scope}` | `ClaimTrigger` | §5. |

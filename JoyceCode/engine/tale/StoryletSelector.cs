@@ -66,7 +66,11 @@ public class StoryletSelector
     }
 
 
-    public StoryletDefinition SelectNext(NpcSchedule npc, DateTime currentTime)
+    /// <param name="groups">
+    /// TALE S4-a: where the group.* preconditions read the NPC's group; without it every
+    /// storylet with a group gate is skipped.
+    /// </param>
+    public StoryletDefinition SelectNext(NpcSchedule npc, DateTime currentTime, IGroupView? groups = null)
     {
         var timeOfDay = currentTime.TimeOfDay;
         float desperation = ComputeDesperation(npc);
@@ -91,6 +95,8 @@ public class StoryletSelector
                 continue;
             if (!PassesPreconditions(def, npc, timeOfDay, desperation, morality))
                 continue;
+            if (def.HasGroupGates && !PassesGroupPreconditions(def, npc, groups))
+                continue;
             candidates.Add(def);
         }
 
@@ -114,6 +120,32 @@ public class StoryletSelector
         }
 
         return selected;
+    }
+
+
+    /// <summary>
+    /// TALE S4-a: the group.* preconditions against the aggregate of the NPC's group. An NPC
+    /// without a group, a missing view or a group the view does not know fails them all.
+    /// </summary>
+    public static bool PassesGroupPreconditions(StoryletDefinition def, NpcSchedule npc, IGroupView? groups)
+    {
+        if (!def.HasGroupGates) return true;
+        if (groups == null || npc.GroupId < 0) return false;
+        var group = groups.Get(npc.ClusterIndex, npc.GroupId);
+        if (group == null) return false;
+
+        if (def.GroupType != null && group.Type != def.GroupType) return false;
+        if (def.GroupHasRival && !group.HasRival) return false;
+        if (def.GroupPreconditions != null)
+        {
+            foreach (var (key, range) in def.GroupPreconditions)
+            {
+                float value = group.RangeValue(key) ?? 0f;
+                if (range.Min.HasValue && value < range.Min.Value) return false;
+                if (range.Max.HasValue && value > range.Max.Value) return false;
+            }
+        }
+        return true;
     }
 
 

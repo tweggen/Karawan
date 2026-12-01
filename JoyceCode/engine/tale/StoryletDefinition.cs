@@ -71,6 +71,18 @@ public class StoryletDefinition
     public Dictionary<string, string> Postconditions;
 
     /// <summary>
+    /// TALE S4-a: preconditions on the NPC's group (<see cref="GroupAggregates"/>): ranges over
+    /// group.size, group.wealth_mean, group.fear_mean, group.anger_mean, group.morality_mean and
+    /// group.tension_max (null = none), group.type (null = any) and group.has_rival. An NPC
+    /// without a group, or a selection without a group view, fails all of them.
+    /// </summary>
+    public Dictionary<string, PreconditionRange>? GroupPreconditions;
+    public string? GroupType;
+    public bool GroupHasRival;
+
+    public bool HasGroupGates => GroupPreconditions != null || GroupType != null || GroupHasRival;
+
+    /// <summary>
     /// TALE-SOCIAL Phase E4: group verb fired when this storylet completes.
     /// "form" | "join" | "leave" (null = none). Authored in JSON as
     /// <c>"postconditions": { "group": "form" }</c> but extracted at parse
@@ -238,8 +250,13 @@ public class StoryletLibrary
                 LoadFromString(reader.ReadToEnd());
                 loaded++;
             }
-            catch (Exception)
+            catch (Exception e)
             {
+                /*
+                 * The whole file is skipped; say why, always (S4-a made malformed
+                 * preconditions a load error, so the reason matters).
+                 */
+                engine.Logger.Error($"Storylet library '{tag}' not loaded: {e.Message}");
                 failedTags.Add(tag);
             }
         }
@@ -265,6 +282,41 @@ public class StoryletLibrary
             foreach (var elem in root.EnumerateArray())
                 _all.Add(ParseStorylet(elem));
         }
+    }
+
+
+    /** The location references a storylet may name; StoryletDefinition.ResolveLocationType maps them. */
+    public static readonly IReadOnlyCollection<string> KnownLocationRefs = new SortedSet<string>(StringComparer.Ordinal)
+    {
+        "current", "home", "workplace", "social_venue", "nearest_shop_Eat", "random_street", "street_segment"
+    };
+
+
+    private static void _parseGroupPrecondition(StoryletDefinition def, JsonProperty prop)
+    {
+        string key = prop.Name;
+        if (key == GroupAggregates.TypeKey)
+        {
+            if (prop.Value.ValueKind != JsonValueKind.String)
+                throw new FormatException($"Storylet '{def.Id}': '{key}' must be a string such as \"criminal\".");
+            def.GroupType = prop.Value.GetString();
+            return;
+        }
+        if (prop.Value.ValueKind != JsonValueKind.Object)
+            throw new FormatException($"Storylet '{def.Id}': precondition '{key}' must be an object.");
+        if (key == GroupAggregates.HasRivalKey)
+        {
+            def.GroupHasRival = true;
+            return;
+        }
+        if (!GroupAggregates.IsRangeKey(key))
+            throw new FormatException(
+                $"Storylet '{def.Id}': unknown group precondition '{key}'. Known: " +
+                $"{string.Join(", ", GroupAggregates.RangeKeys)}, {GroupAggregates.TypeKey}, {GroupAggregates.HasRivalKey}.");
+        var range = new PreconditionRange();
+        if (prop.Value.TryGetProperty("min", out var pmin)) range.Min = pmin.GetSingle();
+        if (prop.Value.TryGetProperty("max", out var pmax)) range.Max = pmax.GetSingle();
+        (def.GroupPreconditions ??= new Dictionary<string, PreconditionRange>())[key] = range;
     }
 
 
@@ -322,6 +374,11 @@ public class StoryletLibrary
             foreach (var prop in precs.EnumerateObject())
             {
                 if (prop.Name == "time_of_day") continue;
+                if (prop.Name.StartsWith(GroupAggregates.Prefix, StringComparison.Ordinal))
+                {
+                    _parseGroupPrecondition(def, prop);
+                    continue;
+                }
                 if (prop.Name == "desperation_min")
                 {
                     def.DesperationMin = prop.Value.GetSingle();
@@ -341,8 +398,24 @@ public class StoryletLibrary
                         range.Max = pmax.GetSingle();
                     def.PropertyPreconditions[prop.Name] = range;
                 }
+                else
+                {
+                    /*
+                     * TALE S4-a (D6): a value this parser cannot read used to be dropped without
+                     * a word - prepare_arrest's "tags": ["evidence_found"] never gated anything.
+                     */
+                    throw new FormatException(
+                        $"Storylet '{def.Id}': precondition '{prop.Name}' must be an object {{\"min\", \"max\"}}, " +
+                        $"not {prop.Value.ValueKind}.");
+                }
             }
         }
+
+        // TALE S4-a (D6): an unknown location used to fall back to "current" silently.
+        if (!KnownLocationRefs.Contains(def.LocationRef ?? ""))
+            throw new FormatException(
+                $"Storylet '{def.Id}': unknown location '{def.LocationRef}'. " +
+                $"Known: {string.Join(", ", KnownLocationRefs)}.");
 
         // Location type precondition
         if (elem.TryGetProperty("location_type", out var lt))
