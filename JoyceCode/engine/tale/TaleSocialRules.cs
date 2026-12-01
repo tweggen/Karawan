@@ -46,6 +46,18 @@ public sealed class TaleSocialRules
      */
     public Action<NpcSchedule>? InterruptSet;
 
+    /**
+     * TALE S4-a: the groups the group.* preconditions read - the DES's and the live game's
+     * aggregate tables. Null: storylets with a group gate are never selected.
+     */
+    public IGroupView? Groups { get; set; }
+
+    /**
+     * TALE S4-a: an NPC by id, so the rules can read a requester's group (S4-c's claim
+     * matching by group). The DES's NPC table, the live schedules.
+     */
+    public Func<int, NpcSchedule?>? NpcLookup { get; set; }
+
 
     public TaleSocialRules(StoryletLibrary library, StoryletSelector selector, InteractionPool pool,
         IEventLogger logger, MetricsCollector? metrics)
@@ -72,7 +84,7 @@ public sealed class TaleSocialRules
         // Forced next storylet from a conditional postcondition
         if (npc.NextForcedStorylet != null)
         {
-            next = _library.GetById(npc.NextForcedStorylet) ?? _selector.SelectNext(npc, clock);
+            next = _library.GetById(npc.NextForcedStorylet) ?? _selector.SelectNext(npc, clock, Groups);
             npc.NextForcedStorylet = null;
             source = SelectionSource.Forced;
         }
@@ -92,19 +104,19 @@ public sealed class TaleSocialRules
                     RemainingDurationMinutes = Math.Max(0, (float)(npc.CurrentEnd - clock).TotalMinutes),
                     PropertiesAtPause = new Dictionary<string, float>(npc.Properties)
                 });
-                next = _library.GetById(interruptId) ?? _selector.SelectNext(npc, clock);
+                next = _library.GetById(interruptId) ?? _selector.SelectNext(npc, clock, Groups);
                 source = SelectionSource.InterruptNest;
             }
             else if (scope == InterruptScope.Replace)
             {
                 // Simply replace current with interrupt (don't pause)
-                next = _library.GetById(interruptId) ?? _selector.SelectNext(npc, clock);
+                next = _library.GetById(interruptId) ?? _selector.SelectNext(npc, clock, Groups);
                 source = SelectionSource.InterruptReplace;
             }
             else // Cancel
             {
                 // Fall through to normal selection
-                next = _selector.SelectNext(npc, clock);
+                next = _selector.SelectNext(npc, clock, Groups);
                 source = SelectionSource.Routine;
             }
         }
@@ -112,14 +124,14 @@ public sealed class TaleSocialRules
         else if (npc.ArcStack.PausedArcs.Count > 0)
         {
             var resumed = npc.ArcStack.TryPop()!.Value;
-            next = _library.GetById(resumed.StoryletId) ?? _selector.SelectNext(npc, clock);
+            next = _library.GetById(resumed.StoryletId) ?? _selector.SelectNext(npc, clock, Groups);
             _logger.LogStoryletResumed(npc.NpcId, resumed.StoryletId, day, clock);
             source = SelectionSource.Resumed;
         }
         else
         {
             // Normal selection
-            next = _selector.SelectNext(npc, clock);
+            next = _selector.SelectNext(npc, clock, Groups);
             source = SelectionSource.Routine;
         }
 

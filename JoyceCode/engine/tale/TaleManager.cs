@@ -87,6 +87,10 @@ public class TaleManager
     /// catch-up and later phases mutate the table there.
     /// </summary>
     private readonly Dictionary<int, ClusterSocialState> _socialStates = new();
+
+    /* TALE S4-a: what the group.* preconditions read, per cluster. */
+    private readonly GroupAggregateTable _groupAggregates = new();
+    public IGroupView GroupView => _groupAggregates;
     private readonly object _loSocial = new();
 
 
@@ -425,9 +429,12 @@ public class TaleManager
         var live = new LiveSocial();
         live.Rules = new TaleSocialRules(_library, _selector, live.Pool, new NullEventLogger(), metrics: null)
         {
-            InterruptSet = npc => OnInterruptSet?.Invoke(npc.NpcId)
+            InterruptSet = npc => OnInterruptSet?.Invoke(npc.NpcId),
+            Groups = _groupAggregates,
+            NpcLookup = id => _schedules.GetValueOrDefault(id)
         };
         _liveSocial[clusterIndex] = live;
+        RefreshGroupAggregates(clusterIndex);
 
         _populatedClusters[clusterIndex] = 0;
 
@@ -515,6 +522,7 @@ public class TaleManager
         _populatedClusters.TryRemove(clusterIndex, out _);
         _spatialModels.TryRemove(clusterIndex, out _);
         _liveSocial.TryRemove(clusterIndex, out _);
+        _groupAggregates.RemoveCluster(clusterIndex);
     }
 
 
@@ -786,11 +794,36 @@ public class TaleManager
         int clusterIndex, RuntimeSocialEvolver evolver, Func<int, int, string, string> nameProvider)
     {
         var npcs = GetNpcsInCluster(clusterIndex);
+        RuntimeSocialEvolver.RedetectStats stats;
         lock (_loSocial)
         {
             if (!_socialStates.TryGetValue(clusterIndex, out var social)) return null;
-            return evolver.Redetect(clusterIndex, social, npcs.ToDictionary(n => n.NpcId), nameProvider);
+            stats = evolver.Redetect(clusterIndex, social, npcs.ToDictionary(n => n.NpcId), nameProvider);
         }
+        RefreshGroupAggregates(clusterIndex);
+        return stats;
+    }
+
+
+    /// <summary>
+    /// TALE S4-a: recompute the aggregates of the cluster's groups from their members, with
+    /// the types of the group table. Called after re-detection and at populate; between those,
+    /// a group verb's change of membership shows up only at the next refresh.
+    /// </summary>
+    public void RefreshGroupAggregates(int clusterIndex)
+    {
+        var npcs = GetNpcsInCluster(clusterIndex);
+        Dictionary<int, string> types = new();
+        lock (_loSocial)
+        {
+            if (_socialStates.TryGetValue(clusterIndex, out var social))
+            {
+                foreach (var (id, g) in social.Groups)
+                    types[id] = g.Type;
+            }
+        }
+        _groupAggregates.SetCluster(clusterIndex,
+            GroupAggregates.Compute(clusterIndex, npcs, id => types.GetValueOrDefault(id)));
     }
 
 
@@ -1382,7 +1415,11 @@ public class TaleManager
                  * (S2b-d). Without one it is routine selection, as before.
                  */
                 _orphanRules ??= new TaleSocialRules(_library, _selector, new InteractionPool(),
-                    new NullEventLogger(), metrics: null);
+                    new NullEventLogger(), metrics: null)
+                {
+                    Groups = _groupAggregates,
+                    NpcLookup = id => _schedules.GetValueOrDefault(id)
+                };
                 lock (_orphanRules)
                 lock (_loSocial)
                 {
@@ -1391,7 +1428,7 @@ public class TaleManager
             }
             else
             {
-                next = _selector.SelectNext(npc, gameNow);
+                next = _selector.SelectNext(npc, gameNow, _groupAggregates);
             }
         }
         catch (InvalidOperationException ex)
