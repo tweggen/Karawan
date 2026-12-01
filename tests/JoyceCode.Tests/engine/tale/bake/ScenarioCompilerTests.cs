@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using engine;
 using engine.tale;
 using engine.tale.bake;
@@ -96,6 +97,30 @@ public class ScenarioCompilerTests : IClassFixture<ScenarioCompilerTests.Registr
     }
 
     public ScenarioCompilerTests(RegistryFixture _) { }
+
+    /**
+     * KAR-521: every NPC a baked group lists carries that group's rank, and no other NPC carries
+     * one. Since TALE S4-b the DES rewrites npc.GroupId to its own stable ids after a detection;
+     * the exporter matched NPCs by the detector's ids and sent every NPC out ungrouped.
+     */
+    [Fact]
+    public void CompileInMemory_NpcGroupRanksMatchTheGroupsMembers()
+    {
+        var scenario = new ScenarioCompiler
+        {
+            CategoryName = "test", Index = 0, NpcCount = 60, Seed = 4242, SimulationDays = 40, OutputDirectory = ""
+        }.CompileInMemory();
+
+        Assert.NotEmpty(scenario.Groups);
+        var expected = new Dictionary<int, int>();
+        foreach (var g in scenario.Groups)
+            foreach (int member in g.MemberRanks)
+                expected[member] = g.Rank;
+        foreach (var npc in scenario.Npcs)
+            Assert.Equal(expected.GetValueOrDefault(npc.Rank, -1), npc.GroupRank);
+        Assert.Contains(scenario.Npcs, n => n.GroupRank >= 0);
+    }
+
 
     [Fact]
     public void CompileInMemory_TwoCalls_SameSeedSameOutput()
