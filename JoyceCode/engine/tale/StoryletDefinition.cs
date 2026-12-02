@@ -40,6 +40,16 @@ public class InteractionClaimTrigger
     public string RequestType;              // What type of request triggers this
     public string[] RoleMatch;              // Roles that can claim (["merchant", "drifter"])
     public string InterruptScope;           // "nest" (pause current, run interaction, resume)
+
+    /// <summary>
+    /// TALE S4-c: whose requests this storylet may claim, by the claimer's group against the
+    /// requester's: "other" (a group, not the requester's), "rival" (the requester's group's
+    /// rival), "type:&lt;t&gt;" (a group of type t). Null: anyone the role matches.
+    /// </summary>
+    public string? GroupMatch;
+
+    /// <summary>TALE S4-c: the request must be at least this old (game minutes) to be claimed.</summary>
+    public float MinAgeMinutes;
 }
 
 public class WaitEdgeDescriptor
@@ -56,6 +66,19 @@ public class ConditionalBranch
     public Dictionary<string, PreconditionRange>? TargetConditions;     // conditions on target (keys had "target_" prefix stripped)
     public Dictionary<string, string> Then = new();                     // postconditions: +/-/= format
     public string? StoryletNext;                                        // forced next storylet
+
+    /// <summary>
+    /// TALE S4-c: the branch counts only when the partner is in a group that is "rival" (the
+    /// self's group's top rival) or "other" (a group, not the self's). Null: anyone.
+    /// </summary>
+    public string? TargetGroup;
+
+    /// <summary>
+    /// TALE S4-c: what the matching branch does to the relation between the self's group and
+    /// the partner's (then: "group_tension": "-0.2", "group_affinity": "+0.2").
+    /// </summary>
+    public float GroupTension;
+    public float GroupAffinity;
 }
 
 public class StoryletDefinition
@@ -80,7 +103,8 @@ public class StoryletDefinition
     public string? GroupType;
     public bool GroupHasRival;
 
-    public bool HasGroupGates => GroupPreconditions != null || GroupType != null || GroupHasRival;
+    public bool HasGroupGates => GroupPreconditions != null || GroupType != null || GroupHasRival
+                                 || LocationRef == "rival_hangout";
 
     /// <summary>
     /// TALE-SOCIAL Phase E4: group verb fired when this storylet completes.
@@ -136,6 +160,8 @@ public class StoryletDefinition
             "nearest_shop_Eat" => StoryletLocationType.EatVenue,
             "random_street" or "street_segment" => StoryletLocationType.Street,
             "current" => StoryletLocationType.Current,
+            "rival_hangout" => StoryletLocationType.RivalHangout,
+            "request_location" => StoryletLocationType.RequestLocation,
             _ => StoryletLocationType.Current
         };
     }
@@ -288,7 +314,8 @@ public class StoryletLibrary
     /** The location references a storylet may name; StoryletDefinition.ResolveLocationType maps them. */
     public static readonly IReadOnlyCollection<string> KnownLocationRefs = new SortedSet<string>(StringComparer.Ordinal)
     {
-        "current", "home", "workplace", "social_venue", "nearest_shop_Eat", "random_street", "street_segment"
+        "current", "home", "workplace", "social_venue", "nearest_shop_Eat", "random_street", "street_segment",
+        "rival_hangout", "request_location"
     };
 
 
@@ -479,6 +506,16 @@ public class StoryletLibrary
             }
             if (claimTrig.TryGetProperty("interrupt_scope", out var ctScope))
                 def.ClaimTrigger.InterruptScope = ctScope.GetString();
+            if (claimTrig.TryGetProperty("group_match", out var ctGroup))
+            {
+                string gm = ctGroup.ValueKind == JsonValueKind.String ? ctGroup.GetString() : null;
+                if (gm is not ("other" or "rival") && !(gm?.StartsWith("type:", StringComparison.Ordinal) == true && gm.Length > 5))
+                    throw new FormatException(
+                        $"Storylet '{def.Id}': claim_trigger.group_match must be \"other\", \"rival\" or \"type:<group type>\", not '{gm}'.");
+                def.ClaimTrigger.GroupMatch = gm;
+            }
+            if (claimTrig.TryGetProperty("min_age_minutes", out var ctAge))
+                def.ClaimTrigger.MinAgeMinutes = ctAge.GetSingle();
         }
 
         // Phase 3: Wait edges
@@ -497,7 +534,7 @@ public class StoryletLibrary
 
         // Phase 5: Conditional postconditions
         if (elem.TryGetProperty("postconditions_if", out var pif))
-            def.PostconditionsIf = ParseConditionalBranches(pif);
+            def.PostconditionsIf = ParseConditionalBranches(pif, def.Id);
 
         // Phase 5: Interrupt priority
         if (elem.TryGetProperty("interrupt_priority", out var ip))
@@ -511,7 +548,7 @@ public class StoryletLibrary
     }
 
 
-    private static List<ConditionalBranch> ParseConditionalBranches(JsonElement arr)
+    private static List<ConditionalBranch> ParseConditionalBranches(JsonElement arr, string storyletId)
     {
         var branches = new List<ConditionalBranch>();
         if (arr.ValueKind != JsonValueKind.Array) return branches;
@@ -525,6 +562,15 @@ public class StoryletLibrary
             {
                 foreach (var prop in condObj.EnumerateObject())
                 {
+                    if (prop.Name == "target_group")
+                    {
+                        string tg = prop.Value.ValueKind == JsonValueKind.String ? prop.Value.GetString() : null;
+                        if (tg is not ("rival" or "other"))
+                            throw new FormatException(
+                                $"Storylet '{storyletId}': target_group must be \"rival\" or \"other\", not '{tg}'.");
+                        branch.TargetGroup = tg;
+                        continue;
+                    }
                     var range = new PreconditionRange();
                     if (prop.Value.ValueKind == JsonValueKind.Object)
                     {
@@ -554,8 +600,18 @@ public class StoryletLibrary
             {
                 foreach (var prop in thenObj.EnumerateObject())
                 {
-                    if (prop.Value.ValueKind == JsonValueKind.String)
-                        branch.Then[prop.Name] = prop.Value.GetString();
+                    if (prop.Value.ValueKind != JsonValueKind.String) continue;
+                    if (prop.Name is "group_tension" or "group_affinity")
+                    {
+                        if (!float.TryParse(prop.Value.GetString(), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out float d))
+                            throw new FormatException(
+                                $"Storylet '{storyletId}': {prop.Name} must be a signed number such as \"-0.2\".");
+                        if (prop.Name == "group_tension") branch.GroupTension = d;
+                        else branch.GroupAffinity = d;
+                        continue;
+                    }
+                    branch.Then[prop.Name] = prop.Value.GetString();
                 }
             }
 

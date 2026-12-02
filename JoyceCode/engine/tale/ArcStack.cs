@@ -36,11 +36,19 @@ public class ArcStack
     /** When the pending interrupt was set (game time); the live background tick steps it then (S2b-d). */
     public DateTime PendingInterruptAt;
 
-    public void SetInterrupt(string storyletId, InterruptScope scope, DateTime at = default)
+    /**
+     * TALE S4-c: where the request that a claim answers was made, for the claim storylet's
+     * "request_location"; -1 for any other interrupt. Every set and clear resets it, so it
+     * never outlives the interrupt it came with (an escalation may replace a pending claim).
+     */
+    public int PendingInterruptLocationId = -1;
+
+    public void SetInterrupt(string storyletId, InterruptScope scope, DateTime at = default, int locationId = -1)
     {
         PendingInterruptStorylet = storyletId;
         PendingInterruptScope = scope;
         PendingInterruptAt = at;
+        PendingInterruptLocationId = locationId;
     }
 
     public void ClearInterrupt()
@@ -48,6 +56,7 @@ public class ArcStack
         PendingInterruptStorylet = null;
         PendingInterruptScope = null;
         PendingInterruptAt = default;
+        PendingInterruptLocationId = -1;
     }
 
     public void Push(PausedStorylet s) => PausedArcs.Push(s);

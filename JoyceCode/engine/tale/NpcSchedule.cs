@@ -60,6 +60,13 @@ public class NpcSchedule
     // Phase 5: Interrupt and escalation support
     public ArcStack ArcStack = new();
     public int LastEncounterPartnerId = -1;
+
+    /**
+     * TALE S4-c: where the interrupt storylet now running was asked to happen - the location of
+     * the request the NPC claimed - for "request_location"; -1 otherwise. Set at selection,
+     * transient (a reload resolves it to the current location).
+     */
+    public int InterruptLocationId = -1;
     public string? NextForcedStorylet;
 
     // Phase 6: Deviation tracking. Set only through TaleManager.MarkPlayerContact

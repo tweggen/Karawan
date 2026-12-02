@@ -428,6 +428,11 @@ public class TestbedMain
                 $"{live.Count(p => p.Rel.Tension >= GroupAggregate.RivalTension)} rival, " +
                 $"{live.Count(p => p.Rel.Affinity >= GroupRelations.AlliedAffinity && p.Rel.Tension < GroupRelations.AlliedMaxTension)} allied, " +
                 $"max tension {(live.Count > 0 ? live.Max(p => p.Rel.Tension) : 0f):F2}");
+            Log("  Group storylets:    " + string.Join(", ", new[]
+                {
+                    "raid_rival", "seek_protection", "answer_protection", "offer_protection", "contest_territory",
+                    "defend_territory", "leave_group_at_war", "leave_gang", "make_peace", "territory_claim"
+                }.Select(id => $"{id} {sim.StoryletsStarted.GetValueOrDefault(id)}")));
             foreach (var p in live.OrderByDescending(p => p.Rel.Tension).Take(5))
                 Log($"    {p.GroupA} ({typeOf(p.GroupA)}) x {p.GroupB} ({typeOf(p.GroupB)}): " +
                     $"tension {p.Rel.Tension:F2}, affinity {p.Rel.Affinity:F2}");

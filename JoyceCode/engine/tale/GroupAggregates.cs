@@ -35,6 +35,9 @@ public sealed class GroupAggregate
 
     public bool HasRival => TensionMax >= RivalTension;
 
+    /** The rival group with the highest tension (ties: lower id), -1 without a rival (S4-c). */
+    public int TopRivalId = -1;
+
 
     /** The value of a group.* range precondition key, or null for a key that is not one. */
     public float? RangeValue(string key) => key switch
@@ -166,6 +169,7 @@ public static class GroupAggregates
             var a = sum.Finish(clusterIndex, groupId, typeOf?.Invoke(groupId));
             a.HangoutLocationId = hangoutOf?.Invoke(groupId) ?? -1;
             a.TensionMax = relations?.TensionMax(groupId, now) ?? 0f;
+            a.TopRivalId = a.HasRival ? relations!.TopRival(groupId, now) : -1;
             result[groupId] = a;
         }
         return result;

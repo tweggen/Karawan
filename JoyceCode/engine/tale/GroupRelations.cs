@@ -16,7 +16,7 @@ namespace engine.tale;
  */
 public sealed class GroupRelations
 {
-    public const float HalfLifeDays = 3f;
+    public const float HalfLifeDays = 7f;
     public const float AlliedAffinity = 0.5f;
     public const float AlliedMaxTension = 0.2f;
 
