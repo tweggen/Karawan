@@ -325,50 +325,24 @@ public class GenerateClustersOperator : world.IWorldOperator
     }
 
 
-    private void _loadClusters()
-    {
-    }
-
-
-    private void _saveClusters(IList<ClusterDesc> clusterList)
-    {
-        I.Get<DBStorage>().StoreCollection(engine.streets.ClusterStorage.DbName, clusterList);
-    }
-    
-    
     /**
-     * Load or compute the clusters.
+     * The clusters of the world: generated, every time.
+     *
+     * KAR-523: this used to store the list in the world cache and try to read it back. The read
+     * never worked - ClusterDesc carries its street height source, which LiteDB cannot rebuild -
+     * so every start logged "DISCARDING the 70 stored document(s)", threw them away and
+     * generated the list anyway. Generating is what has always happened and is cheap; the list
+     * is a pure function of the world seed (ClusterCacheVersionTests), while a cache that
+     * worked would hand back partly restored ClusterDescs and keep serving stale cities after
+     * any change to their generation. So there is no cache for the list.
      */
     private void _findClusters(MetaGen worldMetaGen, out IList<ClusterDesc> clusterList)
     {
-        clusterList = null;
-        try
-        {
-            System.Collections.Generic.IEnumerable<ClusterDesc> enumClusterDesc;
-            bool haveIt = I.Get<DBStorage>().LoadCollection<ClusterDesc>(
-                engine.streets.ClusterStorage.DbName, out enumClusterDesc);
-            if (!haveIt)
-            {
-                clusterList = null;
-            }
-            else
-            {
-                Trace(_dc, $"Retrieved previously generated clusters.");
-                clusterList = new List<ClusterDesc>(enumClusterDesc);
-            }
-        }
-        catch (System.Exception e)
-        {
-        }
-
-        if (null == clusterList)
-        {
-            Trace(_dc, $"Newly generating clusters.");
-            _generateClusterList(worldMetaGen, out clusterList);
-        }
+        Trace(_dc, $"Generating clusters.");
+        _generateClusterList(worldMetaGen, out clusterList);
     }
-    
-    
+
+
     /**
      * Create the actual cities.
      *
@@ -388,7 +362,6 @@ public class GenerateClustersOperator : world.IWorldOperator
         _findClusters(worldMetaGen, out var acd);
         _fillClusters(worldMetaGen, acd);
         _useClusters(worldMetaGen, acd);
-        _saveClusters(acd);
         Trace(_dc, $"GenerateClustersOperator: Done.");
         I.Get<engine.news.EventQueue>().Push(new ClustersGeneratedEvent(acd.Count));
     });
