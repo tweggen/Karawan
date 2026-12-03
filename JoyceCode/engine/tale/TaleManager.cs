@@ -310,7 +310,7 @@ public class TaleManager
         // Skipped silently if no scenarios are configured (selector returns null).
         if (applyScenario != null)
         {
-            _buildGroupTable(clusterIndex, applyScenario(schedules));
+            _buildGroupTable(clusterIndex, applyScenario(schedules), gameStartTime);
         }
         else try
         {
@@ -326,7 +326,7 @@ public class TaleManager
                     if (scenario != null)
                     {
                         var stats = applicator.Apply(scenario, schedules);
-                        _buildGroupTable(clusterIndex, stats.Groups);
+                        _buildGroupTable(clusterIndex, stats.Groups, gameStartTime);
                         lock (_loSocial)
                         {
                             _bakeInfo[clusterIndex] = new SocialBakeInfo
@@ -609,7 +609,8 @@ public class TaleManager
     /// Existing table entries (from a previous visit's snapshots) win: the
     /// bake only fills a table that evolution hasn't already shaped.
     /// </summary>
-    private void _buildGroupTable(int clusterIndex, IReadOnlyList<bake.ScenarioApplicator.AppliedGroup> appliedGroups)
+    private void _buildGroupTable(int clusterIndex, IReadOnlyList<bake.ScenarioApplicator.AppliedGroup> appliedGroups,
+        DateTime gameNow)
     {
         lock (_loSocial)
         {
@@ -646,11 +647,22 @@ public class TaleManager
                     GroupId = ag.GroupRank,
                     Type = ag.Type,
                     Name = GroupNameProvider?.Invoke(clusterIndex, ag.GroupRank, ag.Type) ?? "",
-                    MemberIds = new List<int>(ag.RealMemberIds)
+                    MemberIds = new List<int>(ag.RealMemberIds),
+                    Authored = ag.Authored
                 };
                 if (ag.GroupRank > maxId) maxId = ag.GroupRank;
             }
             social.NextGroupId = maxId + 1;
+
+            // TALE S4-d: the bake's relations between those groups, as they stood at its end.
+            foreach (var ag in appliedGroups)
+            {
+                foreach (var (other, tension, affinity) in ag.Relations)
+                {
+                    if (social.Groups.ContainsKey(other))
+                        social.Relations.Grow(ag.GroupRank, other, tension, affinity, gameNow);
+                }
+            }
 
             if (social.Groups.Count > 0)
             {
