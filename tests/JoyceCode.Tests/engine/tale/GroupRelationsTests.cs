@@ -103,7 +103,7 @@ public class GroupRelationsTests
         Assert.Equal(0.45f, rel.Get(7, 9, T0).Tension, 4);     // |−0.3| · 1.5
 
         GroupRelationRules.Apply(rel, shop, gang, At(Hangout7, +0.06f, "chat"), Factor, T0);
-        Assert.Equal(0.06f, rel.Get(7, 9, T0).Affinity, 4);
+        Assert.Equal(0.06f * GroupRelationRules.AffinityScale, rel.Get(7, 9, T0).Affinity, 4);
 
         // Not contested ground, the same group, an unknown place: nothing.
         GroupRelationRules.Apply(rel, gang, shop, At(Elsewhere, -0.3f), Factor, T0);

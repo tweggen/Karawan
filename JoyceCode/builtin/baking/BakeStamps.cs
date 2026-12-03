@@ -45,8 +45,9 @@ public static class BakeVersions
      * ids in the DES, groupmates at their hangout, relations between groups). Version 3:
      * KAR-521 (version 2 exported every NPC ungrouped). Version 4: KAR-522 (street errands
      * drawn as live, symmetric tie-break in group detection: the bake's groups no longer wither).
+     * Version 5: TALE S4-c (group storylets: raids, protection, leaving, peace).
      */
-    public const int Scenario = 4;
+    public const int Scenario = 5;
 }
 
 

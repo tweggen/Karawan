@@ -1,0 +1,264 @@
+[
+  {
+    "id": "raid_rival",
+    "name": "Raid the Rivals",
+    "roles": [
+      "drifter"
+    ],
+    "preconditions": {
+      "group.type": "criminal",
+      "group.has_rival": {},
+      "group.wealth_mean": {
+        "max": 0.35
+      }
+    },
+    "weight": 0.5,
+    "duration_minutes": 40,
+    "location": "rival_hangout",
+    "interrupt_priority": 3,
+    "postconditions": {
+      "anger": "+0.05",
+      "request": {
+        "type": "threat",
+        "urgency": 0.9,
+        "timeout_minutes": 10
+      }
+    },
+    "postconditions_if": [
+      {
+        "condition": {
+          "target_group": "rival",
+          "target_fear": {
+            "min": 0.5
+          }
+        },
+        "then": {
+          "wealth": "+0.1",
+          "target_wealth": "-0.1",
+          "target_fear": "+0.1",
+          "group_tension": "+0.05"
+        }
+      },
+      {
+        "condition": {
+          "target_group": "rival"
+        },
+        "then": {
+          "anger": "+0.15",
+          "target_anger": "+0.1",
+          "group_tension": "+0.05",
+          "target_fear": "+0.05"
+        }
+      }
+    ]
+  },
+  {
+    "id": "seek_protection",
+    "name": "Ask for Protection",
+    "roles": [
+      "merchant",
+      "hustler",
+      "worker",
+      "socialite"
+    ],
+    "preconditions": {
+      "group.fear_mean": {
+        "min": 0.2
+      }
+    },
+    "weight": 1.5,
+    "duration_minutes": 30,
+    "location": "social_venue",
+    "postconditions": {
+      "fear": "-0.05",
+      "request": {
+        "type": "protection",
+        "urgency": 0.7,
+        "timeout_minutes": 360
+      }
+    }
+  },
+  {
+    "id": "answer_protection",
+    "name": "Answer a Call for Protection",
+    "roles": [
+      "authority"
+    ],
+    "claim_trigger": {
+      "request_type": "protection",
+      "role_match": [
+        "authority"
+      ]
+    },
+    "weight": 1.0,
+    "duration_minutes": 90,
+    "location": "request_location",
+    "postconditions": {
+      "reputation": "+0.1",
+      "anger": "-0.05"
+    },
+    "postconditions_if": [
+      {
+        "condition": {
+          "target_group": "other",
+          "target_morality": {
+            "max": 0.3
+          }
+        },
+        "then": {
+          "target_fear": "+0.1",
+          "group_tension": "+0.1"
+        }
+      },
+      {
+        "condition": {
+          "target_fear": {
+            "min": 0.3
+          }
+        },
+        "then": {
+          "target_fear": "-0.15"
+        }
+      }
+    ]
+  },
+  {
+    "id": "offer_protection",
+    "name": "Offer Protection",
+    "roles": [
+      "drifter"
+    ],
+    "claim_trigger": {
+      "request_type": "protection",
+      "role_match": [
+        "drifter"
+      ],
+      "group_match": "type:criminal",
+      "min_age_minutes": 60
+    },
+    "weight": 1.0,
+    "duration_minutes": 30,
+    "location": "request_location",
+    "interrupt_priority": 7,
+    "postconditions": {},
+    "postconditions_if": [
+      {
+        "condition": {
+          "target_fear": {
+            "min": 0.5
+          }
+        },
+        "then": {
+          "wealth": "+0.15",
+          "target_wealth": "-0.1",
+          "target_fear": "+0.05"
+        }
+      },
+      {
+        "condition": {
+          "target_fear": {
+            "max": 0.5
+          }
+        },
+        "then": {
+          "anger": "+0.2"
+        },
+        "storylet_next": "threaten_harder"
+      }
+    ]
+  },
+  {
+    "id": "contest_territory",
+    "name": "Contest a Territory Claim",
+    "roles": [
+      "drifter"
+    ],
+    "claim_trigger": {
+      "request_type": "territory_claim",
+      "role_match": [
+        "drifter"
+      ],
+      "group_match": "rival"
+    },
+    "weight": 1.0,
+    "duration_minutes": 40,
+    "location": "request_location",
+    "postconditions": {
+      "anger": "+0.05"
+    },
+    "postconditions_if": [
+      {
+        "condition": {
+          "target_group": "other"
+        },
+        "then": {
+          "anger": "+0.1",
+          "target_anger": "+0.1",
+          "group_tension": "+0.05"
+        }
+      }
+    ]
+  },
+  {
+    "id": "leave_group_at_war",
+    "name": "Get Out Before It Gets Worse",
+    "roles": [
+      "drifter",
+      "worker",
+      "merchant",
+      "hustler",
+      "socialite"
+    ],
+    "preconditions": {
+      "in_group": {},
+      "group.fear_mean": {
+        "min": 0.2
+      },
+      "group.tension_max": {
+        "min": 0.5
+      }
+    },
+    "weight": 1.0,
+    "duration_minutes": 45,
+    "location": "home",
+    "postconditions": {
+      "fear": "-0.1",
+      "group": "leave"
+    }
+  },
+  {
+    "id": "make_peace",
+    "name": "Talk Peace",
+    "roles": [],
+    "preconditions": {
+      "in_group": {},
+      "group.tension_max": {
+        "min": 0.5
+      },
+      "group.anger_mean": {
+        "max": 0.45
+      },
+      "group.fear_mean": {
+        "min": 0.15
+      }
+    },
+    "weight": 0.2,
+    "duration_minutes": 45,
+    "location": "rival_hangout",
+    "postconditions": {
+      "anger": "-0.05"
+    },
+    "postconditions_if": [
+      {
+        "condition": {
+          "target_group": "rival"
+        },
+        "then": {
+          "group_tension": "-0.1",
+          "group_affinity": "+0.15",
+          "target_anger": "-0.05"
+        }
+      }
+    ]
+  }
+]

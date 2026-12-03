@@ -373,6 +373,36 @@ New files are added to `JoyceCode/JoyceCode.projitems` by hand. Traces go under 
     pairs in a fresh cluster.
 - **Gates:** xUnit (CI filter), the TALE suite, and the bake diff wherever D4 requires it.
 
+### 6.1 As built: S4-c (KAR-518, 2026-12-03)
+
+Measured with Testbed, 500 NPCs × 365 days, after KAR-522 (the DES's groups had withered over a
+year; owner, 2026-12-02: fix that first, see its status fragment). Day 365: **40 rival pairs**,
+48 groups (17 criminal), 372 grouped; in the year 869 raids, 8,762 protection requests, 9,474
+answered by the police, 64 by criminals after the hour, 1,715 members leaving a group at war,
+4,276 peace talks. The gate passes. What the measurement changed against §2.4:
+
+- **`raid` and `peace_talk` are not interaction ids.** Interaction types are chosen by condition
+  classes on NPC state with number-only parameters, so a storylet-keyed type needed a new
+  condition class. Instead a branch's `then` may carry `group_tension` / `group_affinity`, applied
+  to the relation of the two groups (`TaleSocialRules._applyBranchToGroups`).
+- **`contest_territory` claims with `group_match: rival`, not `other`.** With `other`,
+  `territory_claim` (16,000 a year) was claimed 12,000 times and the claimers' crowds made a
+  500-NPC year take 31 minutes.
+- **Thresholds follow the measured mood:** the society is angry, not afraid (group fear median
+  0.12 before the protection loop ran). Protection and leaving at fear ≥ 0.2; peace at tension
+  ≥ 0.5, anger ≤ 0.45, fear ≥ 0.15, weight 0.2; raids weight 0.5, +0.05 tension per encounter.
+  `seek_protection` keys on fear in any group, not `group.type: trade` - the DES forms no trade
+  groups.
+- **Relations:** half-life 7 game days (S4-b: 3), affinity grows at a quarter of the trust delta
+  (`GroupRelationRules.AffinityScale`; at the full delta it saturated at 1.0).
+- **D7 is live only:** the bake's role registries (mirrored in Chushi and TestRunner) carry no
+  `fulfillableRequestTypes`, so `ResolveDaily` resolves nothing abstractly in the bake, for any
+  request type.
+- **Open:** single pairs still reach tension 1.0 (they hold only under continued conflict at a
+  7-day half-life; not yet checked for months-long lock-in); group anger is high (median 0.74 on
+  day 365). Live CPU is unchanged (Ufyo slice mean 0.25 ms, as master; measured alternately on a
+  quiet machine).
+
 ## 7. Risks
 
 - **Runaway tension.** Raids raise anger, and anger raises hostile outcomes. Decay and

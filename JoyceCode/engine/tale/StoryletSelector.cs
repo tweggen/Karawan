@@ -12,7 +12,11 @@ public enum StoryletLocationType
     SocialVenue,
     EatVenue,
     Street,
-    Current
+    Current,
+    /** TALE S4-c: the hangout of the NPC's group's top rival. */
+    RivalHangout,
+    /** TALE S4-c: where the request the NPC claimed was made (NpcSchedule.InterruptLocationId). */
+    RequestLocation
 }
 
 /// <summary>
@@ -136,6 +140,9 @@ public class StoryletSelector
 
         if (def.GroupType != null && group.Type != def.GroupType) return false;
         if (def.GroupHasRival && !group.HasRival) return false;
+        if (def.LocationRef == "rival_hangout"
+            && (group.TopRivalId < 0 || (groups.Get(npc.ClusterIndex, group.TopRivalId)?.HangoutLocationId ?? -1) < 0))
+            return false;
         if (def.GroupPreconditions != null)
         {
             foreach (var (key, range) in def.GroupPreconditions)
@@ -324,7 +331,20 @@ public class StoryletSelector
     /// </summary>
     public static string? ApplyConditionalPostconditions(
         StoryletDefinition def, NpcSchedule self, NpcSchedule? target)
+        => ApplyConditionalPostconditions(def, self, target, null, out _);
+
+
+    /// <summary>
+    /// The first branch whose conditions hold applies its postconditions; returns its
+    /// storylet_next and the branch itself (<paramref name="matched"/>), so the caller can apply
+    /// what concerns the groups (S4-c group_tension / group_affinity). A branch with a
+    /// target_group needs <paramref name="groups"/> for "rival".
+    /// </summary>
+    public static string? ApplyConditionalPostconditions(
+        StoryletDefinition def, NpcSchedule self, NpcSchedule? target, IGroupView? groups,
+        out ConditionalBranch? matched)
     {
+        matched = null;
         if (def?.PostconditionsIf == null || def.PostconditionsIf.Count == 0)
             return null;
 
@@ -384,6 +404,7 @@ public class StoryletSelector
             }
 
             if (!targetMatches) continue;
+            if (branch.TargetGroup != null && !TargetGroupMatches(branch.TargetGroup, self, target, groups)) continue;
 
             // Both self and target conditions matched: apply postconditions
             foreach (var (prop, expr) in branch.Then)
@@ -413,9 +434,49 @@ public class StoryletSelector
             }
 
             // First matching branch found and applied
+            matched = branch;
             return branch.StoryletNext;
         }
 
         return null;
+    }
+
+
+    /// <summary>
+    /// TALE S4-c: the two group-relative places - the top rival's hangout, and where the
+    /// claimed request was made. -1 when there is none; the drivers then stay where they are.
+    /// </summary>
+    public static int ResolveGroupLocation(StoryletLocationType type, NpcSchedule npc, IGroupView? groups)
+    {
+        switch (type)
+        {
+            case StoryletLocationType.RequestLocation:
+                return npc.InterruptLocationId;
+            case StoryletLocationType.RivalHangout:
+                if (npc.GroupId < 0 || groups == null) return -1;
+                var own = groups.Get(npc.ClusterIndex, npc.GroupId);
+                if (own == null || own.TopRivalId < 0) return -1;
+                return groups.Get(npc.ClusterIndex, own.TopRivalId)?.HangoutLocationId ?? -1;
+            default:
+                return -1;
+        }
+    }
+
+
+    /// <summary>
+    /// TALE S4-c: "other" - the partner is in a group, not the self's; "rival" - the partner's
+    /// group is the top rival of the self's group.
+    /// </summary>
+    public static bool TargetGroupMatches(string targetGroup, NpcSchedule self, NpcSchedule? target, IGroupView? groups)
+    {
+        if (target == null || target.GroupId < 0) return false;
+        if (targetGroup == "other") return target.GroupId != self.GroupId;
+        if (targetGroup == "rival")
+        {
+            if (self.GroupId < 0 || groups == null) return false;
+            var own = groups.Get(self.ClusterIndex, self.GroupId);
+            return own != null && own.TopRivalId >= 0 && own.TopRivalId == target.GroupId;
+        }
+        return false;
     }
 }

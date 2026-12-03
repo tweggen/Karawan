@@ -316,6 +316,10 @@ public class DesSimulation
     }
 
 
+    /** How often each storylet started in this run (S4-c measurement; Testbed prints the group ones). */
+    public readonly Dictionary<string, int> StoryletsStarted = new();
+
+
     /** The DES's group table and relations, reconciled at each detection (S4-b). */
     public ClusterSocialState SocialState => _simSocial;
 
@@ -377,6 +381,7 @@ public class DesSimulation
         // 2. Select next storylet (with interrupt and escalation resolution)
         // TaleSocialRules: forced, pending interrupt, resumed arc, else routine (KAR-486).
         var (next, source) = _rules.SelectNext(npc, previousStorylet, _clock, day);
+        if (next != null) StoryletsStarted[next.Id] = StoryletsStarted.GetValueOrDefault(next.Id) + 1;
 
         npc.ScheduleStep++;
 
@@ -585,6 +590,8 @@ public class DesSimulation
             StoryletLocationType.SocialVenue => ResolveSocialVenue(npc),
             StoryletLocationType.EatVenue => ResolveEatVenue(npc),
             StoryletLocationType.Street => ResolveStreet(npc),
+            StoryletLocationType.RivalHangout or StoryletLocationType.RequestLocation
+                => StoryletSelector.ResolveGroupLocation(storylet.ResolveLocationType(), npc, _groupAggregates),
             _ => npc.CurrentLocationId
         };
 

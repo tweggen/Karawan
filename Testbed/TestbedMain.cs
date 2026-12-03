@@ -428,6 +428,20 @@ public class TestbedMain
                 $"{live.Count(p => p.Rel.Tension >= GroupAggregate.RivalTension)} rival, " +
                 $"{live.Count(p => p.Rel.Affinity >= GroupRelations.AlliedAffinity && p.Rel.Tension < GroupRelations.AlliedMaxTension)} allied, " +
                 $"max tension {(live.Count > 0 ? live.Max(p => p.Rel.Tension) : 0f):F2}");
+            sim.RefreshGroupAggregates();
+            var aggs = social.Groups.Keys.Select(g => sim.GroupView.Get(social.ClusterIndex, g)).Where(a => a != null).ToList();
+            string dist(Func<GroupAggregate, float> f)
+            {
+                var v = aggs.Select(f).OrderBy(x => x).ToList();
+                return v.Count == 0 ? "n/a" : $"median {v[v.Count / 2]:F2}, p90 {v[(int)(v.Count * 0.9)]:F2}, max {v[^1]:F2}";
+            }
+            Log($"  Group fear_mean:    {dist(a => a.FearMean)}; anger_mean: {dist(a => a.AngerMean)}; " +
+                $"wealth_mean: {dist(a => a.WealthMean)}");
+            Log("  Group storylets:    " + string.Join(", ", new[]
+                {
+                    "raid_rival", "seek_protection", "answer_protection", "offer_protection", "contest_territory",
+                    "defend_territory", "leave_group_at_war", "leave_gang", "make_peace", "territory_claim"
+                }.Select(id => $"{id} {sim.StoryletsStarted.GetValueOrDefault(id)}")));
             foreach (var p in live.OrderByDescending(p => p.Rel.Tension).Take(5))
                 Log($"    {p.GroupA} ({typeOf(p.GroupA)}) x {p.GroupB} ({typeOf(p.GroupB)}): " +
                     $"tension {p.Rel.Tension:F2}, affinity {p.Rel.Affinity:F2}");
