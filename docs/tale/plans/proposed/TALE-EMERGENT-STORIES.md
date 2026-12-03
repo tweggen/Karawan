@@ -269,6 +269,12 @@ into trust, with a test that drives it.
 
 ## S4 — Groups with aims
 
+> Stage plan: [TALE-S4-GROUPS-WITH-AIMS.md](../done/TALE-S4-GROUPS-WITH-AIMS.md) (KAR-442, done 2026-12-03;
+> reviewed GREEN 2026-12-01). Built: group needs as `group.*` preconditions, tension and affinity
+> from encounters on contested ground (not aggregate inter-group trust, D1), raids, protection,
+> leaving and peace, relations in the bake, rivalries for the player's standing. On the way the DES's
+> year-long group collapse was found and fixed (KAR-522).
+
 Groups form and gather (E1–E5) but want nothing as groups.
 
 - **Group needs** derived from members' state: a criminal group with low

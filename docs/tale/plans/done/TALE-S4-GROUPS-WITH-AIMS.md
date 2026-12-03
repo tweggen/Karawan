@@ -1,9 +1,9 @@
 # TALE S4 — Groups with aims (stage plan)
 
-> Stage S4 of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-442).
+> Stage S4 of [TALE-EMERGENT-STORIES.md](../proposed/TALE-EMERGENT-STORIES.md) (KAR-442).
 > Depends on S2b (the shared rules, requests, interrupts; done) and S1 (group standing; done).
 > S4b (NPCs confront the player physically) is **not** in this plan; it gets its own.
-> **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-01; rounds 1–2 YELLOW, all findings worked in, §10); owner decisions D1–D7 taken 2026-12-01 as recommended (§5) ·
+> **Status:** done 2026-12-03 (S4-a…e: KAR-516…520; KAR-521, KAR-522 found and fixed on the way, §6.1–6.3); **review GREEN** (Fable, round 3, 2026-12-01; rounds 1–2 YELLOW, all findings worked in, §10); owner decisions D1–D7 taken 2026-12-01 as recommended (§5) ·
 > **Written:** 2026-12-01 · Line references are from `origin/master` at `e8b86d61`.
 
 Groups form, gather and dissolve (Phase E, S2b), but they want nothing as groups. S4 gives each
@@ -408,6 +408,19 @@ answered by the police, 64 by criminals after the hour, 1,715 members leaving a 
 Every shipped medium scenario carries 5–21 rival pairs; a freshly populated Ufyo starts with 5
 (gate: ≥ 1), so D3 holds - the large category stays off. Small scenarios (40–80 NPCs) carry 0–1.
 No bake ends with an authored group: detection absorbs the verb-formed ones by day 365.
+
+### 6.3 As built: S4-e (KAR-520, 2026-12-03)
+
+- `PlayerStandingLevel.Measure` counts rival groups: a group the player stands "connected" with
+  that has a rival (tension ≥ 0.5) the player also has standing with. One rivalry with both
+  sides known gives 2, entangled's enter count.
+- Dialogue props `npc.group_rival_name`, `npc.group_at_war`; an `at_war` branch in the generic,
+  routine, drifter, worker and merchant scripts, after any offer.
+- Debug: the overlay shows "vs g9 Name 0.64"; the TALE panel lists relations; the social metrics
+  gain `rival_pairs`, `allied_pairs`, `mean_tension`.
+- **Acceptance** is an xUnit test through the live path (`LiveRivalryAcceptanceTests`), as S2b's
+  was, not a TALE script: hostile meetings at a hangout make rivals, the aggregates name them, the
+  shipped `raid_rival` gate holds, and the player known to both sides counts two rival groups.
 
 ## 7. Risks
 

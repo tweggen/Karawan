@@ -84,6 +84,10 @@ public sealed record TaleDebugHearsay(
 /// logical thread (TALE S0 W8). ImGui renders on the render thread, so the
 /// panel reads only this; the manager may change any time after it was built.
 /// </summary>
+/// <summary>TALE S4-e: one pair of groups and how they regard each other, at the snapshot's time.</summary>
+public sealed record TaleDebugRelation(int GroupA, string NameA, int GroupB, string NameB, float Tension, float Affinity);
+
+
 public sealed record TaleDebugSnapshot(
     int ClusterIndex,
     bool IsPlayersCluster,
@@ -106,7 +110,8 @@ public sealed record TaleDebugSnapshot(
     IReadOnlyList<TaleDebugRequest> OpenRequests = null,
     IReadOnlyList<TaleDebugInterruption> Interruptions = null,
     IReadOnlyList<KeyValuePair<string, int>> RoleCounts = null,
-    HearsayReading Hearsay = null)
+    HearsayReading Hearsay = null,
+    IReadOnlyList<TaleDebugRelation> Relations = null)
 {
     /// <summary>The inter-group matrix shows at most this many groups, the largest.</summary>
     public const int MatrixSize = 12;

@@ -87,6 +87,7 @@
             { "if": "props.npc.offer.type == 'help_request' && props.player.has_delivery == 'false'", "goto": "offer_help" },
             { "if": "props.npc.offer.type == 'food_delivery' && props.player.has_delivery == 'false'", "goto": "offer_food" },
             { "if": "props.npc.offer.type == 'lift_home' && props.player.has_delivery == 'false'", "goto": "offer_lift" },
+            { "if": "props.npc.group_at_war == 'true'", "goto": "at_war" },
             { "if": "func.npcGroupType() == 'trade'", "goto": "consortium" },
             { "if": "props.npc.met_player == 'true' && props.npc.trust_player > 0.19", "goto": "returning" },
             { "if": "func.npcMood() == 'frustrated'", "goto": "frustrated" },
@@ -214,6 +215,15 @@
             "Sure. See you around."
           ]
         }
+      ]
+    },
+    "at_war": {
+      "flow": [
+        { "texts": [
+          "Stay away from {props.npc.group_rival_name}. We are not on good terms.",
+          "If anyone from {props.npc.group_rival_name} asks, you haven't seen me.",
+          "Watch yourself around {props.npc.group_rival_name}. It is getting ugly."
+        ] }
       ]
     }
   }

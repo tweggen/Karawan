@@ -74,7 +74,8 @@ public static class TaleDebugSnapshotBuilder
             Interruptions: interruptions,
             // KAR-494: most first, then by name.
             RoleCounts: roles.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).ToList(),
-            Hearsay: HearsayMetrics.Measure(npcs, gameNow));
+            Hearsay: HearsayMetrics.Measure(npcs, gameNow),
+            Relations: manager.CopyGroupRelations(clusterIndex, gameNow));
     }
 
 

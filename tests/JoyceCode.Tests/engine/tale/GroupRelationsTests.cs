@@ -7,7 +7,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S4-b: tension and affinity between groups (docs/tale/plans/proposed/TALE-S4-GROUPS-WITH-AIMS.md
+ * TALE S4-b: tension and affinity between groups (docs/tale/plans/done/TALE-S4-GROUPS-WITH-AIMS.md
  * §2.3) - how they grow on contested ground, decay, survive re-detection and are saved.
  */
 public class GroupRelationsTests
