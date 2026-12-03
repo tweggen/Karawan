@@ -15,7 +15,10 @@
 - **Changed against the plan** (its §6.1): no `raid` / `peace_talk` interaction ids (branch
   effects on the relation instead); contests by the rival only; thresholds from the measured
   mood (angry, not afraid); relations half-life 7 days, affinity at a quarter rate.
-- **Open:** single pairs still reach tension 1.0; group anger is high; the live CPU measurement
-  was not possible (machine load 15-23) and is to be repeated.
+- **Live CPU unchanged:** Ufyo one game day with all rules, measured alternately against master
+  on a quiet machine — slice mean 0.247 / 0.257 ms (master 0.253 / 0.246), `TickEncounters` mean
+  0.779 / 0.793 ms (master 0.817 / 0.795). A first measurement under load average 15-23 had read
+  0.699 ms; even the rule-less variant swung fivefold then.
+- **Open:** single pairs still reach tension 1.0; group anger is high.
 - **Bake:** `BakeVersions.Scenario` 5. **Tests:** `GroupStoryletMechanicsTests` (7). xUnit
   outside `engine.streets` 1418; TALE 133/133.

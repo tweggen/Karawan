@@ -400,7 +400,8 @@ answered by the police, 64 by criminals after the hour, 1,715 members leaving a 
   request type.
 - **Open:** single pairs still reach tension 1.0 (they hold only under continued conflict at a
   7-day half-life; not yet checked for months-long lock-in); group anger is high (median 0.74 on
-  day 365); the live CPU cost was not measurable on a loaded machine (load average 15-23).
+  day 365). Live CPU is unchanged (Ufyo slice mean 0.25 ms, as master; measured alternately on a
+  quiet machine).
 
 ## 7. Risks
 
