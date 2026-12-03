@@ -69,6 +69,10 @@ public class ScenarioApplicator
         public int GroupRank;
         public string Type = "social";
         public List<int> RealMemberIds = new();
+        /** TALE S4-d: formed by a storylet verb; live re-detection keeps it. */
+        public bool Authored;
+        /** TALE S4-d: this group's relations to other scenario groups, by their rank. */
+        public List<(int OtherRank, float Tension, float Affinity)> Relations = new();
     }
 
 
@@ -221,8 +225,18 @@ public class ScenarioApplicator
                 {
                     GroupRank = sg.Rank,
                     Type = string.IsNullOrEmpty(sg.Type) ? "social" : sg.Type,
-                    RealMemberIds = realMembers
+                    RealMemberIds = realMembers,
+                    Authored = sg.Authored
                 });
+            }
+
+            // TALE S4-d: each relation goes with the lower-ranked of its two groups.
+            var byRank = result.Groups.ToDictionary(g => g.GroupRank);
+            foreach (var rel in scenario.GroupRelations ?? new List<ScenarioGroupRelation>())
+            {
+                if (byRank.TryGetValue(Math.Min(rel.RankA, rel.RankB), out var lower) &&
+                    byRank.ContainsKey(Math.Max(rel.RankA, rel.RankB)))
+                    lower.Relations.Add((Math.Max(rel.RankA, rel.RankB), rel.Tension, rel.Affinity));
             }
         }
 

@@ -403,6 +403,12 @@ answered by the police, 64 by criminals after the hour, 1,715 members leaving a 
   day 365). Live CPU is unchanged (Ufyo slice mean 0.25 ms, as master; measured alternately on a
   quiet machine).
 
+### 6.2 As built: S4-d (KAR-519, 2026-12-03)
+
+Every shipped medium scenario carries 5–21 rival pairs; a freshly populated Ufyo starts with 5
+(gate: ≥ 1), so D3 holds - the large category stays off. Small scenarios (40–80 NPCs) carry 0–1.
+No bake ends with an authored group: detection absorbs the verb-formed ones by day 365.
+
 ## 7. Risks
 
 - **Runaway tension.** Raids raise anger, and anger raises hostile outcomes. Decay and

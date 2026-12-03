@@ -38,6 +38,9 @@ public class DesSimulation
     private InteractionPool _interactionPool;
     private TaleSocialRules _rules;
     private DateTime _clock;
+
+    /** The simulation time reached (S4-d: relations are exported as they stand then). */
+    public DateTime Clock => _clock;
     private DateTime _startTime;
     private Random _rng;
     private int _lastGroupDetectionDay;

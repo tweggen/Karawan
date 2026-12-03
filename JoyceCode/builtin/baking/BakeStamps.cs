@@ -46,8 +46,9 @@ public static class BakeVersions
      * KAR-521 (version 2 exported every NPC ungrouped). Version 4: KAR-522 (street errands
      * drawn as live, symmetric tie-break in group detection: the bake's groups no longer wither).
      * Version 5: TALE S4-c (group storylets: raids, protection, leaving, peace).
+     * Version 6: TALE S4-d (the reconciled group table and its relations are exported).
      */
-    public const int Scenario = 5;
+    public const int Scenario = 6;
 }
 
 

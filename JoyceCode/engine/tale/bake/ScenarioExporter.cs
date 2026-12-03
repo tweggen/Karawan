@@ -23,7 +23,7 @@ namespace engine.tale.bake;
 /// </summary>
 public class Scenario
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;   // 2: S4-d, groups from the reconciled table, group relations
     public string Category { get; set; }
     public int Index { get; set; }
     public int Seed { get; set; }
@@ -33,6 +33,20 @@ public class Scenario
     public List<ScenarioGroup> Groups { get; set; } = new();
     public List<ScenarioRelationship> Relationships { get; set; } = new();
     public Dictionary<string, ScenarioHistogram> Histograms { get; set; } = new();
+
+    /// <summary>
+    /// TALE S4-d: tension and affinity between the scenario's groups at the end of the run, by
+    /// group rank, each pair once. Empty in scenarios baked before S4-d.
+    /// </summary>
+    public List<ScenarioGroupRelation> GroupRelations { get; set; } = new();
+}
+
+public class ScenarioGroupRelation
+{
+    public int RankA { get; set; }
+    public int RankB { get; set; }
+    public float Tension { get; set; }
+    public float Affinity { get; set; }
 }
 
 public class ScenarioNpc
@@ -51,6 +65,8 @@ public class ScenarioGroup
     public int Rank { get; set; }
     public string Type { get; set; }
     public List<int> MemberRanks { get; set; } = new();
+    /// <summary>TALE S4-d: formed by a storylet verb, so re-detection keeps it (as live).</summary>
+    public bool Authored { get; set; }
 }
 
 public class ScenarioRelationship
@@ -117,23 +133,28 @@ public static class ScenarioExporter
 
         // Group rank assignment: deterministic ordering by GroupId so re-runs are stable.
         /*
-         * KAR-521: an NPC's group rank comes from the detected groups' member lists, not from
-         * npc.GroupId. Since TALE S4-b the DES reconciles each detection to its own stable group
-         * ids and rewrites npc.GroupId to those, so a lookup by the detector's ids found nobody
-         * and every NPC went out ungrouped.
+         * KAR-521: an NPC's group rank comes from the groups' member lists, not from
+         * npc.GroupId.
+         *
+         * TALE S4-d: the groups are the DES's reconciled table (sim.SocialState) - detected and
+         * verb-formed alike, with the ids its relations are keyed by - not the last detection
+         * alone, which left out every authored group.
          */
         var npcIdToGroupRank = new Dictionary<int, int>();
-        if (sim.LastGroupDetection != null)
+        var groupIdToRank = new Dictionary<int, int>();
+        if (sim.SocialState != null)
         {
             int gRank = 0;
-            foreach (var group in sim.LastGroupDetection.Groups.OrderBy(g => g.GroupId))
+            foreach (var group in sim.SocialState.Groups.Values.OrderBy(g => g.GroupId))
             {
+                groupIdToRank[group.GroupId] = gRank;
                 foreach (int memberId in group.MemberIds)
                     npcIdToGroupRank.TryAdd(memberId, gRank);
                 scenario.Groups.Add(new ScenarioGroup
                 {
                     Rank = gRank,
                     Type = group.Type,
+                    Authored = group.Authored,
                     MemberRanks = group.MemberIds
                         .Where(id => npcIdToRank.ContainsKey(id))
                         .Select(id => npcIdToRank[id])
@@ -187,6 +208,21 @@ public static class ScenarioExporter
                     TrustAtoB = state.TrustAtoB,
                     TrustBtoA = state.TrustBtoA,
                     InteractionCount = state.TotalInteractions
+                });
+            }
+        }
+
+        // TALE S4-d: the relations between the exported groups, as they stand at the end.
+        if (sim.SocialState != null)
+        {
+            foreach (var (a, b, _) in sim.SocialState.Relations.Pairs())
+            {
+                if (!groupIdToRank.TryGetValue(a, out int ra) || !groupIdToRank.TryGetValue(b, out int rb)) continue;
+                var (tension, affinity) = sim.SocialState.Relations.Get(a, b, sim.Clock);
+                if (tension < 0.01f && affinity < 0.01f) continue;
+                scenario.GroupRelations.Add(new ScenarioGroupRelation
+                {
+                    RankA = Math.Min(ra, rb), RankB = Math.Max(ra, rb), Tension = tension, Affinity = affinity
                 });
             }
         }

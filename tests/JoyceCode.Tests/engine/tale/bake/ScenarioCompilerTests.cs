@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using engine;
 using engine.tale;
@@ -119,6 +120,38 @@ public class ScenarioCompilerTests : IClassFixture<ScenarioCompilerTests.Registr
         foreach (var npc in scenario.Npcs)
             Assert.Equal(expected.GetValueOrDefault(npc.Rank, -1), npc.GroupRank);
         Assert.Contains(scenario.Npcs, n => n.GroupRank >= 0);
+    }
+
+
+    /**
+     * TALE S4-d: the export is the DES's reconciled group table - authored groups included -
+     * and the relations between those groups, addressed by group rank.
+     */
+    [Fact]
+    public void TheExport_IsTheReconciledTable_WithItsRelations()
+    {
+        var compiler = new ScenarioCompiler
+        {
+            CategoryName = "test", Index = 0, NpcCount = 80, Seed = 4242, SimulationDays = 120, OutputDirectory = ""
+        };
+        var sim = compiler.RunSimulation(120);
+        var scenario = ScenarioExporter.Build("test", 0, 4242, 120, sim);
+
+        Assert.NotEmpty(scenario.Groups);
+        Assert.Equal(sim.SocialState.Groups.Count, scenario.Groups.Count);
+        Assert.Equal(sim.SocialState.Groups.Values.Count(g => g.Authored), scenario.Groups.Count(g => g.Authored));
+        foreach (var rel in scenario.GroupRelations)
+        {
+            Assert.InRange(rel.RankA, 0, scenario.Groups.Count - 1);
+            Assert.InRange(rel.RankB, 0, scenario.Groups.Count - 1);
+            Assert.True(rel.RankA < rel.RankB);
+        }
+        int expected = sim.SocialState.Relations.Pairs().Count(p =>
+        {
+            var (t, a) = sim.SocialState.Relations.Get(p.GroupA, p.GroupB, sim.Clock);
+            return t >= 0.01f || a >= 0.01f;
+        });
+        Assert.Equal(expected, scenario.GroupRelations.Count);
     }
 
 
