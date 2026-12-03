@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace engine.tale;
 
@@ -78,11 +79,24 @@ public static class PlayerStandingLevel
     /// NPCs that know the player count; a group counts with at least
     /// ConnectedMinKnown members who know the player. Favour directions (S3):
     /// distinct groups holding a favour owed either way (an ungrouped NPC is its
-    /// own direction); refusals do not count. Rival groups (S4): 0.
+    /// own direction); refusals do not count. Rival groups: 0 here; see the overload.
     /// </summary>
     public static StandingInputs Measure(IEnumerable<NpcSchedule> npcs, IEnumerable<GroupStanding> groups,
         StandingThresholds t, DateTime gameNow = default)
+        => Measure(npcs, groups?.Select(g => (-1, g)), t, gameNow, null);
+
+
+    /// <summary>
+    /// TALE S4-e: as above, with each group's id and a lookup of its rivals (tension ≥ 0.5).
+    /// Rival groups are the groups the player stands "connected" with (enter threshold) that
+    /// have a rival the player also has standing with (stay threshold): one rivalry with both
+    /// sides known counts 2, entangled's enter count.
+    /// </summary>
+    public static StandingInputs Measure(IEnumerable<NpcSchedule> npcs,
+        IEnumerable<(int GroupId, GroupStanding Standing)> groupsById,
+        StandingThresholds t, DateTime gameNow, Func<int, IEnumerable<int>>? rivalsOf)
     {
+        var groups = groupsById?.ToList() ?? new List<(int, GroupStanding)>();
         int knownEnter = 0, knownStay = 0;
         var favourDirections = new HashSet<(bool Grouped, int Id)>();
         if (npcs != null)
@@ -112,18 +126,34 @@ public static class PlayerStandingLevel
         }
 
         int groupsEnter = 0, groupsStay = 0;
-        if (groups != null)
+        var withStanding = new HashSet<int>();
+        var connected = new List<int>();
+        foreach (var (id, g) in groups)
         {
-            foreach (var g in groups)
+            if (g.Known < t.ConnectedMinKnown) continue;
+            float abs = Math.Abs(g.Standing);
+            if (abs >= t.ConnectedStanding)
             {
-                if (g.Known < t.ConnectedMinKnown) continue;
-                float abs = Math.Abs(g.Standing);
-                if (abs >= t.ConnectedStanding) groupsEnter++;
-                if (abs >= t.ConnectedStayStanding) groupsStay++;
+                groupsEnter++;
+                if (id >= 0) connected.Add(id);
+            }
+            if (abs >= t.ConnectedStayStanding)
+            {
+                groupsStay++;
+                if (id >= 0) withStanding.Add(id);
             }
         }
 
-        return new StandingInputs(knownEnter, knownStay, groupsEnter, groupsStay, favourDirections.Count, 0);
+        int rivalGroups = 0;
+        if (rivalsOf != null)
+        {
+            foreach (int id in connected)
+            {
+                if (rivalsOf(id)?.Any(withStanding.Contains) == true) rivalGroups++;
+            }
+        }
+
+        return new StandingInputs(knownEnter, knownStay, groupsEnter, groupsStay, favourDirections.Count, rivalGroups);
     }
 
 

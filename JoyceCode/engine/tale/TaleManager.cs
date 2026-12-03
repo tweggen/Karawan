@@ -731,6 +731,7 @@ public class TaleManager
         Dictionary<int, RuntimeGroup> table = null;
         SocialMetricsHistory history = null;
         SocialBakeInfo bake;
+        GroupRelations relations = null;
         lock (_loSocial)
         {
             if (_socialStates.TryGetValue(clusterIndex, out var social))
@@ -739,9 +740,13 @@ public class TaleManager
                 history = social.MetricsHistory;
             }
             bake = _bakeInfo.GetValueOrDefault(clusterIndex);
+
+            // S4-e: a copy of the relations, taken under the lock they change under (a few dozen pairs).
+            if (_socialStates.TryGetValue(clusterIndex, out var s)) relations = GroupRelations.FromJson(s.Relations.ToJson());
         }
 
-        return SocialMetricsCalculator.Compute(npcs, TrustPair.FromSchedules(npcs), table, bake, history);
+        return SocialMetricsCalculator.Compute(npcs, TrustPair.FromSchedules(npcs), table, bake, history,
+            relations, _lastSocialTickTime);
     }
 
 
@@ -850,6 +855,28 @@ public class TaleManager
         {
             return _socialStates.TryGetValue(clusterIndex, out var social) ? social.Relations : null;
         }
+    }
+
+
+    /// <summary>
+    /// TALE S4-e: the cluster's group relations at <paramref name="gameNow"/>, highest tension
+    /// first, copied (S0 W8 debug panel).
+    /// </summary>
+    public List<TaleDebugRelation> CopyGroupRelations(int clusterIndex, DateTime gameNow)
+    {
+        var list = new List<TaleDebugRelation>();
+        lock (_loSocial)
+        {
+            if (!_socialStates.TryGetValue(clusterIndex, out var social)) return list;
+            foreach (var (a, b, _) in social.Relations.Pairs())
+            {
+                var (tension, affinity) = social.Relations.Get(a, b, gameNow);
+                list.Add(new TaleDebugRelation(a, social.Groups.GetValueOrDefault(a)?.Name ?? "",
+                    b, social.Groups.GetValueOrDefault(b)?.Name ?? "", tension, affinity));
+            }
+        }
+        list.Sort((x, y) => y.Tension.CompareTo(x.Tension));
+        return list;
     }
 
 
@@ -1006,12 +1033,24 @@ public class TaleManager
         }
 
         var groupIds = new List<int>();
+        var rivals = new Dictionary<int, List<int>>();
         lock (_loSocial)
         {
-            if (_socialStates.TryGetValue(clusterIndex, out var social)) groupIds.AddRange(social.Groups.Keys);
+            if (_socialStates.TryGetValue(clusterIndex, out var social))
+            {
+                groupIds.AddRange(social.Groups.Keys);
+                // TALE S4-e: who is whose rival now, for entangled.
+                foreach (var (a, b, _) in social.Relations.Pairs())
+                {
+                    if (social.Relations.Get(a, b, gameNow).Tension < GroupAggregate.RivalTension) continue;
+                    (rivals.TryGetValue(a, out var la) ? la : rivals[a] = new List<int>()).Add(b);
+                    (rivals.TryGetValue(b, out var lb) ? lb : rivals[b] = new List<int>()).Add(a);
+                }
+            }
         }
-        var groups = groupIds.Select(id => GetGroupStanding(clusterIndex, id)).ToList();
-        var inputs = PlayerStandingLevel.Measure(GetNpcsInCluster(clusterIndex), groups, StandingThresholds, gameNow);
+        var groups = groupIds.Select(id => (id, GetGroupStanding(clusterIndex, id))).ToList();
+        var inputs = PlayerStandingLevel.Measure(GetNpcsInCluster(clusterIndex), groups, StandingThresholds, gameNow,
+            id => rivals.TryGetValue(id, out var r) ? r : Enumerable.Empty<int>());
 
         lock (_loStanding)
         {

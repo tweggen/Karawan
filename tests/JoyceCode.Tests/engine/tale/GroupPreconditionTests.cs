@@ -8,7 +8,7 @@ namespace JoyceCode.Tests.engine.tale;
 
 /**
  * TALE S4-a: a group's aggregate read from its members, and the group.* storylet preconditions
- * that test it (docs/tale/plans/proposed/TALE-S4-GROUPS-WITH-AIMS.md §2.1, §2.2, D6).
+ * that test it (docs/tale/plans/done/TALE-S4-GROUPS-WITH-AIMS.md §2.1, §2.2, D6).
  */
 public class GroupPreconditionTests
 {

@@ -225,6 +225,29 @@ public static class TaleNarrationBindings
             Props.Set("npc.group_name", groupName);
             Props.Set("npc.group_size", groupSize);
 
+            /*
+             * TALE S4-e: the group's rival, by name, and whether the two are at war (tension at
+             * the rival threshold), so a member can warn the player off.
+             */
+            string rivalName = "";
+            bool atWar = false;
+            if (hasGroup)
+            {
+                try
+                {
+                    var tm = I.Get<TaleManager>();
+                    var own = tm.GroupView.Get(schedule.ClusterIndex, schedule.GroupId);
+                    if (own != null && own.TopRivalId >= 0)
+                    {
+                        rivalName = tm.GetGroup(schedule.ClusterIndex, own.TopRivalId)?.Name ?? "";
+                        atWar = own.HasRival && rivalName.Length > 0;
+                    }
+                }
+                catch { /* TaleManager unavailable: no rival */ }
+            }
+            Props.Set("npc.group_rival_name", rivalName);
+            Props.Set("npc.group_at_war", atWar ? "true" : "false");
+
             // TALE S1-e: what the NPC's group thinks of the player, and how many
             // other members know the player. 0 when ungrouped.
             var standing = GroupStanding.None;
@@ -264,7 +287,7 @@ public static class TaleNarrationBindings
                 "npc.wealth", "npc.happiness", "npc.reputation", "npc.morality", "npc.fear",
                 "npc.role", "npc.met_player", "npc.trust_player", "npc.group_id",
                 "npc.has_group", "npc.group_type", "npc.group_name", "npc.group_size",
-                "npc.group_standing", "npc.group_known"
+                "npc.group_standing", "npc.group_known", "npc.group_rival_name", "npc.group_at_war"
             });
 
             // Memory flags written by the tale.npc.remember event handler. Exposed to
@@ -339,9 +362,13 @@ public static class TaleNarrationBindings
                 {
                     Props.Set(key, "none");
                 }
-                else if (key == "npc.group_name")
+                else if (key == "npc.group_name" || key == "npc.group_rival_name")
                 {
                     Props.Set(key, "");
+                }
+                else if (key == "npc.group_at_war")
+                {
+                    Props.Set(key, "false");
                 }
                 else if (key == "npc.group_size" || key == "npc.group_id")
                 {

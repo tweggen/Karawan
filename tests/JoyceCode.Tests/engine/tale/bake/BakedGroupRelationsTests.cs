@@ -13,7 +13,7 @@ namespace JoyceCode.Tests.engine.tale.bake;
 /**
  * TALE S4-d: the bake's groups come from the DES's reconciled table (authored ones too) and carry
  * the relations between them into the game, so a freshly populated cluster starts with its
- * rivalries in place (docs/tale/plans/proposed/TALE-S4-GROUPS-WITH-AIMS.md §2.5).
+ * rivalries in place (docs/tale/plans/done/TALE-S4-GROUPS-WITH-AIMS.md §2.5).
  */
 public class BakedGroupRelationsTests : IClassFixture<ScenarioCompilerTests.RegistryFixture>
 {

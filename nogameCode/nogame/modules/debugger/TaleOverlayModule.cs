@@ -65,9 +65,11 @@ public class TaleOverlayModule : AModule
             if (null == schedule) continue;
             try
             {
+                var own = schedule.GroupId >= 0 ? taleManager.GroupView.Get(schedule.ClusterIndex, schedule.GroupId) : null;
+                var rival = own != null && own.TopRivalId >= 0 ? taleManager.GetGroup(schedule.ClusterIndex, own.TopRivalId) : null;
                 wanted[npcId] = (eNpc, TaleOverlayText.Format(schedule,
                     taleManager.GetGroup(schedule.ClusterIndex, schedule.GroupId),
-                    taleManager.IsTier2(npcId)), TextColor);
+                    taleManager.IsTier2(npcId), rival, own?.TensionMax ?? 0f), TextColor);
             }
             catch (System.InvalidOperationException)
             {

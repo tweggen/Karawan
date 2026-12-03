@@ -256,6 +256,11 @@ public sealed class SocialMetrics
     /// <summary>Mean trust between members of two groups, keyed "g1-g2" with g1 &lt; g2.</summary>
     public Dictionary<string, double> InterGroupTrust = new();
 
+    /// <summary>TALE S4-e: pairs of groups at war (tension ≥ 0.5), allied, and the mean tension of all pairs with a relation.</summary>
+    public int RivalPairs;
+    public int AlliedPairs;
+    public double? MeanTension;
+
     public int MetPlayer;
     public double MetPlayerShare;
     public double? MeanPlayerTrust;
@@ -299,6 +304,9 @@ public sealed class SocialMetrics
             ["met_player"] = MetPlayer,
             ["met_player_share"] = _r(MetPlayerShare),
             ["mean_player_trust"] = _r(MeanPlayerTrust),
+            ["rival_pairs"] = RivalPairs,
+            ["allied_pairs"] = AlliedPairs,
+            ["mean_tension"] = _r(MeanTension),
             ["history_days"] = HistoryDays,
             ["membership_churn_per_day"] = _r(MembershipChurnPerDay),
             ["groups_created_per_day"] = _r(GroupsCreatedPerDay),
@@ -333,6 +341,7 @@ public sealed class SocialMetrics
                $"size={GroupSizeMin}/{_f(GroupSizeMedian)}/{GroupSizeMax} mismatch={GroupTableMismatch} " +
                $"pairs={KnownPairs} density={_f(TrustDensity)} strong={StrongPairs} " +
                $"intra={_f(MeanIntraGroupTrust)} inter={_f(MeanInterGroupTrust)} " +
+               $"rivals={RivalPairs} allies={AlliedPairs} tension={_f(MeanTension)} " +
                $"met_player={MetPlayer} ({_f(MetPlayerShare)}) trust_player={_f(MeanPlayerTrust)} " +
                $"churn/day={_f(MembershipChurnPerDay)} over {HistoryDays}d{bake}";
     }
@@ -355,7 +364,9 @@ public static class SocialMetricsCalculator
         IEnumerable<TrustPair> pairs,
         IReadOnlyDictionary<int, RuntimeGroup> groupTable = null,
         SocialBakeInfo bake = null,
-        SocialMetricsHistory history = null)
+        SocialMetricsHistory history = null,
+        GroupRelations relations = null,
+        DateTime relationsAt = default)
     {
         var m = new SocialMetrics { NpcCount = npcs.Count, Bake = bake };
         var groupOf = new Dictionary<int, int>();
@@ -458,6 +469,22 @@ public static class SocialMetricsCalculator
 
         m.MetPlayerShare = npcs.Count > 0 ? (double)m.MetPlayer / npcs.Count : 0.0;
         m.MeanPlayerTrust = m.MetPlayer > 0 ? playerSum / m.MetPlayer : null;
+
+        // TALE S4-e: the relations between the groups, at relationsAt.
+        if (relations != null)
+        {
+            double tensionSum = 0;
+            int withRelation = 0;
+            foreach (var (a, b, _) in relations.Pairs())
+            {
+                var (tension, affinity) = relations.Get(a, b, relationsAt);
+                withRelation++;
+                tensionSum += tension;
+                if (tension >= GroupAggregate.RivalTension) m.RivalPairs++;
+                else if (affinity >= GroupRelations.AlliedAffinity && tension < GroupRelations.AlliedMaxTension) m.AlliedPairs++;
+            }
+            m.MeanTension = withRelation > 0 ? tensionSum / withRelation : null;
+        }
 
         // Churn.
         if (history != null && history.Samples.Count > 0)

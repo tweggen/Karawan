@@ -224,7 +224,7 @@ public class DesSimulation
 
         return SocialMetricsCalculator.Compute(
             _npcs.Values.ToList(), TrustPair.FromTracker(_relationships, _npcs.Keys), table,
-            bake: null, history: _socialHistory);
+            bake: null, history: _socialHistory, relations: _simSocial.Relations, relationsAt: _clock);
     }
 
 

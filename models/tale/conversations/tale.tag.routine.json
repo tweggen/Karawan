@@ -87,6 +87,7 @@
             { "if": "props.npc.offer.type == 'help_request' && props.player.has_delivery == 'false'", "goto": "offer_help" },
             { "if": "props.npc.offer.type == 'food_delivery' && props.player.has_delivery == 'false'", "goto": "offer_food" },
             { "if": "props.npc.offer.type == 'lift_home' && props.player.has_delivery == 'false'", "goto": "offer_lift" },
+            { "if": "props.npc.group_at_war == 'true'", "goto": "at_war" },
             { "if": "props.npc.met_player == 'false' && props.npc.group_standing >= 0.05", "goto": "group_warm" },
             { "if": "props.npc.met_player == 'false' && props.npc.group_standing <= -0.15", "goto": "group_cold" },
             { "if": "props.npc.met_player == 'false' && props.npc.heard_weight >= 0.2 && props.npc.heard_player <= -0.2 && props.npc.heard_hurt_someone == 1", "goto": "heard_hurt" },
@@ -167,6 +168,15 @@
             "I've heard what you're like. My people don't forget."
           ]
         }
+      ]
+    },
+    "at_war": {
+      "flow": [
+        { "texts": [
+          "Stay away from {props.npc.group_rival_name}. We are not on good terms.",
+          "If anyone from {props.npc.group_rival_name} asks, you haven't seen me.",
+          "Watch yourself around {props.npc.group_rival_name}. It is getting ugly."
+        ] }
       ]
     }
   }

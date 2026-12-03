@@ -17,6 +17,14 @@ public static class TaleOverlayText
     public const int PlayerTrustKey = -1;
 
     public static string Format(NpcSchedule schedule, RuntimeGroup group, bool isTier2)
+        => Format(schedule, group, isTier2, null, 0f);
+
+
+    /**
+     * TALE S4-e: with the group's top rival and the tension with it, shown as
+     * "vs g7 Name 0.64" behind the group when there is a rival.
+     */
+    public static string Format(NpcSchedule schedule, RuntimeGroup group, bool isTier2, RuntimeGroup rival, float tension)
     {
         if (schedule == null) return "";
 
@@ -46,6 +54,12 @@ public static class TaleOverlayText
         string trustPart = schedule.Trust != null && schedule.Trust.TryGetValue(PlayerTrustKey, out float trust)
             ? "trust " + trust.ToString("F2", CultureInfo.InvariantCulture)
             : "trust -";
+
+        if (rival != null)
+        {
+            string rivalName = string.IsNullOrEmpty(rival.Name) ? $"g{rival.GroupId}" : $"g{rival.GroupId} {rival.Name}";
+            groupPart += " vs " + rivalName + " " + tension.ToString("F2", CultureInfo.InvariantCulture);
+        }
 
         return $"{line1}\n{groupPart} | {trustPart}";
     }

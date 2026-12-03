@@ -81,6 +81,7 @@ public class Tale : APart
         ImGui.Text($"Pairs {m.KnownPairs}, density {_f(m.TrustDensity)}, strong {m.StrongPairs}");
         ImGui.Text($"Trust intra {_f(m.MeanIntraGroupTrust)}, inter {_f(m.MeanInterGroupTrust)}");
         ImGui.Text($"Met the player {m.MetPlayer} ({_f(m.MetPlayerShare)}), mean trust {_f(m.MeanPlayerTrust)}");
+        ImGui.Text($"Group relations: rivals {m.RivalPairs}, allies {m.AlliedPairs}, mean tension {_f(m.MeanTension)}");
         if (snap.StandingLevel is { } level)
         {
             var i = level.Inputs;
@@ -118,6 +119,21 @@ public class Tale : APart
                 }
                 ImGui.TreePop();
             }
+        }
+        ImGui.TreePop();
+    }
+
+
+    /* TALE S4-e: who is at odds with whom, highest tension first. */
+    private void _renderRelations(TaleDebugSnapshot snap)
+    {
+        var rel = snap.Relations;
+        if (rel == null || rel.Count == 0 || !ImGui.TreeNode($"Group relations ({rel.Count})###relations")) return;
+        foreach (var r in rel)
+        {
+            string state = r.Tension >= GroupAggregate.RivalTension ? " RIVALS"
+                : r.Affinity >= GroupRelations.AlliedAffinity && r.Tension < GroupRelations.AlliedMaxTension ? " allies" : "";
+            ImGui.Text($"g{r.GroupA} {r.NameA} x g{r.GroupB} {r.NameB}: tension {r.Tension:F2}, affinity {r.Affinity:F2}{state}");
         }
         ImGui.TreePop();
     }
@@ -288,6 +304,7 @@ public class Tale : APart
         _renderHeader(state, snap);
         _renderMetrics(snap);
         _renderGroups(state, snap);
+        _renderRelations(snap);
         _renderMatrix(snap);
         _renderRequests(state, snap);
         _renderStanding(state, snap);

@@ -56,7 +56,27 @@ public class ConversationOfferTests
         ["npc.group_standing"] = 0f, ["npc.heard_weight"] = 0f, ["npc.heard_player"] = 0f,
         ["npc.heard_hurt_someone"] = 0f,
         ["npc.hunger"] = 0.3f, ["npc.anger"] = 0.3f, ["npc.fatigue"] = 0.3f, ["npc.has_group"] = "false",
+        ["npc.group_at_war"] = "false", ["npc.group_rival_name"] = "",
     };
+
+
+    /** TALE S4-e: a member of a group at war warns the player off its rival - after any offer. */
+    [Theory]
+    [MemberData(nameof(Scripts))]
+    public void AMemberOfAGroupAtWar_WarnsThePlayerOff_AfterAnyOffer(string file)
+    {
+        var war = Props("");
+        war["npc.group_at_war"] = "true";
+        war["npc.group_rival_name"] = "the Rusted Syndicate";
+        Assert.Equal("at_war", EntryTarget(file, war));
+
+        var warWithOffer = Props("food_delivery");
+        warWithOffer["npc.group_at_war"] = "true";
+        Assert.Equal("offer_food", EntryTarget(file, warWithOffer));
+
+        Assert.NotEqual("at_war", EntryTarget(file, Props("")));
+        Assert.Contains("{props.npc.group_rival_name}", Script(file)["nodes"]!["at_war"]!.ToJsonString());
+    }
 
 
     [Theory]

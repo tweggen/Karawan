@@ -8,7 +8,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S4-c: the mechanics the group storylets need (docs/tale/plans/proposed/TALE-S4-GROUPS-WITH-AIMS.md
+ * TALE S4-c: the mechanics the group storylets need (docs/tale/plans/done/TALE-S4-GROUPS-WITH-AIMS.md
  * §2.4) - claims by group and age, the claimed request's location, branches by the partner's
  * group and what they do to the relation, the rival's hangout.
  */
