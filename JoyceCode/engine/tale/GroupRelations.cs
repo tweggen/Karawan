@@ -194,6 +194,10 @@ public static class GroupRelationRules
     }
 
 
+    /** Friendly encounters raise affinity by their trust delta times this. */
+    public const float AffinityScale = 0.25f;
+
+
     public static void Apply(GroupRelations relations, GroupAggregate groupA, GroupAggregate groupB,
         in EncounterContext ctx, Func<string, string, float> tensionFactor, DateTime now)
     {
@@ -210,7 +214,9 @@ public static class GroupRelationRules
         }
         else if (ctx.TrustDelta > 0f)
         {
-            relations.Grow(groupA.GroupId, groupB.GroupId, 0f, ctx.TrustDelta, now);
+            // Friendly meetings are far more common than hostile ones; at the full delta
+            // affinity saturated at 1.0 between groups (S4-c measurement).
+            relations.Grow(groupA.GroupId, groupB.GroupId, 0f, ctx.TrustDelta * AffinityScale, now);
         }
     }
 }

@@ -12,7 +12,7 @@
         "max": 0.35
       }
     },
-    "weight": 1.5,
+    "weight": 0.5,
     "duration_minutes": 40,
     "location": "rival_hangout",
     "interrupt_priority": 3,
@@ -36,7 +36,7 @@
           "wealth": "+0.1",
           "target_wealth": "-0.1",
           "target_fear": "+0.1",
-          "group_tension": "+0.1"
+          "group_tension": "+0.05"
         }
       },
       {
@@ -46,7 +46,8 @@
         "then": {
           "anger": "+0.15",
           "target_anger": "+0.1",
-          "group_tension": "+0.15"
+          "group_tension": "+0.05",
+          "target_fear": "+0.05"
         }
       }
     ]
@@ -62,7 +63,7 @@
     ],
     "preconditions": {
       "group.fear_mean": {
-        "min": 0.4
+        "min": 0.2
       }
     },
     "weight": 1.5,
@@ -193,7 +194,7 @@
         "then": {
           "anger": "+0.1",
           "target_anger": "+0.1",
-          "group_tension": "+0.1"
+          "group_tension": "+0.05"
         }
       }
     ]
@@ -211,7 +212,7 @@
     "preconditions": {
       "in_group": {},
       "group.fear_mean": {
-        "min": 0.6
+        "min": 0.2
       },
       "group.tension_max": {
         "min": 0.5
@@ -235,10 +236,10 @@
         "min": 0.5
       },
       "group.anger_mean": {
-        "max": 0.3
+        "max": 0.45
       },
       "group.fear_mean": {
-        "min": 0.4
+        "min": 0.15
       }
     },
     "weight": 0.2,
