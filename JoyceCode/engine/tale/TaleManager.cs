@@ -2057,14 +2057,9 @@ public class TaleManager
             // CRITICAL: Only pick street locations from the SAME cluster as the NPC
             // Street points are cluster-relative, so mixing clusters causes pathfinding to fail
             // (NavCluster.TryCreateCursor checks AABB containment for both start and end positions)
-            var streetLocations = spatialModel.StreetLocations;
-            if (streetLocations.Count > 0)
-            {
-                // ScheduleStep was already incremented for this advance.
-                var streetRng = builtin.tools.RandomSource.Mixed(npc.NpcId.ToString() + "-street-" + npc.ScheduleStep);
-                int randomIdx = Math.Min(streetRng.GetInt(streetLocations.Count), streetLocations.Count - 1);
-                return streetLocations[randomIdx].Id;
-            }
+            // ScheduleStep was already incremented for this advance.
+            int streetId = spatialModel.RandomStreetFor(npc.NpcId, npc.ScheduleStep);
+            if (streetId >= 0) return streetId;
         }
         return npc.CurrentLocationId;
     }

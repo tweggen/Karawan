@@ -432,6 +432,10 @@ public class TestbedMain
                 Log($"    {p.GroupA} ({typeOf(p.GroupA)}) x {p.GroupB} ({typeOf(p.GroupB)}): " +
                     $"tension {p.Rel.Tension:F2}, affinity {p.Rel.Affinity:F2}");
         }
+        foreach (var h in sim.DetectionHistory)
+            Log($"  day {h.Day,3}: {h.Encounters,8} encounters ({h.Encounters / 30.0:F0}/day), {h.Relations} relations, " +
+                $"{h.EdgesAboveThreshold} >= threshold, mean trust {h.MeanTrust:F2}; {h.Groups} groups, {h.Grouped} grouped, " +
+                $"largest {h.Largest}, {h.SecondLargest}; {h.Types}; {h.Saturated} saturated, {h.NpcsOverTopK} NPCs > top-K\n           top places: {h.TopLocations}");
         Log($"  Wall-clock time:    {sw.Elapsed.TotalMilliseconds:F1} ms");
         Log($"  Events/second:      {sim.EventsProcessed / Math.Max(sw.Elapsed.TotalSeconds, 0.001):F0}");
 

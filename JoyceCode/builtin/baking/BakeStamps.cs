@@ -43,9 +43,10 @@ public static class BakeVersions
      * them after a change to the simulation, the selector or the classifier. Version 1
      * adopts scenario bakes made before stamps existed. Version 2: TALE S4-b (stable group
      * ids in the DES, groupmates at their hangout, relations between groups). Version 3:
-     * KAR-521 (version 2 exported every NPC ungrouped).
+     * KAR-521 (version 2 exported every NPC ungrouped). Version 4: KAR-522 (street errands
+     * drawn as live, symmetric tie-break in group detection: the bake's groups no longer wither).
      */
-    public const int Scenario = 3;
+    public const int Scenario = 4;
 }
 
 
