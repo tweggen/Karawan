@@ -293,6 +293,16 @@ public class TaleSpawnOperator : ISpawnOperator
      * and remember where each entity stood. The loader calls this before it
      * removes the fragment's entities, so they are still readable here.
      */
+    /**
+     * The NPC's character model, deterministically from its seed and its role's model pool - so
+     * anything standing in for it (the lift passenger, KAR-526) looks the same.
+     */
+    public static nogame.characters.CharacterModelDescription ModelFor(
+        ClusterDesc cd, NpcSchedule schedule, IList<string> roleModels)
+        => CharacterModelDescriptionFactory.CreateCitizen(
+            builtin.tools.RandomSource.Mixed(cd.GetKey() + "-npc-" + schedule.NpcIndex + "-model"), roleModels);
+
+
     public void PurgeFragment(in Index3 idxFragment)
     {
         bool canReadEntities = DefaultEcs.Entity.OkThread == null
@@ -435,8 +445,6 @@ public class TaleSpawnOperator : ISpawnOperator
 
                 var pod = new PositionDescription { Position = spawnPosition, ClusterDesc = cd };
 
-                // Create character model deterministically from NPC seed
-                var npcRnd = builtin.tools.RandomSource.Mixed(cd.GetKey() + "-npc-" + schedule.NpcIndex + "-model");
 
                 // Look up the role's model pool (if defined). If registry not ready yet, abort and retry.
                 var roleRegistry = I.Get<engine.tale.RoleRegistry>();
@@ -448,7 +456,7 @@ public class TaleSpawnOperator : ISpawnOperator
                     return;
                 }
                 var roleModels = roleRegistry.Get(schedule.Role).Models;
-                var cmd = CharacterModelDescriptionFactory.CreateCitizen(npcRnd, roleModels);
+                var cmd = ModelFor(cd, schedule, roleModels);
 
                 // Create TALE strategy using the existing schedule
                 if (!TaleEntityStrategy.TryCreate(schedule, _taleManager, pod, cmd, out var taleStrategy))
