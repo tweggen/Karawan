@@ -55,6 +55,8 @@ public static class NpcScheduleJson
             ["groupId"] = npc.GroupId,
         };
 
+        if (npc.HeldByPlayer) jo["heldByPlayer"] = true;   // KAR-525
+
         // Activity timing
         jo["currentStartTicks"] = npc.CurrentStart.Ticks;
         jo["currentEndTicks"] = npc.CurrentEnd.Ticks;
@@ -135,6 +137,7 @@ public static class NpcScheduleJson
             WorkplaceLocationId = jo["workplaceLocationId"]?.GetValue<int>() ?? 0,
             GroupId = jo["groupId"]?.GetValue<int>() ?? -1,
             HasPlayerDeviation = true,
+            HeldByPlayer = jo["heldByPlayer"]?.GetValue<bool>() ?? false,
             // Treat load as a touch so saved deviated NPCs aren't immediately
             // aged out by the dematerialization decay path on first traversal.
             LastConversationTime = DateTime.UtcNow,

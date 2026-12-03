@@ -51,6 +51,36 @@ public class TaleSpawnOperator : ISpawnOperator
                        ?? throw new ArgumentNullException(nameof(taleManager),
                            "TaleSpawnOperator requires a TaleManager; TaleModule likely failed to activate.");
         _taleManager.OnInterruptSet = _onInterruptSet;
+        _taleManager.OnHold = DematerializeNpc;
+    }
+
+
+    /**
+     * KAR-525: take one NPC's entity out of the world - the player has it with them. Queued to
+     * the logical thread (the hold may come from anywhere). Reports the entity's position, as a
+     * fragment purge does, then removes the entity with its children (map icon). An NPC whose
+     * entity is still being created is dropped by the creation closure instead.
+     */
+    public void DematerializeNpc(int npcId)
+    {
+        _engine.QueueMainThreadAction(() =>
+        {
+            DefaultEcs.Entity entity;
+            lock (_lo)
+            {
+                if (!_ownership.Remove(npcId, out entity)) return;
+            }
+            Vector3? worldPos = null;
+            if (entity.IsAlive && entity.Has<engine.joyce.components.Transform3ToWorld>())
+                worldPos = entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+            _taleManager.OnNpcDematerialized(npcId, worldPos);
+            if (entity.IsAlive)
+            {
+                var e = entity;
+                I.Get<HierarchyApi>().Delete(ref e);
+            }
+            Trace(_dc, $"NPC {npcId} taken out of the world (held by the player) at {worldPos}.");
+        });
     }
 
 
@@ -479,7 +509,7 @@ public class TaleSpawnOperator : ISpawnOperator
                      * it has already removed its entities and would never take this
                      * one along. Drop it; the NPC respawns wherever it stands.
                      */
-                    if (!_loader.TryGetFragment(idxFragment, out _))
+                    if (!_loader.TryGetFragment(idxFragment, out _) || _taleManager.IsHeldByPlayer(npcId))
                     {
                         Trace(_dc, $"Fragment {idxFragment} went away while NPC {npcId} was in creation; dropping it.");
                         e.Disable();

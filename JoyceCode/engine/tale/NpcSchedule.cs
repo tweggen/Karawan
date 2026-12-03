@@ -74,6 +74,13 @@ public class NpcSchedule
     // flagged NPCs, and the flag also puts the NPC into its cluster's skip mask.
     public bool HasPlayerDeviation;
 
+    /**
+     * KAR-525: the player has this NPC with them (a lift passenger): it is not in the world and
+     * its schedule is frozen until TaleManager.ReleaseFromPlayer. Saved, so a load does not
+     * materialise it before the quest that holds it is restored.
+     */
+    public bool HeldByPlayer;
+
     /// <summary>
     /// TALE S0 W3: the player has touched this NPC — it is flagged, holds a
     /// trust value toward the player (Trust[-1]) or remembers a player_fact.*.
@@ -187,6 +194,14 @@ public class NpcSchedule
     /// </summary>
     public Vector3 PositionAt(DateTime gameTime, SpatialModel model)
     {
+        /*
+         * KAR-525: released without a location (a lift abandoned on the way) the NPC is where it
+         * got out, until its next storylet gives it a place. No other schedule has a negative
+         * location.
+         */
+        if (CurrentLocationId < 0)
+            return CurrentWorldPosition != Vector3.Zero ? CurrentWorldPosition : HomePosition;
+
         if (model != null)
         {
             // Check if NPC is in transit and gameTime falls within transit window
