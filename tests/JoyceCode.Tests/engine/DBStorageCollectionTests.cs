@@ -44,7 +44,9 @@ public class LogTargetCollection
  * ⚠️ WHAT IT HIDES, and this is the whole reason the file exists: ClusterDesc serialises
  * its StreetHeightSource and FlatStreetHeight has no parameterless constructor, so LiteDB
  * writes the seventy cities of the shipped world into the cache happily and throws on the
- * way back. The inner catch then deletes them. Every start of the game has done that,
+ * way back. The inner catch then deletes them. (Since KAR-523 the game no longer stores the
+ * list at all; the type is still unreadable, which keeps it the real example here.) Every
+ * start of the game did that until then,
  * silently, for as long as the cache has existed - it came to light only because somebody
  * was verifying something else. That is the suppressed-Warning lesson again: two rounds of
  * a live investigation once went by with "there are no logs" taken as evidence that

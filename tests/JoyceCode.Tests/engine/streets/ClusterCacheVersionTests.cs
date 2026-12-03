@@ -149,6 +149,27 @@ public class ClusterCacheVersionTests
 
 
     /**
+     * KAR-523: the game no longer stores the cluster list or tries to read it - every start
+     * logged "DISCARDING the 70 stored document(s)" for a read that could never succeed. The
+     * list is generated each time (a pure function of the seed, above). The test above still
+     * measures that ClusterDesc cannot round-trip; this one pins that nothing relies on it.
+     * Read on the code with comments stripped, so an explanation that names the calls does
+     * not satisfy it.
+     */
+    [Fact]
+    public void TheGameNeitherStoresNorReadsTheClusterList()
+    {
+        string root = Path.GetFullPath(Path.Combine(global::engine.GameRoot.PathTo("JoyceCode"), ".."));
+        string src = File.ReadAllText(Path.Combine(root, "JoyceCode", "engine", "world", "GenerateClustersOperator.cs"));
+        string code = System.Text.RegularExpressions.Regex.Replace(src, @"/\*.*?\*/|//[^\n]*", "",
+            System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.DoesNotContain("StoreCollection", code);
+        Assert.DoesNotContain("LoadCollection<ClusterDesc>", code);
+        Assert.Contains("_generateClusterList(worldMetaGen, out clusterList)", code);
+    }
+
+
+    /**
      * ⚠️ THE BUMP: a world cache written at 1039 is DELETED when 1040 opens it.
      *
      * Driven through DBStorage rather than through a description of it, because "deletes
