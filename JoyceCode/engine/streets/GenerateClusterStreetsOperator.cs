@@ -1023,7 +1023,7 @@ public class GenerateClusterStreetsOperator : world.IFragmentOperator
                 v2al, v2ar, v2bl, v2br, v3ClusterOrigin,
                 generation.RoadSurface.HeightAtJunction(colliderHeights, stroke.A),
                 generation.RoadSurface.HeightAtJunction(colliderHeights, stroke.B),
-                0.1f);
+                generation.StreetSkirt.ThicknessFor(stroke));
 
             foreach (var slice in carriageway.Slices)
             {
@@ -1064,7 +1064,7 @@ public class GenerateClusterStreetsOperator : world.IFragmentOperator
                 streetPoint.GetSectionArray(),
                 v3ClusterOrigin,
                 generation.RoadSurface.HeightAtJunction(colliderHeights, streetPoint),
-                0.1f);
+                generation.StreetSkirt.ThicknessFor(streetPoint));
 
             if (!cap.IsUsable)
             {
