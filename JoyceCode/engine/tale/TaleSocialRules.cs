@@ -89,6 +89,7 @@ public sealed class TaleSocialRules
     {
         StoryletDefinition next;
         SelectionSource source;
+        int interruptLocation = -1;
 
         // Forced next storylet from a conditional postcondition
         if (npc.NextForcedStorylet != null)
@@ -102,6 +103,7 @@ public sealed class TaleSocialRules
         {
             var scope = npc.ArcStack.PendingInterruptScope!.Value;
             var interruptId = npc.ArcStack.PendingInterruptStorylet!;
+            interruptLocation = npc.ArcStack.PendingInterruptLocationId;
             npc.ArcStack.ClearInterrupt();
 
             if (scope == InterruptScope.Nest)
@@ -143,6 +145,10 @@ public sealed class TaleSocialRules
             next = _selector.SelectNext(npc, clock, Groups);
             source = SelectionSource.Routine;
         }
+
+        // TALE S4-c: a claim storylet goes where the request was made ("request_location").
+        npc.InterruptLocationId = source is SelectionSource.InterruptNest or SelectionSource.InterruptReplace
+            ? interruptLocation : -1;
 
         _metrics?.OnSelection(npc.Role, source);
         return (next, source);
@@ -204,6 +210,11 @@ public sealed class TaleSocialRules
                     candidate.ClaimTrigger.RoleMatch.Length > 0 &&
                     !candidate.ClaimTrigger.RoleMatch.Contains(npc.Role.ToLowerInvariant()))
                     continue;
+                if (candidate.ClaimTrigger.MinAgeMinutes > 0f &&
+                    (encounterTime - request.EmittedAt).TotalMinutes < candidate.ClaimTrigger.MinAgeMinutes)
+                    continue;
+                if (candidate.ClaimTrigger.GroupMatch != null && !_groupMatches(candidate.ClaimTrigger.GroupMatch, npc, request))
+                    continue;
                 matching.Add(candidate);
             }
             if (matching.Count == 0) continue;
@@ -222,7 +233,7 @@ public sealed class TaleSocialRules
                 if (npc.ArcStack.PendingInterruptStorylet == null)
                 {
                     var scope = ClaimScopeOf(storylet.ClaimTrigger);
-                    npc.ArcStack.SetInterrupt(storylet.Id, scope, encounterTime);
+                    npc.ArcStack.SetInterrupt(storylet.Id, scope, encounterTime, request.LocationId);
                     _logger.LogInterruptFired(npc.NpcId, storylet.Id, scope.ToString(),
                         npc.CurrentStorylet, day, encounterTime);
                     _metrics?.OnInterrupt(npc.NpcId, npc.Role);
@@ -274,6 +285,46 @@ public sealed class TaleSocialRules
 
 
     /*
+     * TALE S4-c: a claim trigger's group_match, the claimer's group against the requester's.
+     * "other": the claimer is in a group that is not the requester's; "rival": the claimer's
+     * group is the top rival of the requester's; "type:t": the claimer's group has type t.
+     */
+    private bool _groupMatches(string groupMatch, NpcSchedule claimer, InteractionRequest request)
+    {
+        if (claimer.GroupId < 0) return false;
+        var requester = NpcLookup?.Invoke(request.RequesterId);
+        if (groupMatch.StartsWith("type:", StringComparison.Ordinal))
+        {
+            var own = Groups?.Get(claimer.ClusterIndex, claimer.GroupId);
+            return own != null && own.Type == groupMatch.Substring(5);
+        }
+        if (groupMatch == "other")
+            return requester == null || requester.GroupId != claimer.GroupId;
+        if (groupMatch == "rival")
+        {
+            if (requester == null || requester.GroupId < 0) return false;
+            var theirs = Groups?.Get(requester.ClusterIndex, requester.GroupId);
+            return theirs != null && theirs.TopRivalId == claimer.GroupId;
+        }
+        return false;
+    }
+
+
+    /*
+     * TALE S4-c: a matching branch's group_tension / group_affinity change the relation between
+     * the self's group and the partner's.
+     */
+    private void _applyBranchToGroups(ConditionalBranch? branch, NpcSchedule self, NpcSchedule other, DateTime time)
+    {
+        if (branch == null || (branch.GroupTension == 0f && branch.GroupAffinity == 0f)) return;
+        if (self.GroupId < 0 || other.GroupId < 0 || self.GroupId == other.GroupId) return;
+        if (self.ClusterIndex != other.ClusterIndex) return;
+        RelationsOf?.Invoke(self.ClusterIndex)?.Grow(self.GroupId, other.GroupId,
+            branch.GroupTension, branch.GroupAffinity, time);
+    }
+
+
+    /*
      * TALE S4-b: members of two different groups meeting on contested ground change how the
      * groups regard each other. Reads the aggregates (type, hangout) the driver refreshed.
      */
@@ -315,7 +366,8 @@ public sealed class TaleSocialRules
         var defA = _library.GetById(schedA.CurrentStorylet);
         if (defA?.PostconditionsIf != null)
         {
-            string? nextA = StoryletSelector.ApplyConditionalPostconditions(defA, schedA, schedB);
+            string? nextA = StoryletSelector.ApplyConditionalPostconditions(defA, schedA, schedB, Groups, out var branchA);
+            _applyBranchToGroups(branchA, schedA, schedB, encounterTime);
             if (nextA != null)
             {
                 schedA.NextForcedStorylet = nextA;
@@ -342,7 +394,8 @@ public sealed class TaleSocialRules
         var defB2 = _library.GetById(schedB.CurrentStorylet);
         if (defB2?.PostconditionsIf != null)
         {
-            string? nextB = StoryletSelector.ApplyConditionalPostconditions(defB2, schedB, schedA);
+            string? nextB = StoryletSelector.ApplyConditionalPostconditions(defB2, schedB, schedA, Groups, out var branchB);
+            _applyBranchToGroups(branchB, schedB, schedA, encounterTime);
             if (nextB != null)
             {
                 schedB.NextForcedStorylet = nextB;

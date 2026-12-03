@@ -1954,6 +1954,8 @@ public class TaleManager
             StoryletLocationType.SocialVenue => ResolveSocialVenue(npc),
             StoryletLocationType.EatVenue => ResolveEatVenue(npc),
             StoryletLocationType.Street => ResolveStreet(npc),
+            StoryletLocationType.RivalHangout or StoryletLocationType.RequestLocation
+                => StoryletSelector.ResolveGroupLocation(locType, npc, _groupAggregates),
             _ => npc.CurrentLocationId
         };
 

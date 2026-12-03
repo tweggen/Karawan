@@ -312,6 +312,7 @@
     "roles": ["drifter"],
     "preconditions": {
       "in_group": {},
+      "group.has_rival": {},
       "anger": { "min": 0.5 }
     },
     "weight": 1.6,

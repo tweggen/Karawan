@@ -230,8 +230,8 @@ public class GroupPreconditionTests
     {
         var library = new StoryletLibrary();
         var e = Assert.Throws<FormatException>(() => library.LoadFromString(
-            """[ { "id": "lost", "roles": ["drifter"], "location": "rival_hangout" } ]"""));
-        Assert.Contains("unknown location 'rival_hangout'", e.Message);
+            """[ { "id": "lost", "roles": ["drifter"], "location": "nowhere" } ]"""));
+        Assert.Contains("unknown location 'nowhere'", e.Message);
     }
 
 
