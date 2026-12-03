@@ -155,6 +155,7 @@ public class DesSimulation
                     LastGroupDetection = _groupDetector.Detect(_relationships, _npcs);
                     _metrics.OnGroupDetection(LastGroupDetection, completedDay);
                     _reconcileGroups();
+                    _recordSocialSnapshot(completedDay);
                     _lastGroupDetectionDay = completedDay;
                 }
 
@@ -261,6 +262,57 @@ public class DesSimulation
     private void _reconcileGroups()
     {
         RuntimeSocialEvolver.Reconcile(_simSocial.ClusterIndex, _simSocial, LastGroupDetection, _npcs, null);
+    }
+
+
+    /**
+     * KAR-522: the social structure at each detection, to see what grows over a long run - the
+     * trust graph the detector reads, the groups it finds, the encounter rate.
+     */
+    public readonly record struct SocialSnapshot(
+        int Day, long Encounters, int Relations, int EdgesAboveThreshold, float MeanTrust,
+        int Groups, int Grouped, int Largest, int SecondLargest, string Types,
+        int Saturated, int NpcsOverTopK, string TopLocations);
+
+    private readonly Dictionary<(int Id, string Type), int> _encountersByLocation = new();
+
+    public readonly List<SocialSnapshot> DetectionHistory = new();
+    private long _encountersAtLastSnapshot;
+
+
+    private void _recordSocialSnapshot(int day)
+    {
+        int relations = 0, above = 0, saturated = 0;
+        double sum = 0;
+        var strongTies = new Dictionary<int, int>();
+        foreach (var (key, state) in _relationships.AllRelationships)
+        {
+            float avg = (state.TrustAtoB + state.TrustBtoA) / 2f;
+            relations++;
+            sum += avg;
+            if (avg >= 0.99f) saturated++;
+            if (avg >= _groupDetector.TrustThreshold)
+            {
+                above++;
+                int a = (int)(key >> 32), b = (int)(key & 0xFFFFFFFF);
+                strongTies[a] = strongTies.GetValueOrDefault(a) + 1;
+                strongTies[b] = strongTies.GetValueOrDefault(b) + 1;
+            }
+        }
+        int overTopK = strongTies.Values.Count(n => n > _groupDetector.MaxEdgesPerNode);
+        var sizes = _simSocial.Groups.Values.Select(g => g.MemberIds.Count).OrderByDescending(n => n).ToList();
+        var types = _simSocial.Groups.Values.GroupBy(g => g.Type ?? "?").OrderBy(t => t.Key)
+            .Select(t => $"{t.Key} {t.Count()}");
+        long total = Encounters.TotalEncounters;
+        DetectionHistory.Add(new SocialSnapshot(day, total - _encountersAtLastSnapshot, relations, above,
+            relations > 0 ? (float)(sum / relations) : 0f, sizes.Count, sizes.Sum(),
+            sizes.Count > 0 ? sizes[0] : 0, sizes.Count > 1 ? sizes[1] : 0, string.Join(", ", types),
+            saturated, overTopK,
+            string.Join(", ", _encountersByLocation.OrderByDescending(kv => kv.Value).Take(4)
+                .Select(kv => $"{kv.Key.Type}#{kv.Key.Id} {kv.Value}"))
+            + $" (of {_encountersByLocation.Count} places)"));
+        _encountersByLocation.Clear();
+        _encountersAtLastSnapshot = total;
     }
 
 
@@ -441,6 +493,7 @@ public class DesSimulation
 
         // Track metrics
         _metrics.OnEncounter(npcA, npcB, interactionType, locationId, day);
+        _encountersByLocation[(locationId, locationType)] = _encountersByLocation.GetValueOrDefault((locationId, locationType)) + 1;
 
         // Trace encounters
         if (_tracedNpcs != null)
@@ -570,7 +623,8 @@ public class DesSimulation
 
     private int ResolveStreet(NpcSchedule npc)
     {
-        int streetId = _spatial.FindNearestOfType(npc.CurrentLocationId, "street_segment");
+        // KAR-522: the live game's rule (a street drawn per NPC and step), not the nearest street.
+        int streetId = _spatial.RandomStreetFor(npc.NpcId, npc.ScheduleStep);
         return streetId >= 0 ? streetId : npc.CurrentLocationId;
     }
 }

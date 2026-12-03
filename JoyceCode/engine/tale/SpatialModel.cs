@@ -92,6 +92,23 @@ public class SpatialModel
     /// All street_segment locations, in Locations order. Built with the id
     /// index; like it, call BuildIndex again after changing Locations.
     /// </summary>
+    /**
+     * The street a storylet with location "random_street" / "street_segment" sends the NPC to:
+     * one of the cluster's street locations, drawn per NPC and schedule step from its own seed,
+     * so it draws from no shared random stream. One rule for the live game and the DES (KAR-522:
+     * the DES sent NPCs to the street nearest to where they stood, and over a year most of a
+     * 500-NPC population piled up on one street segment). -1 without street locations.
+     */
+    public int RandomStreetFor(int npcId, int scheduleStep)
+    {
+        var streets = StreetLocations;
+        if (streets.Count == 0) return -1;
+        var rng = builtin.tools.RandomSource.Mixed(npcId.ToString() + "-street-" + scheduleStep);
+        int idx = Math.Min(rng.GetInt(streets.Count), streets.Count - 1);
+        return streets[idx].Id;
+    }
+
+
     public IReadOnlyList<Location> StreetLocations
     {
         get

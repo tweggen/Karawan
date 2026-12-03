@@ -62,7 +62,10 @@ public class CommunityDetector
             if (avgTrust < TrustThreshold) continue;
             edges.Add(((int)(key >> 32), (int)(key & 0xFFFFFFFF), avgTrust));
         }
-        return DetectFromEdges(edges, npcs);
+        // KAR-522: among equally strong ties, the pair that met more often is the closer one.
+        return DetectFromEdges(edges, npcs,
+            (a, b) => relationships.AllRelationships.TryGetValue(RelationshipTracker.PairKey(a, b), out var st)
+                ? st.TotalInteractions : 0);
     }
 
 
@@ -91,13 +94,14 @@ public class CommunityDetector
                 edges.Add((npc.NpcId, otherId, avgTrust));
             }
         }
-        return DetectFromEdges(edges, npcs);
+        return DetectFromEdges(edges, npcs, null);
     }
 
 
     private GroupDetectionResult DetectFromEdges(
         List<(int a, int b, float w)> edges,
-        IReadOnlyDictionary<int, NpcSchedule> npcs)
+        IReadOnlyDictionary<int, NpcSchedule> npcs,
+        Func<int, int, int>? closeness)
     {
         var result = new GroupDetectionResult();
 
@@ -109,7 +113,7 @@ public class CommunityDetector
         if (edges.Count == 0) return result;
 
         if (MaxEdgesPerNode > 0)
-            edges = SparsifyMutualTopK(edges);
+            edges = SparsifyMutualTopK(edges, closeness);
         if (edges.Count == 0) return result;
 
         // Weighted adjacency.
@@ -218,7 +222,22 @@ public class CommunityDetector
     /// MaxEdgesPerNode strongest. Deterministic: per-node ranking sorts by
     /// (weight desc, other id asc).
     /// </summary>
-    private List<(int a, int b, float w)> SparsifyMutualTopK(List<(int a, int b, float w)> edges)
+    /*
+     * A symmetric tie-break: the same number for (a, b) and (b, a), so both ends of a pair rank
+     * it alike. A deterministic mix, not HashCode (randomised per process).
+     */
+    private static uint _pairMix(int a, int b)
+    {
+        uint lo = (uint)Math.Min(a, b), hi = (uint)Math.Max(a, b);
+        uint h = unchecked(lo * 2654435761u ^ hi * 2246822519u);
+        h ^= h >> 15;
+        h = unchecked(h * 2654435761u);
+        return h ^ (h >> 13);
+    }
+
+
+    private List<(int a, int b, float w)> SparsifyMutualTopK(List<(int a, int b, float w)> edges,
+        Func<int, int, int>? closeness)
     {
         var perNode = new Dictionary<int, List<(int other, float w)>>();
         foreach (var (a, b, w) in edges)
@@ -234,9 +253,25 @@ public class CommunityDetector
         var nominations = new Dictionary<long, int>();
         foreach (var (node, neighbors) in perNode)
         {
+            /*
+             * KAR-522: ties used to fall to the lower partner id. Once trust saturates at 1.0 -
+             * by day 90 of a 500-NPC year nearly every NPC has more than K such ties - every NPC
+             * nominated its K lowest-id partners, those nominated even lower ones, the
+             * nominations stopped being mutual and the groups withered from the high ids down.
+             * Every tie-break now reads the pair the same from both ends: how often the two met
+             * (the DES; the live game has no count), then a mix of the pair.
+             */
+            int self = node;
             neighbors.Sort((x, y) =>
             {
                 int c = y.w.CompareTo(x.w);
+                if (c != 0) return c;
+                if (closeness != null)
+                {
+                    c = closeness(self, y.other).CompareTo(closeness(self, x.other));
+                    if (c != 0) return c;
+                }
+                c = _pairMix(self, x.other).CompareTo(_pairMix(self, y.other));
                 return c != 0 ? c : x.other.CompareTo(y.other);
             });
             int k = Math.Min(MaxEdgesPerNode, neighbors.Count);
