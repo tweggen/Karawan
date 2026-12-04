@@ -42,6 +42,16 @@ public class FollowPlayerBehavior : ABehavior
     /** Where it stands; the quest releases the real NPC here. */
     public Vector3 Position => _position;
 
+    /**
+     * KAR-527: set when the ride ends at the destination - the passenger walks to this point (its
+     * door) instead of following the player; seen nowhere while it rides in the ship, it is
+     * simply there.
+     */
+    public Vector3? WalkTo { get; set; }
+
+    public bool HasArrived => WalkTo is { } w && Vector3.Distance(_position with { Y = 0f }, w with { Y = 0f })
+        <= PassengerFollow.StopWithin;
+
 
     public override void Behave(in Entity entity, float dt)
     {
@@ -54,6 +64,23 @@ public class FollowPlayerBehavior : ABehavior
         Vector3 forward = Vector3.Transform(-Vector3.UnitZ, playerOrientation);
         bool driving = gameState.PlayerEntity == 0;
         var transforms = I.Get<engine.joyce.TransformApi>();
+
+        if (WalkTo is { } walkTo)
+        {
+            if (driving || _riding || !_placed)
+            {
+                _position = walkTo;
+                _placed = true;
+                transforms.SetTransforms(entity, !driving && !_riding, 0x0000ffff, _orientation, _position);
+                return;
+            }
+            var (stepTo, walkGait) = PassengerFollow.Step(_position, walkTo, dt);
+            _face(stepTo - _position);
+            _position = stepTo;
+            transforms.SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
+            _animate(entity, walkGait);
+            return;
+        }
 
         if (driving)
         {
@@ -82,15 +109,24 @@ public class FollowPlayerBehavior : ABehavior
 
         var target = PassengerFollow.TargetFor(player, forward);
         var (next, gait) = PassengerFollow.Step(_position, target, dt);
-        var moved = next - _position;
+        _face(next - _position);
         _position = next;
-        if (moved.LengthSquared() > 1e-6f)
-        {
-            var dir = Vector3.Normalize(moved with { Y = 0f });
-            _orientation = Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, dir, Vector3.UnitY));
-        }
         transforms.SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
+        _animate(entity, gait);
+    }
 
+
+    private void _face(in Vector3 moved)
+    {
+        var flat = moved with { Y = 0f };
+        if (flat.LengthSquared() <= 1e-6f) return;
+        _orientation = Quaternion.CreateFromRotationMatrix(
+            Matrix4x4.CreateWorld(Vector3.Zero, Vector3.Normalize(flat), Vector3.UnitY));
+    }
+
+
+    private void _animate(in Entity entity, PassengerFollow.Gait gait)
+    {
         if (gait != _gait)
         {
             _gait = gait;

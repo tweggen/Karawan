@@ -21,6 +21,104 @@ public class RequestQuestStrategy : AOneOfStrategy
     private bool _ended;
     private float _sinceCheck;
 
+    /*
+     * KAR-527: the lift's passenger. The requester is held once the conversation that offered
+     * the lift has ended (or at once, for a quest restored from a save), a stand-in follows the
+     * player, and at the end the real NPC takes over (PassengerHandover).
+     */
+    private enum Ride { None, AwaitConversationEnd, AwaitSchedule, Riding }
+    private Ride _ride = Ride.None;
+    private readonly bool _isLift;
+    private readonly int _requesterId;
+    private readonly int _clusterIndex;
+    private readonly int _deliverLocationId;
+    private readonly System.Numerics.Vector3 _deliverPosition;
+    private System.Numerics.Vector3 _holdPosition;
+    private DefaultEcs.Entity _ePassenger;
+
+
+    private void _tickRide()
+    {
+        if (_ended) return;
+        var tm = I.Get<engine.tale.TaleManager>();
+        if (_ride == Ride.AwaitConversationEnd)
+        {
+            // Not while the NPC still talks: holding it would pull it out of its own dialogue.
+            var session = nogame.modules.tale.TaleNarrationBindings.Session;
+            if (session != null && session.NpcId == _requesterId) return;
+
+            // Where the NPC stands now - before the hold takes its entity out of the world.
+            _holdPosition = _entityPositionOf(_requesterId) ?? _besideThePlayer();
+            tm.HoldForPlayer(_requesterId);
+            _ride = Ride.AwaitSchedule;
+        }
+        if (_ride == Ride.AwaitSchedule)
+        {
+            // After a load the schedule may not be registered yet; the hold waits for it.
+            var npc = tm.GetSchedule(_requesterId);
+            if (npc == null) return;
+            _ride = Ride.Riding;
+            LiftPassenger.Spawn(npc, _holdPosition, e =>
+            {
+                if (_ended || !_entity.IsAlive)
+                {
+                    var dead = e;
+                    I.Get<engine.joyce.HierarchyApi>().Delete(ref dead);
+                    return;
+                }
+                _ePassenger = e;
+            });
+            Trace(_dc, $"Lift: NPC {_requesterId} rides with the player from {_holdPosition}.");
+        }
+    }
+
+
+    private void _endRide(bool success)
+    {
+        if (_ride == Ride.None || _ride == Ride.AwaitConversationEnd) return;   // never held
+        System.Numerics.Vector3 place;
+        int locationId;
+        if (success)
+        {
+            locationId = _deliverLocationId;
+            var location = I.Get<engine.tale.TaleManager>().GetSpatialModel(_clusterIndex)?.GetLocation(locationId);
+            place = location?.EntryPositionFor(_requesterId) ?? _deliverPosition;
+        }
+        else
+        {
+            locationId = -1;
+            var behavior = _ePassenger.IsAlive && _ePassenger.Has<engine.behave.components.Behavior>()
+                ? _ePassenger.Get<engine.behave.components.Behavior>().Provider as FollowPlayerBehavior : null;
+            place = behavior != null && !behavior.IsRiding ? behavior.Position : _besideThePlayer();
+        }
+        PassengerHandover.Say(RequestQuestRules.PassengerLine(success));
+        PassengerHandover.Start(_ePassenger, _requesterId, locationId, place, walkThere: success);
+        _ePassenger = default;
+        _ride = Ride.None;
+    }
+
+
+    private System.Numerics.Vector3? _entityPositionOf(int npcId)
+    {
+        foreach (var e in _engine.GetEcsWorld().GetEntities().With<engine.tale.components.TaleNpcId>().AsEnumerable())
+        {
+            if (e.Get<engine.tale.components.TaleNpcId>().NpcId != npcId) continue;
+            if (!e.Has<engine.joyce.components.Transform3ToWorld>()) return null;
+            return e.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+        }
+        return null;
+    }
+
+
+    private static System.Numerics.Vector3 _besideThePlayer()
+    {
+        var gs = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gs == null) return System.Numerics.Vector3.Zero;
+        System.Numerics.Vector3 p = gs.PlayerPosition;
+        System.Numerics.Quaternion q = gs.PlayerOrientation;
+        return PassengerFollow.TargetFor(p, System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitZ, q), 0f, 1.5f);
+    }
+
     /* KAR-513 (d): the countdown under the compass, while the quest runs. */
     private DefaultEcs.Entity _eCountdown;
     private const uint CountdownColor = 0xffffaa22;   // amber, as the request markers
@@ -57,6 +155,11 @@ public class RequestQuestStrategy : AOneOfStrategy
     public RequestQuestStrategy(in RequestQuestData data)
     {
         _startPhase = RequestQuestRules.PhaseName(data.Phase);
+        _isLift = data.IsLift;
+        _requesterId = data.RequesterId;
+        _clusterIndex = data.ClusterIndex;
+        _deliverLocationId = data.DeliverLocationId;
+        _deliverPosition = data.DeliverPosition;
         var pickupIcon = data.Type == "food_delivery" ? MapIcon.IconCode.Eat : MapIcon.IconCode.TaxiTarget;
         Strategies = new()
         {
@@ -90,6 +193,7 @@ public class RequestQuestStrategy : AOneOfStrategy
         if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
         _ended = true;
         _removeCountdown();
+        if (_isLift) _endRide(success);
         var request = _entity.Get<RequestQuestData>().ToPlayerRequest();
         var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
         var tm = I.Get<engine.tale.TaleManager>();
@@ -104,6 +208,7 @@ public class RequestQuestStrategy : AOneOfStrategy
     /* The deadline in game time, checked about once a real second on the logical thread. */
     private void _onLogicalFrame(object sender, float dt)
     {
+        if (_ride is Ride.AwaitConversationEnd or Ride.AwaitSchedule) _tickRide();
         _sinceCheck += dt;
         if (_sinceCheck < 1f) return;
         _sinceCheck = 0f;
@@ -120,6 +225,7 @@ public class RequestQuestStrategy : AOneOfStrategy
         base.OnAttach(engine0, entity);
         _engine.OnLogicalFrame += _onLogicalFrame;
         _sinceCheck = 1f;   // show the countdown on the first frame, not a second later
+        if (_isLift) _ride = Ride.AwaitConversationEnd;
     }
 
 
@@ -127,6 +233,17 @@ public class RequestQuestStrategy : AOneOfStrategy
     {
         if (_engine != null) _engine.OnLogicalFrame -= _onLogicalFrame;
         _removeCountdown();
+        /*
+         * KAR-527: the quest went away without ending (a new game, a load). The ownerless
+         * stand-in would otherwise follow the player forever. The NPC stays held: a restored quest
+         * holds it again, and otherwise RequestQuestModule's orphan check releases it.
+         */
+        if (!_ended && _ePassenger.IsAlive)
+        {
+            var e = _ePassenger;
+            I.Get<engine.joyce.HierarchyApi>().Delete(ref e);
+            _ePassenger = default;
+        }
         base.OnDetach(entity);
     }
 }

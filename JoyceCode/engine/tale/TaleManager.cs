@@ -586,6 +586,9 @@ public class TaleManager
 
     public bool IsHeldByPlayer(int npcId) => _heldByPlayer.ContainsKey(npcId);
 
+    /** KAR-527: the NPCs held right now, copied (a handful at most). */
+    public IReadOnlyList<int> HeldNpcIds => _heldByPlayer.Keys.ToList();
+
 
     /// <summary>
     /// KAR-525: the player takes this NPC along (a lift passenger). The NPC leaves the world - the

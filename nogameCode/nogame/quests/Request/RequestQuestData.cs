@@ -25,11 +25,17 @@ public struct RequestQuestData
     [JsonInclude] public DateTime AcceptedAt;
     [JsonInclude] public DateTime Deadline;
 
-    /// <summary>0 = to the pickup, 1 = to the delivery point.</summary>
+    /// <summary>0 = to the pickup, 1 = to the delivery point (for a lift: riding with the passenger).</summary>
     [JsonInclude] public byte Phase;
 
+    /// <summary>
+    /// KAR-527: a lift - the requester rides along (registry "quest": "lift"). It starts in phase
+    /// 1: pickup and acceptance are the same place, the NPC.
+    /// </summary>
+    [JsonInclude] public bool IsLift;
 
-    public static RequestQuestData From(PlayerRequest r) => new()
+
+    public static RequestQuestData From(PlayerRequest r, bool isLift = false) => new()
     {
         Type = r.Type,
         RequesterId = r.RequesterId,
@@ -42,7 +48,8 @@ public struct RequestQuestData
         DeliverPosition = r.DeliverPosition,
         AcceptedAt = r.AcceptedAt,
         Deadline = r.Deadline,
-        Phase = 0
+        IsLift = isLift,
+        Phase = isLift ? (byte)1 : (byte)0
     };
 
 
@@ -96,6 +103,12 @@ public static class RequestQuestRules
 
     /** The deadline has passed: the quest fails. */
     public static bool IsOverdue(in RequestQuestData data, DateTime gameNow) => gameNow >= data.Deadline;
+
+    /** KAR-527: the passenger's line as the ride ends. */
+    public static string PassengerLine(bool success) => success
+        ? "That's me. Thanks for the lift."
+        : "I'll walk from here.";
+
 
     /** The phase a saved quest resumes in. */
     public static string PhaseName(byte phase) => phase == 1 ? "deliver" : "pickup";
