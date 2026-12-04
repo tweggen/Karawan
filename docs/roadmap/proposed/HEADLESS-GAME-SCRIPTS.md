@@ -1,6 +1,6 @@
 # Headless game scripts: quests and dialogues under test, in CI (plan)
 
-> KAR-528. **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-04; rounds 1–2 YELLOW, all findings worked in, §8); owner decisions D1–D4 open · **Written:** 2026-12-04 · Line references are from
+> KAR-528. **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-04; rounds 1–2 YELLOW, all findings worked in, §8); owner decisions D1–D4 taken 2026-12-04 as recommended (§4) · **Written:** 2026-12-04 · Line references are from
 > `origin/master` at `4c986610`.
 
 Game-layer flows cannot be tested by a script today: a TALE NPC offering a request in
@@ -167,6 +167,8 @@ reference JoyceFbx.
 | **H-d** | Docs: EXPECT_IMPLEMENTATION (headless game scripts, verbs, events), TESTING_STRATEGY, CLAUDE.md's test section; the S3 and lift plans' "owner's in-game check" notes. | c |
 
 ## 4. Decisions (owner)
+
+**Decided (owner, 2026-12-04): D1–D4 as recommended.**
 
 - **D1 — Headless game mode, not a virtual display.** Recommended. The alternative - the real
   game under xvfb with Mesa's software GL in CI - also tests rendering, but the game has never run
