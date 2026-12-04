@@ -120,6 +120,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\joyce\Skeleton.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\joyce\systems\AnimationSystem.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\joyce\systems\CpuBoneSystem.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\physics\HullShapes.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\actions\CreateBoxShape.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\PlacementContext.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\PlacementDescription.cs" />
