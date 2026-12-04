@@ -666,6 +666,7 @@ namespace builtin.tools
                     * for each of the convex polys, build a convex hull from it.
                     */
                     int nConvex = 0;
+                    int nDegenerate = 0;
                     foreach (var convexPoly in listConvexPolys)
                     {
                         int nPoints = 2 * convexPoly.Count;
@@ -749,24 +750,25 @@ namespace builtin.tools
                             /*
                             * Do not add this as a complex hull. 
                             */
+                            pointsConvexHull.Dispose(bufferPool);   // KAR-532: taken from the pool, never returned
                             continue;
                         }
 
                         var pointsBuffer = pointsConvexHull.Span.Slice(pointsConvexHull.Count);
-                        ConvexHullHelper.CreateShape(pointsBuffer, bufferPool, out var vCenter,
-                            out var pshapeConvexHull);
-                        convexHullsToRelease.Add(pshapeConvexHull);
-                        // builder.Add(pshapeConvexHull, new BepuPhysics.RigidPose { Position = vCenter, Orientation = Quaternion.Identity }, 1f);
-                        /*
-                         * Assuming, we are adding a static, we add the shape assuming infinite mass.
-                         */
-                        //builder.Add(pshapeConvexHull, new BepuPhysics.RigidPose { Position = vCenter, Orientation = Quaternion.Identity }, 1f);
-                        var shapeIndex = builder.Shapes.Add(pshapeConvexHull);
-                        builder.AddForKinematic(shapeIndex,
-                            new BepuPhysics.RigidPose { Position = vCenter, Orientation = Quaternion.Identity }, 1f);
-                        if (TraceArea) Trace(_dc, $"shapeConvexHull {shapeIndex}");
+                        bool added = TryAddHull(pointsBuffer, bufferPool, ref builder, convexHullsToRelease);
+                        pointsConvexHull.Dispose(bufferPool);
+                        if (!added)
+                        {
+                            ++nDegenerate;
+                            continue;
+                        }
 
                         nConvex++;
+                    }
+
+                    if (nDegenerate > 0)
+                    {
+                        Trace(_dc, $"ExtrudePoly: skipped {nDegenerate} hull(s) without volume.");
                     }
 
                     if (nConvex > 0)
@@ -826,6 +828,33 @@ namespace builtin.tools
             });
 
             return fCreatePhys;
+        }
+
+
+        /**
+         * KAR-532: the convex hull over <paramref name="points"/> as a kinematic child of
+         * <paramref name="builder"/>, or false - and nothing added - when it has no volume.
+         * ConvexHullHelper.CreateShape says so by returning false (it has already released the
+         * hull then); adding it anyway put a hull into the compound that ray tests cannot handle,
+         * and Bepu's debug assertion killed the game the first time the walker's ground probe hit
+         * it.
+         */
+        public static bool TryAddHull(Span<Vector3> points, BepuUtilities.Memory.BufferPool bufferPool,
+            ref BepuPhysics.Collidables.CompoundBuilder builder, List<ConvexHull> hullsToRelease)
+        {
+            if (!ConvexHullHelper.CreateShape(points, bufferPool, out var vCenter, out var hull))
+            {
+                return false;
+            }
+            hullsToRelease.Add(hull);
+
+            /*
+             * Assuming, we are adding a static, we add the shape assuming infinite mass.
+             */
+            var shapeIndex = builder.Shapes.Add(hull);
+            builder.AddForKinematic(shapeIndex,
+                new BepuPhysics.RigidPose { Position = vCenter, Orientation = Quaternion.Identity }, 1f);
+            return true;
         }
 
 
