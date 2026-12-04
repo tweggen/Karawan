@@ -60,6 +60,28 @@ public struct RequestQuestData
 }
 
 
+/**
+ * KAR-531: what the request quest and its passenger report, as plain events a test script can
+ * expect (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md §2.2). Cheap; on in the shipped game.
+ */
+public static class RequestQuestEvents
+{
+    /** Code: "pickup" or "deliver", as the quest enters the phase. */
+    public const string Phase = "quest.request.phase";
+    /** Code: "created" (the stand-in exists) or "handedOver" (the real NPC took over). */
+    public const string Passenger = "quest.request.passenger";
+    /** Code: the NPC id. */
+    public const string NpcHeld = "tale.npc.held";
+    public const string NpcReleased = "tale.npc.released";
+
+    public static void Push(string type, string code)
+    {
+        try { engine.I.Get<engine.news.EventQueue>().Push(new engine.news.Event(type, code)); }
+        catch (System.Exception) { /* no event queue (unit tests): nobody listens */ }
+    }
+}
+
+
 /** What the request quest shows and when it is over; pure, so it is testable without the game. */
 public static class RequestQuestRules
 {

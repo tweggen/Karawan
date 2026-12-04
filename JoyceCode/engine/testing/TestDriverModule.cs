@@ -69,6 +69,14 @@ public sealed class TestDriverModule : AModule
         var session = new TestSession(_eventSource, eventSink);
         SessionReady.Set();
 
+        /*
+         * KAR-531: game code that cannot do what a script asked (a test verb with no NPC to talk
+         * to, no quest target) pushes test.fail with the reason: the script fails now instead of
+         * timing out on an expect.
+         */
+        Subscribe(EventTypeFail, ev => _reportResult(new TestResult(
+            TestOutcome.Fail, $"test.fail: {ev.Code}", -1, TimeSpan.Zero, new List<string>())));
+
         _testTask = Task.Run(async () =>
         {
             try
@@ -109,7 +117,11 @@ public sealed class TestDriverModule : AModule
         _eventSource?.Dispose();
     }
 
-    private string _resolveScriptPath()
+    /** The test script this process runs, "" when none (KAR-531: test-only game modules ask). */
+    public static string ScriptPath() => _resolveScriptPath();
+
+
+    private static string _resolveScriptPath()
     {
         string path = GlobalSettings.Get("test.script");
         if (!string.IsNullOrEmpty(path)) return path;
@@ -118,8 +130,16 @@ public sealed class TestDriverModule : AModule
         return path ?? "";
     }
 
+    /** KAR-531: push this with the reason as code to fail the running script at once. */
+    public const string EventTypeFail = "test.fail";
+
+    private int _reported;
+
     private void _reportResult(TestResult result)
     {
+        // A test.fail and the script's own end can both arrive; the first one counts.
+        if (System.Threading.Interlocked.Exchange(ref _reported, 1) != 0) return;
+
         foreach (var line in result.Log)
         {
             Trace($"TEST: {line}");

@@ -77,6 +77,7 @@ public static class PassengerHandover
             eng.OnLogicalFrame -= onFrame;
             _inProgress.TryRemove(npcId, out byte _);
             if (passenger.IsAlive) _remove(passenger);
+            RequestQuestEvents.Push(RequestQuestEvents.Passenger, "handedOver");
         };
         eng.OnLogicalFrame += onFrame;
     }

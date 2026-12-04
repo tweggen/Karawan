@@ -34,6 +34,8 @@ public class Main : AModule
         // Idle unless JOYCE_TEST_SCRIPT / test.script is set: the tests/run-*.sh
         // game smoke scripts (KAR-428). TestRunner activates its own instance.
         new MyModule<engine.testing.TestDriverModule>(),
+        // KAR-531: the player's verbs for those scripts (teleport, talk to, arrive); inert without one.
+        new MyModule<nogame.testing.TestVerbsModule>(),
 
     };
 

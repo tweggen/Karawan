@@ -1,0 +1,33 @@
+{
+  "name": "verbs-probe",
+  "description": "probe the test verbs",
+  "globalTimeout": 240,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "sleep": 3000 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.mode.done", "code": "walk" }, "timeout": 30 },
+    { "sleep": 15000, "comment": "let TALE NPCs materialise" },
+    { "inject": { "type": "test.tale.need", "code": "food_delivery" } },
+    { "expect": { "type": "test.tale.needs" }, "timeout": 10 },
+    { "inject": { "type": "test.tale.talkTo", "code": "offer:food_delivery" } },
+    { "expect": { "type": "test.tale.talking" }, "timeout": 10 },
+    { "expect": { "type": "narration.node.reached", "code": "offer_food" }, "timeout": 10 },
+    { "sleep": 300 },
+    { "inject": { "type": "input.key.pressed", "code": " " } },
+    { "inject": { "type": "input.key.released", "code": " " } },
+    { "expect": { "type": "narration.node.reached", "code": "offer_food" }, "timeout": 5 },
+    { "sleep": 300 },
+    { "inject": { "type": "input.key.pressed", "code": "1" } },
+    { "inject": { "type": "input.key.released", "code": "1" } },
+    { "expect": { "type": "narration.node.reached", "code": "offer_food_yes" }, "timeout": 5 },
+    { "sleep": 300 },
+    { "inject": { "type": "input.key.pressed", "code": " " } },
+    { "inject": { "type": "input.key.released", "code": " " } },
+    { "expect": { "type": "quest.request.phase", "code": "pickup" }, "timeout": 15 },
+    { "sleep": 2000 },
+    { "inject": { "type": "test.quest.arrive" } },
+    { "expect": { "type": "quest.request.phase", "code": "deliver" }, "timeout": 20 },
+    { "action": "quit", "result": "pass" }
+  ]
+}
