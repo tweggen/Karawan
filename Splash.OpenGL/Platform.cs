@@ -239,7 +239,8 @@ public class Platform : engine.IPlatform
         _engine.GetViewRectangle(out ul, out lr);
         if (Vector2.Zero == lr)
         {
-            lr = _backend.Size - Vector2.One;
+            // KAR-530: headless there is no backend; the view is SetupDone's view.size, 320x200.
+            lr = (_backend?.Size ?? new Vector2(320f, 200f)) - Vector2.One;
         }
     }
 
@@ -338,7 +339,7 @@ public class Platform : engine.IPlatform
          * WP-3.1 did - was not enough: it stopped the crash but left the cursor never
          * configured at all on SDL3, which GATE-C saw as a visible cursor in fullscreen.
          */
-        _backend.SetMouseVisible(value);
+        _backend?.SetMouseVisible(value);   // KAR-530: no backend headless
     }
 
 
@@ -359,7 +360,7 @@ public class Platform : engine.IPlatform
 
         _keyboardEnabled = value;
 
-        _backend.SetKeyboardVisible(value);
+        _backend?.SetKeyboardVisible(value);   // KAR-530: no backend headless
     }
 
 

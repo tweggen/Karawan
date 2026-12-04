@@ -301,7 +301,8 @@ public class Scene : AModule, IScene
              */
             I.Get<engine.Timeline>().RunAt(
                 TimepointTitlesongStarted,
-                TimeSpan.FromMilliseconds(4674),
+                // KAR-530: a headless test does not wait for the title song.
+                TimeSpan.FromMilliseconds(GlobalSettings.Get("debug.option.fastStart") == "true" ? 200 : 4674),
                 _loadRootScene);
         });
     }

@@ -734,7 +734,15 @@ public class Engine
              * If no new frame has been created, read all geom entities for rendering
              * into data structures.
              */
-            if (null != _sceneSequencer.MainScene)
+            if (IsHeadless)
+            {
+                /*
+                 * KAR-530: headless there is no GL; collecting render data would create meshes
+                 * and animation entries on the GPU side. Everything else runs; only drawing
+                 * does not.
+                 */
+            }
+            else if (null != _sceneSequencer.MainScene)
             {
                 _platform.CollectRenderData(_sceneSequencer.MainScene);
             }
@@ -1351,8 +1359,17 @@ public class Engine
     }
 
 
+    /**
+     * KAR-530: the game runs without a window, a renderer or sound - for headless test scripts.
+     * Read from the GlobalSetting joyce.Headless when the engine is created. Not SetHeadless(),
+     * which only marks the engine single-threaded and switches off the logical-thread asserts.
+     */
+    public bool IsHeadless { get; }
+
+
     public Engine(engine.IPlatform platform)
     {
+        IsHeadless = GlobalSettings.Get("joyce.Headless") == "true";
         {
             int nCpus = Int32.Max(5, Environment.ProcessorCount - 2);
 #if DEBUG

@@ -21,6 +21,7 @@
     { "sleep": 500, "comment": "Let display settle" },
 
     { "inject": { "type": "input.key.pressed", "code": " " }, "comment": "Advance past text 1" },
+    { "inject": { "type": "input.key.released", "code": " " }, "comment": "KAR-511: a select counts only after a release" },
     {
       "expect": { "type": "narration.node.reached", "code": "intro" },
       "timeout": 5,
@@ -28,6 +29,7 @@
     },
 
     { "inject": { "type": "input.key.pressed", "code": " " }, "comment": "Advance past text 2" },
+    { "inject": { "type": "input.key.released", "code": " " }, "comment": "KAR-511: a select counts only after a release" },
     {
       "expect": { "type": "narration.node.reached", "code": "intro" },
       "timeout": 5,
@@ -35,6 +37,7 @@
     },
 
     { "inject": { "type": "input.key.pressed", "code": " " }, "comment": "Advance past text 3" },
+    { "inject": { "type": "input.key.released", "code": " " }, "comment": "KAR-511: a select counts only after a release" },
     {
       "expect": { "type": "narration.node.reached", "code": "intro" },
       "timeout": 5,
@@ -42,6 +45,7 @@
     },
 
     { "inject": { "type": "input.key.pressed", "code": " " }, "comment": "Advance past text 4 to choices" },
+    { "inject": { "type": "input.key.released", "code": " " }, "comment": "KAR-511: a select counts only after a release" },
     {
       "expect": { "type": "narration.node.reached", "code": "intro" },
       "timeout": 5,
@@ -49,6 +53,7 @@
     },
 
     { "inject": { "type": "input.key.pressed", "code": "1" }, "comment": "Choose option 1: Find a Ramen shop" },
+    { "inject": { "type": "input.key.released", "code": "1" }, "comment": "KAR-511: a select counts only after a release" },
     {
       "expect": { "type": "narration.node.reached", "code": "ramen1" },
       "timeout": 5,
