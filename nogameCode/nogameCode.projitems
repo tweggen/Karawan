@@ -154,6 +154,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\PassengerFollow.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\FollowPlayerBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\LiftPassenger.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\PassengerHandover.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Taxi\PickupStrategy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Taxi\DrivingStrategy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Taxi\TaxiNpcSpawnerModule.cs" />

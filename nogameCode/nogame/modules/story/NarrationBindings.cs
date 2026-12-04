@@ -174,7 +174,14 @@ public static class NarrationBindings
 
                 await engine.TaskMainThread(() =>
                 {
-                    var data = nogame.quests.Request.RequestQuestData.From(request);
+                    // KAR-527: a lift starts with the requester riding along.
+                    bool isLift = false;
+                    try
+                    {
+                        isLift = I.Get<engine.tale.TaleManager>().PlayerRequests.Registry.Get(request.Type)?.Quest == "lift";
+                    }
+                    catch (Exception) { /* no TALE: an ordinary request */ }
+                    var data = nogame.quests.Request.RequestQuestData.From(request, isLift);
                     eQuest.Set(new engine.quest.components.QuestInfo
                     {
                         QuestId = nogame.quests.Request.RequestQuestRules.QuestId,

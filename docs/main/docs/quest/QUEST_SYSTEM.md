@@ -360,6 +360,21 @@ One request quest at a time. `RequestQuestData` (persistable) holds the whole re
 phase; `RequestQuestCreator` rebuilds the strategy after a load. `RequestQuestModule` depends on
 `HelloFishmongerModule` so creator ids keep their order.
 
+**Lifts carry their passenger (KAR-527).** A request whose registry entry says `"quest": "lift"`
+(`lift_home`, the trust-gated `help_request`) sets `RequestQuestData.IsLift` and starts in the
+deliver phase - pickup and acceptance are the same place. Once the conversation that offered it
+has ended (the strategy polls `TaleNarrationBindings.Session`), the quest holds the requester
+(`TaleManager.HoldForPlayer`: the NPC leaves the world and stands still) and creates
+`LiftPassenger`, a bodiless, ownerless stand-in with the NPC's model whose `FollowPlayerBehavior`
+follows the player on foot and rides unseen in the ship. Ending hands over through
+`PassengerHandover`, which outlives the quest: on success the stand-in walks to the
+destination's entry (at most 6 s), the NPC is released there, and the stand-in goes once the real
+entity exists (at most 2 s); on failure or give-up the NPC is released where the stand-in stands,
+with no location. A short line from the passenger shows under the completion toast. After a load
+the quest holds the requester again (the hold is an id set, honoured when TALE registers the
+schedule later) and recreates the stand-in beside the player. `RequestQuestModule` releases any
+NPC held for more than 10 s without a request quest or a handover.
+
 ---
 
 ## What NOT to Change

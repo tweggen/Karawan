@@ -66,6 +66,56 @@ public class RequestQuestModule : AModule
     }
 
 
+    /*
+     * KAR-527: a held NPC whose quest is gone - lost to a bug, or a save with the NPC's flag but
+     * not its quest - would never come back. Not checked at once: on load TALE registers schedules
+     * while the quest is restored, and for a moment a legitimate hold has no quest. Released where
+     * it is once it has been without a quest for OrphanSeconds of real time.
+     */
+    public const float OrphanSeconds = 10f;
+    private readonly Dictionary<int, float> _orphanFor = new();
+    private float _sinceOrphanCheck;
+
+
+    private void _checkOrphans(object sender, float dt)
+    {
+        _sinceOrphanCheck += dt;
+        if (_sinceOrphanCheck < 1f) return;
+        float elapsed = _sinceOrphanCheck;
+        _sinceOrphanCheck = 0f;
+
+        engine.tale.TaleManager tm;
+        try { tm = I.Get<engine.tale.TaleManager>(); }
+        catch { return; }
+        var held = tm.HeldNpcIds;
+        if (held.Count == 0)
+        {
+            _orphanFor.Clear();
+            return;
+        }
+
+        var eQuest = _findQuest();
+        int questRequester = eQuest != default && eQuest.Has<RequestQuestData>() ? eQuest.Get<RequestQuestData>().RequesterId : int.MinValue;
+        foreach (int id in held)
+        {
+            if (id == questRequester || PassengerHandover.IsInProgress(id))
+            {
+                _orphanFor.Remove(id);
+                continue;
+            }
+            float t = _orphanFor.GetValueOrDefault(id) + elapsed;
+            _orphanFor[id] = t;
+            if (t < OrphanSeconds) continue;
+            _orphanFor.Remove(id);
+            var npc = tm.GetSchedule(id);
+            Warning($"RequestQuestModule: NPC {id} was held with no request quest for {t:F0} s; releasing it where it is.");
+            tm.ReleaseFromPlayer(id, -1, npc?.CurrentWorldPosition ?? System.Numerics.Vector3.Zero,
+                nogame.modules.tale.TaleNarrationBindings.GameNow());
+        }
+        foreach (int gone in _orphanFor.Keys.Where(k => !held.Contains(k)).ToList()) _orphanFor.Remove(gone);
+    }
+
+
     /** The player gave up in the quest log (logical thread). */
     public void GiveUp()
     {
@@ -82,6 +132,7 @@ public class RequestQuestModule : AModule
 
     protected override void OnModuleDeactivate()
     {
+        _engine.OnLogicalFrame -= _checkOrphans;
         I.Get<engine.world.CreatorRegistry>().UnregisterCreator(QuestCreator);
     }
 
@@ -90,5 +141,6 @@ public class RequestQuestModule : AModule
     {
         QuestCreator = new RequestQuestCreator();
         I.Get<engine.world.CreatorRegistry>().RegisterCreator(QuestCreator);
+        _engine.OnLogicalFrame += _checkOrphans;
     }
 }

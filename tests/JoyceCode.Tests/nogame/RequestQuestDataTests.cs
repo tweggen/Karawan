@@ -69,6 +69,39 @@ public class RequestQuestDataTests
     }
 
 
+    /** KAR-527: a lift starts riding - pickup and acceptance are the same place - and remembers it is one. */
+    [Fact]
+    public void ALift_StartsInTheRidingPhase_AndSavesThatItIsALift()
+    {
+        var food = RequestQuestData.From(Request(null));
+        Assert.False(food.IsLift);
+        Assert.Equal("pickup", RequestQuestRules.PhaseName(food.Phase));
+
+        var lift = RequestQuestData.From(Request(null), isLift: true);
+        Assert.True(lift.IsLift);
+        Assert.Equal("deliver", RequestQuestRules.PhaseName(lift.Phase));
+
+        var json = System.Text.Json.JsonSerializer.Serialize(lift);
+        var back = System.Text.Json.JsonSerializer.Deserialize<RequestQuestData>(json);
+        Assert.True(back.IsLift);
+        Assert.Equal(1, back.Phase);
+
+        // A quest saved before KAR-527 has no flag: an ordinary request.
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        Assert.True(node.Remove("IsLift"));
+        var old = System.Text.Json.JsonSerializer.Deserialize<RequestQuestData>(node.ToJsonString());
+        Assert.False(old.IsLift);
+    }
+
+
+    [Fact]
+    public void ThePassenger_SaysThanksOrWalksOn()
+    {
+        Assert.Contains("Thanks", RequestQuestRules.PassengerLine(true));
+        Assert.Contains("walk", RequestQuestRules.PassengerLine(false));
+    }
+
+
     [Fact]
     public void EachRequestType_HasATitle()
     {
