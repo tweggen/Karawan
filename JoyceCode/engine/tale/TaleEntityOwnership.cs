@@ -43,6 +43,19 @@ public class TaleEntityOwnership<TEntity>
     }
 
 
+    /** KAR-525: take one NPC's record out (its entity is about to be removed). */
+    public bool Remove(int npcId, out TEntity entity)
+    {
+        if (_byNpc.Remove(npcId, out var e))
+        {
+            entity = e.Entity;
+            return true;
+        }
+        entity = default;
+        return false;
+    }
+
+
     public bool TryGet(int npcId, out TEntity entity)
     {
         if (_byNpc.TryGetValue(npcId, out var e))

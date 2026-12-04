@@ -131,6 +131,16 @@ public class TaleManager
      */
     public Action<int> OnInterruptSet;
 
+    /**
+     * KAR-525: an NPC was held for the player; the game takes its entity out of the world (the
+     * spawn operator dematerialises it on the logical thread). Called with the NPC id.
+     */
+    public Action<int> OnHold;
+
+    /* KAR-525: the NPCs the player has with them, by id - independent of whether the schedule
+       is registered yet (a quest restored from a save holds before TALE registers). */
+    private readonly ConcurrentDictionary<int, byte> _heldByPlayer = new();
+
 
     /** Off: _advanceNpc runs no live social rules (routine selection only), for baseline measurements. */
     internal bool LiveSocialRules = true;
@@ -475,7 +485,7 @@ public class TaleManager
             _tier2NpcIds.TryRemove(kvp.Key, out _);
 
             _checkPlayerFlag(schedule);
-            if (schedule.IsKnownToPlayer)
+            if (schedule.IsKnownToPlayer || _heldByPlayer.ContainsKey(kvp.Key))
             {
                 // Flagged NPCs normally are in the mask already; make sure.
                 MarkPlayerContact(schedule);
@@ -566,7 +576,62 @@ public class TaleManager
     /// snapshot; do not modify it.
     /// </summary>
     public IReadOnlyList<int> GetNpcIdsInCluster(int clusterIndex)
-        => _clusterNpcIds.TryGetValue(clusterIndex, out var ids) ? ids : Array.Empty<int>();
+    {
+        var ids = _clusterNpcIds.TryGetValue(clusterIndex, out var all) ? all : Array.Empty<int>();
+        if (_heldByPlayer.IsEmpty) return ids;
+        // KAR-525: a held NPC takes part in nothing - no tick, no encounter, no gossip.
+        return ids.Where(id => !_heldByPlayer.ContainsKey(id)).ToArray();
+    }
+
+
+    public bool IsHeldByPlayer(int npcId) => _heldByPlayer.ContainsKey(npcId);
+
+
+    /// <summary>
+    /// KAR-525: the player takes this NPC along (a lift passenger). The NPC leaves the world - the
+    /// game dematerialises its entity (OnHold) - and its schedule stands still until
+    /// ReleaseFromPlayer: no tick, encounter or advance touches it, and depopulating its cluster
+    /// keeps it. The id is held even when no schedule is registered yet; RegisterNpc honours it.
+    /// </summary>
+    public void HoldForPlayer(int npcId)
+    {
+        _heldByPlayer[npcId] = 0;
+        if (_schedules.TryGetValue(npcId, out var npc))
+        {
+            npc.HeldByPlayer = true;
+            MarkPlayerContact(npc);
+        }
+        Trace(_dc, $"NPC {npcId} is held by the player.");
+        OnHold?.Invoke(npcId);
+    }
+
+
+    /// <summary>
+    /// KAR-525: the player lets the NPC go. With a location, it stands at that location's entry
+    /// (or at <paramref name="fallbackPosition"/> when the cluster's spatial model is gone);
+    /// without one (locationId &lt; 0) it stands at <paramref name="fallbackPosition"/> with no
+    /// location until its next storylet gives it one. Either way its storylet has ended, so the
+    /// next spawn or tick advances it; nothing is materialised here.
+    /// </summary>
+    public void ReleaseFromPlayer(int npcId, int locationId, Vector3 fallbackPosition, DateTime gameNow)
+    {
+        _heldByPlayer.TryRemove(npcId, out _);
+        if (!_schedules.TryGetValue(npcId, out var npc)) return;
+
+        npc.HeldByPlayer = false;
+        npc.IsInTransit = false;
+        npc.CurrentStart = gameNow;
+        npc.CurrentEnd = gameNow;
+        npc.CurrentLocationId = locationId;
+        Vector3 position = fallbackPosition;
+        if (locationId >= 0 && _spatialModels.TryGetValue(npc.ClusterIndex, out var model) && model != null)
+        {
+            var location = model.GetLocation(locationId);
+            if (location != null) position = location.EntryPositionFor(npcId);
+        }
+        npc.CurrentWorldPosition = position;
+        Trace(_dc, $"NPC {npcId} released by the player at location {locationId}, {position}.");
+    }
 
 
     private void _rebuildClusterIndex(int clusterIndex)
@@ -1100,6 +1165,12 @@ public class TaleManager
     /// </summary>
     public void RegisterNpc(NpcSchedule schedule)
     {
+        // KAR-525: held before it was registered (a quest restored first), or saved as held.
+        if (schedule.HeldByPlayer || _heldByPlayer.ContainsKey(schedule.NpcId))
+        {
+            schedule.HeldByPlayer = true;
+            _heldByPlayer[schedule.NpcId] = 0;
+        }
         _schedules[schedule.NpcId] = schedule;
         _addToClusterIndex(schedule);
 
@@ -1264,6 +1335,7 @@ public class TaleManager
         foreach (var kvp in _schedules)
         {
             var npc = kvp.Value;
+            if (_heldByPlayer.ContainsKey(kvp.Key)) continue;   // KAR-525: not in the world
             // Use current world position if set, otherwise use home position
             Vector3 checkPos = npc.CurrentWorldPosition != Vector3.Zero ? npc.CurrentWorldPosition : npc.HomePosition;
             var npcFragment = Fragment.PosToIndex3(checkPos);
@@ -1438,6 +1510,7 @@ public class TaleManager
         bool runSocialRules = true)
     {
         if (!_schedules.TryGetValue(npcId, out var npc)) return null;
+        if (_heldByPlayer.ContainsKey(npcId)) return null;   // KAR-525: frozen while held
 
         // Apply postconditions from the completed storylet
         string previousStorylet = npc.CurrentStorylet;
