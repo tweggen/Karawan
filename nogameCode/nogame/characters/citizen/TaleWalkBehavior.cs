@@ -185,6 +185,13 @@ public class TaleWalkBehavior : ANearbyBehavior
             cev.ContactInfo.PropertiesA, other, cev.ContactInfo.ContactNormal);
     }
 
+    /**
+     * KAR-533: start this walking NPC's conversation as <interact> would, for a test script -
+     * directly, not through the ActionEvent every TALE NPC shares. Logical thread.
+     */
+    internal void TriggerAction() => OnAction(new Event(ActionEvent, null));
+
+
     protected override void OnAction(Event ev)
     {
         ev.IsHandled = true;

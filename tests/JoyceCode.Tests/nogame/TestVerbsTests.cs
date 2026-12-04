@@ -81,8 +81,10 @@ public class TestVerbsTests
         Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition()));
         Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
             { Kind = "trust_gated", Need = property.Need }));
-        Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
-            { Need = new PlayerRequestNeed { InTransit = true } }));
+        // In transit is real, never faked: only a walking NPC qualifies (FindPlayerOffer checks it).
+        Assert.Null(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
+            { Need = new PlayerRequestNeed { InTransit = true,
+                Properties = new() { ["fatigue"] = new PropertyBound { Min = 0.4f } } } }));
         Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
             { Need = new PlayerRequestNeed { Desperation = new PropertyBound { Min = 0.5f } } }));
     }
@@ -103,9 +105,10 @@ public class TestVerbsTests
             .Concat(new[] { global::nogame.quests.Request.RequestQuestEvents.Phase,
                 global::nogame.quests.Request.RequestQuestEvents.Passenger,
                 global::nogame.quests.Request.RequestQuestEvents.NpcHeld,
-                global::nogame.quests.Request.RequestQuestEvents.NpcReleased })
+                global::nogame.quests.Request.RequestQuestEvents.NpcReleased,
+                global::nogame.quests.Request.RequestQuestEvents.Ended })
             .ToList();
-        Assert.True(types.Count >= 13);
+        Assert.True(types.Count >= 14);
         foreach (var a in types)
         foreach (var b in types)
             Assert.False(b.StartsWith(a + "."), $"'{b}' lies below '{a}'");

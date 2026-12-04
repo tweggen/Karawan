@@ -192,7 +192,7 @@ public class TestVerbsModule : AModule
         Func<int, string> offerTypeOf = id => tm.FindPlayerOffer(id, now)?.Type;
 
         Entity eNpc = default;
-        TaleConversationBehavior conversation = null;
+        Action conversation = null;
         int npcId = -1;
         var ready = new List<string>();
         foreach (var (id, e, b) in _readyNpcs())
@@ -228,7 +228,7 @@ public class TestVerbsModule : AModule
                 _fail($"{TalkTo}: NPC {npcId} went away");
                 return;
             }
-            conversation.TriggerAction();
+            conversation();
             if (TaleNarrationBindings.Session?.NpcId != npcId)
             {
                 _fail($"{TalkTo}: NPC {npcId} did not start a conversation");
@@ -240,16 +240,26 @@ public class TestVerbsModule : AModule
     }
 
 
-    /** Materialised TALE NPCs with an active conversation behaviour, nearest to the player first. */
-    private List<(int NpcId, Entity ENpc, TaleConversationBehavior Conversation)> _readyNpcs()
+    /**
+     * Materialised TALE NPCs the player can talk to now, nearest first, with what starts the
+     * conversation: one standing outdoors (TaleConversationBehavior) or walking (TaleWalkBehavior -
+     * KAR-533: a lift_home passenger is always one, it needs an NPC in transit).
+     */
+    private List<(int NpcId, Entity ENpc, Action Conversation)> _readyNpcs()
     {
         Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
-        var ready = new List<(int, Entity, TaleConversationBehavior, float)>();
+        var ready = new List<(int, Entity, Action, float)>();
         foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
             if (!e.IsAlive || !e.Has<Transform3ToWorld>() || !e.Has<engine.behave.components.Behavior>()) continue;
-            if (e.Get<engine.behave.components.Behavior>().Provider is not TaleConversationBehavior b) continue;
-            ready.Add((id, e, b, Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player)));
+            Action talk = e.Get<engine.behave.components.Behavior>().Provider switch
+            {
+                TaleConversationBehavior standing => standing.TriggerAction,
+                TaleWalkBehavior walking => walking.TriggerAction,
+                _ => null
+            };
+            if (talk == null) continue;
+            ready.Add((id, e, talk, Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player)));
         }
         return ready.OrderBy(r => r.Item4).Select(r => (r.Item1, r.Item2, r.Item3)).ToList();
     }

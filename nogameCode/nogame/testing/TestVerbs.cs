@@ -64,12 +64,15 @@ public static class TestVerbs
     }
 
 
-    /** Why a test cannot give an NPC this need honestly, or null when it can (property needs only). */
+    /**
+     * Why a test cannot give an NPC this need honestly, or null when it can. Only the property part
+     * is made up; "in transit" is not refused (KAR-533) because it is never faked - only an NPC
+     * that really walks somewhere qualifies, which FindPlayerOffer checks.
+     */
     public static string WhyNotMadeUp(PlayerRequestDefinition def)
     {
         if (def?.Need == null) return "the request has no need";
         if (def.IsTrustGated) return "it is trust-gated";
-        if (def.Need.InTransit) return "it needs an NPC in transit";
         if (def.Need.Desperation != null) return "it needs desperation, computed from several properties";
         return null;
     }
