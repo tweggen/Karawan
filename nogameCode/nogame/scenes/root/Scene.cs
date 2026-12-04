@@ -361,7 +361,8 @@ public class Scene : AModule, IScene, IInputPart
          */
         I.Get<Timeline>().RunAt(
             nogame.scenes.logos.Scene.TimepointTitlesongStarted, 
-            TimeSpan.FromMilliseconds(9735 - 33f), _kickoffScene);
+            // KAR-530: distinct from logos' 200 ms - the timeline keys its actions by target time.
+            TimeSpan.FromMilliseconds(GlobalSettings.Get("debug.option.fastStart") == "true" ? 400 : 9735 - 33f), _kickoffScene);
 
 
     }

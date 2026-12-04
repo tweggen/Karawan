@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using engine;
@@ -203,6 +204,17 @@ public class DesktopMain
         // Applied after InterpretConfig so CLI args take precedence over game config.
         _applySettingsOverrides(args);
 
+        /*
+         * KAR-530: --headless (or JOYCE_HEADLESS=1) runs the real game without a window, a
+         * renderer or sound, for a test script (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md).
+         * Nothing but the script ends such a run, so a script is required.
+         */
+        if (args.Contains("--headless") || Environment.GetEnvironmentVariable("JOYCE_HEADLESS") == "1")
+        {
+            _runHeadless(args);
+            return;
+        }
+
         // 8. Create window
         bool startFullscreen;
 #if DEBUG
@@ -254,5 +266,50 @@ public class DesktopMain
         e.Execute();
 
         Environment.Exit(0);
+    }
+
+
+    /**
+     * KAR-530: the headless game - the same configuration and the same game, on the logical
+     * thread only (there is no window loop to run it), ending with its test script's result.
+     */
+    private static void _runHeadless(string[] args)
+    {
+        string script = GlobalSettings.Get("test.script");
+        if (string.IsNullOrEmpty(script)) script = Environment.GetEnvironmentVariable("JOYCE_TEST_SCRIPT");
+        if (string.IsNullOrEmpty(script))
+        {
+            Console.Error.WriteLine("--headless needs a test script (JOYCE_TEST_SCRIPT or --setting test.script=...): "
+                                    + "nothing else would end the run.");
+            Environment.Exit(2);
+        }
+
+        GlobalSettings.Set("joyce.Headless", "true");
+        engine.Engine e = Splash.OpenGL.Platform.EasyCreateHeadless(args, out var _);
+
+        {
+            engine.ConsoleLogger logger = new(e);
+            engine.Logger.SetLogTarget(logger);
+        }
+
+        I.Register<Boom.ISoundAPI>(() => new Boom.NullSoundAPI());
+        I.Get<engine.casette.Loader>().StartGame();
+
+        e.ExecuteLogicalThreadOnly();
+        e.CallOnPlatformAvailable();
+
+        int timeoutSeconds = 300;
+        string timeoutStr = Environment.GetEnvironmentVariable("JOYCE_TEST_TIMEOUT");
+        if (!string.IsNullOrEmpty(timeoutStr) && int.TryParse(timeoutStr, out int t) && t > 0) timeoutSeconds = t;
+
+        if (engine.testing.TestDriverModule.Completed.Wait(TimeSpan.FromSeconds(timeoutSeconds)))
+        {
+            // Give the queued engine Exit action a moment to drain.
+            System.Threading.Thread.Sleep(200);
+            Environment.Exit(engine.testing.TestDriverModule.ExitCode ?? 1);
+        }
+
+        Console.Error.WriteLine($"Headless run timed out after {timeoutSeconds} s.");
+        Environment.Exit(1);
     }
 }

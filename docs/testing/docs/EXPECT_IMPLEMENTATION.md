@@ -107,7 +107,19 @@ skips the login menu), and exits with the script's result:
 | `run-narration-save-restore.sh` | `narration-save.json`, `narration-restore-verify.json` | narration resumes at the saved node after a restart |
 
 Build first (`dotnet build Karawan/Karawan.csproj`; the wrappers use `--no-build`). They need a
-display and are not run by CI. A failing expectation exits 1 (checked in KAR-428 with a script
+display and are not run by CI.
+
+**Headless (KAR-530).** The same scripts run without a display through
+`tests/run-game-script.sh <script> [rwpath]`: `Karawan --headless` boots the real game without a
+window, a renderer or sound (`Engine.IsHeadless` skips collecting render data;
+`Boom.NullSoundAPI`), on the logical thread only, and exits with the script's result;
+`debug.option.fastStart` shortens the logo-to-kickoff sequence. A shared rwpath runs a save and a
+restore script in two processes. Measured 2026-12-04: startup 15 s, world-gen 7 s, narration save
+17 s + restore 12 s. Plan: docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md.
+
+Injected keys must be released as well as pressed: since KAR-511 a dialogue select counts only
+after the key was released since the node appeared (`NarrationSelectGate`), so
+`narration-save.json` injects `input.key.released` after each press. A failing expectation exits 1 (checked in KAR-428 with a script
 waiting for an event that never comes). xUnit `TaleScriptsLoadTests.GameScript_Loads` checks
 the scripts pass `ScriptRunner`'s validation.
 
