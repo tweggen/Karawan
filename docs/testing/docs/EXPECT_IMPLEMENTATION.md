@@ -119,7 +119,19 @@ restore script in two processes. Measured 2026-12-04: startup 15 s, world-gen 7 
 
 Injected keys must be released as well as pressed: since KAR-511 a dialogue select counts only
 after the key was released since the node appeared (`NarrationSelectGate`), so
-`narration-save.json` injects `input.key.released` after each press. A failing expectation exits 1 (checked in KAR-428 with a script
+`narration-save.json` injects `input.key.released` after each press.
+
+**Test verbs (KAR-531).** In a game script the player acts through injected events, carried out
+by `nogame.testing.TestVerbsModule` (inert without a script): `test.player.teleport "x,y,z"`,
+`test.player.mode "walk"|"drive"` (→ `test.player.inMode`), `test.tale.need "<request type>"`
+(→ `test.tale.needs <npc id>`; a new game's NPCs have no needs yet), `test.tale.talkTo
+"offer:<type>"|"role:<role>"|"npc:<id>"` (→ `test.tale.talking <npc id>`) and `test.quest.arrive`.
+The game reports `quest.request.phase pickup|deliver`, `quest.request.passenger created|handedOver`
+and `tale.npc.held|released <npc id>`. A verb that cannot be done pushes `test.fail <reason>`, which
+fails the script at once. Two rules: expect events in the order the game emits them (ExpectEngine
+drops non-matching events while it waits), and never name an event below another one's path -
+`SubscriptionManager` delivers to every prefix. Example: `models/tests/game/test-verbs-smoke.json`
+(a food delivery from offer to the handover point, ~27 s headless). A failing expectation exits 1 (checked in KAR-428 with a script
 waiting for an event that never comes). xUnit `TaleScriptsLoadTests.GameScript_Loads` checks
 the scripts pass `ScriptRunner`'s validation.
 

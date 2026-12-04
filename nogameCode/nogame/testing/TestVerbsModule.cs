@@ -14,6 +14,7 @@ using nogame.characters.citizen;
 using nogame.modules.playerhover;
 using nogame.modules.tale;
 using static engine.Logger;
+using static nogame.testing.TestVerbs;
 
 namespace nogame.testing;
 
@@ -24,7 +25,7 @@ namespace nogame.testing;
  * script runs in this process (TestDriverModule.ScriptPath).
  *
  *   test.player.teleport  "x,y,z"                      the walker or the ship is put there
- *   test.player.mode      "walk" / "drive"             reports test.player.mode.done "walk"/"drive"
+ *   test.player.mode      "walk" / "drive"             reports test.player.inMode "walk"/"drive"
  *   test.tale.talkTo      "offer:<type>" / "role:<r>" / "npc:<id>"
  *                                                      reports test.tale.talking "<npc id>"
  *   test.quest.arrive     -                            the player is put at the followed quest's goal
@@ -38,15 +39,6 @@ namespace nogame.testing;
  */
 public class TestVerbsModule : AModule
 {
-    public const string Teleport = "test.player.teleport";
-    public const string Mode = "test.player.mode";
-    public const string ModeDone = "test.player.mode.done";
-    public const string TalkTo = "test.tale.talkTo";
-    public const string Talking = "test.tale.talking";
-    public const string Arrive = "test.quest.arrive";
-    public const string Need = "test.tale.need";
-    public const string Needs = "test.tale.needs";
-
     /** How far from the NPC the player is put to talk: well inside the 12 m conversation range. */
     public const float BesideNpc = 1.5f;
 
@@ -63,15 +55,40 @@ public class TestVerbsModule : AModule
     {
         if (string.IsNullOrEmpty(engine.testing.TestDriverModule.ScriptPath())) return;
 
-        Subscribe(Teleport, ev => _engine.QueueMainThreadAction(() => _onTeleport(ev.Code)));
-        Subscribe(Mode, ev => _engine.QueueMainThreadAction(() => _onMode(ev.Code)));
-        Subscribe(TalkTo, ev => _engine.QueueMainThreadAction(() => _onTalkTo(ev.Code)));
-        Subscribe(Arrive, ev => _engine.QueueMainThreadAction(_onArrive));
-        Subscribe(Need, ev => _engine.QueueMainThreadAction(() => _onNeed(ev.Code)));
-        Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _engine.QueueMainThreadAction(() => _settle("walk")));
-        Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _engine.QueueMainThreadAction(() => _settle("drive")));
-        Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _engine.QueueMainThreadAction(() => _settle(null)));
-        Subscribe(MainPlayModule.EventTypeIsHoverDeactivated, _ => _engine.QueueMainThreadAction(() => _settle(null)));
+        /*
+         * Event handlers run on the logical thread, in the frame's event pass (Engine,
+         * SubscriptionManager.Handle) - so the verbs act right there. Not through
+         * QueueMainThreadAction: while a cluster generates that queue holds 500-700 actions, and
+         * a test.quest.arrive waited in it past its script's 20 s.
+         */
+        _on(Teleport, _onTeleport);
+        _on(Mode, _onMode);
+        _on(TalkTo, _onTalkTo);
+        _on(Arrive, _ => _onArrive());
+        _on(Need, _onNeed);
+        Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
+        Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
+        Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
+        Subscribe(MainPlayModule.EventTypeIsHoverDeactivated, _ => _settle(null));
+    }
+
+
+    /** Subscribe to exactly <paramref name="type"/> - not to the events below it, as Subscribe does. */
+    private void _on(string type, Action<string> handler)
+        => Subscribe(type, ev => { if (ev.Type == type) handler(ev.Code); });
+
+
+    /** Run <paramref name="action"/> once, in the next logical frame (not behind the action queue). */
+    private void _nextFrame(Action action)
+    {
+        EventHandler<float> once = null;
+        once = (_, _) =>
+        {
+            _engine.OnLogicalFrame -= once;
+            try { action(); }
+            catch (Exception e) { _fail($"test verb: {e.Message}"); }
+        };
+        _engine.OnLogicalFrame += once;
     }
 
 
@@ -81,18 +98,6 @@ public class TestVerbsModule : AModule
     {
         Warning($"TestVerbsModule: {reason}");
         _push(engine.testing.TestDriverModule.EventTypeFail, reason);
-    }
-
-
-    /** "x,y,z" with invariant decimals; null when malformed. */
-    public static Vector3? ParseVector(string code)
-    {
-        var parts = (code ?? "").Split(',');
-        if (parts.Length != 3) return null;
-        var v = new float[3];
-        for (int i = 0; i < 3; ++i)
-            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v[i])) return null;
-        return new Vector3(v[0], v[1], v[2]);
     }
 
 
@@ -168,22 +173,6 @@ public class TestVerbsModule : AModule
     }
 
 
-    /** Does <paramref name="npcId"/> answer the selector "offer:&lt;type&gt;", "role:&lt;role&gt;" or "npc:&lt;id&gt;"? */
-    public static bool Matches(string selector, int npcId, Func<int, string> roleOf, Func<int, string> offerTypeOf)
-    {
-        int colon = (selector ?? "").IndexOf(':');
-        if (colon <= 0) return false;
-        string kind = selector[..colon], value = selector[(colon + 1)..];
-        return kind switch
-        {
-            "npc" => int.TryParse(value, out int id) && id == npcId,
-            "role" => roleOf(npcId) == value,
-            "offer" => offerTypeOf(npcId) == value,
-            _ => false
-        };
-    }
-
-
     private void _onTalkTo(string selector)
     {
         var tm = I.TryGet<TaleManager>();
@@ -232,7 +221,7 @@ public class TestVerbsModule : AModule
         }
 
         // One frame later, so the player stands there when the conversation starts.
-        _engine.QueueMainThreadAction(() =>
+        _nextFrame(() =>
         {
             if (!eNpc.IsAlive)
             {
@@ -263,26 +252,6 @@ public class TestVerbsModule : AModule
             ready.Add((id, e, b, Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player)));
         }
         return ready.OrderBy(r => r.Item4).Select(r => (r.Item1, r.Item2, r.Item3)).ToList();
-    }
-
-
-    /** A value inside <paramref name="bound"/>, clearly so: a quarter above its minimum, below its maximum. */
-    public static float NeedValue(PropertyBound bound)
-    {
-        float hi = bound.Max ?? 1f;
-        if (bound.Min.HasValue) return Math.Min(bound.Min.Value + 0.25f, (bound.Min.Value + hi) / 2f);
-        return bound.Max.HasValue ? bound.Max.Value / 2f : 0.5f;
-    }
-
-
-    /** Why a test cannot give an NPC this need honestly, or null when it can (property needs only). */
-    public static string WhyNotMadeUp(PlayerRequestDefinition def)
-    {
-        if (def?.Need == null) return "the request has no need";
-        if (def.IsTrustGated) return "it is trust-gated";
-        if (def.Need.InTransit) return "it needs an NPC in transit";
-        if (def.Need.Desperation != null) return "it needs desperation, computed from several properties";
-        return null;
     }
 
 

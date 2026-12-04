@@ -122,6 +122,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\RequestMarkerModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbsModule.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleRegistryLoader.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleNarrationBindings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\PlayerActionReporter.cs" />
