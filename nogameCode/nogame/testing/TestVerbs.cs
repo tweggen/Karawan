@@ -65,6 +65,19 @@ public static class TestVerbs
 
 
     /**
+     * KAR-533: does putting the player at <paramref name="to"/> keep the fragments in view? The
+     * player sees the fragments around its own; a jump into another fragment shifts that window
+     * and loads the new ones. Measured: the jump to an NPC 176 m away across a fragment border
+     * queued ~9000 actions on the logical thread - the conversation froze (KAR-536) and twice the
+     * game died in spawn code (KAR-535) - while the jump to one 172 m away inside the fragment
+     * cost nothing. Fragments are indexed by rounding, as engine.joyce.Index3 does.
+     */
+    public static bool SameFragment(Vector3 from, Vector3 to, float fragmentSize)
+        => MathF.Floor(from.X / fragmentSize + 0.5f) == MathF.Floor(to.X / fragmentSize + 0.5f)
+           && MathF.Floor(from.Z / fragmentSize + 0.5f) == MathF.Floor(to.Z / fragmentSize + 0.5f);
+
+
+    /**
      * Why a test cannot give an NPC this need honestly, or null when it can. Only the property part
      * is made up; "in transit" is not refused (KAR-533) because it is never faked - only an NPC
      * that really walks somewhere qualifies, which FindPlayerOffer checks.

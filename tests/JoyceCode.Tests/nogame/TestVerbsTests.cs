@@ -113,4 +113,15 @@ public class TestVerbsTests
         foreach (var b in types)
             Assert.False(b.StartsWith(a + "."), $"'{b}' lies below '{a}'");
     }
+
+
+    [Fact]
+    public void AJumpInsideTheFragmentLoadsNothingNew()
+    {
+        // Fragment 0 spans -200..200 (indexed by rounding, as Index3).
+        Assert.True(TestVerbs.SameFragment(new Vector3(-150, 0, 10), new Vector3(190, 5, -199), 400f));
+        Assert.False(TestVerbs.SameFragment(new Vector3(150, 0, 0), new Vector3(210, 0, 0), 400f));
+        Assert.False(TestVerbs.SameFragment(new Vector3(0, 0, 150), new Vector3(0, 0, 250), 400f));
+        Assert.True(TestVerbs.SameFragment(new Vector3(2450, 0, 4050), new Vector3(2550, 0, 4150), 400f));
+    }
 }

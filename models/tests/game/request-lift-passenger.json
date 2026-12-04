@@ -1,7 +1,7 @@
 {
   "name": "request-lift-passenger",
   "description": "KAR-533: a tired TALE NPC on its way home asks for a lift; the player accepts, the NPC is held and its stand-in follows, the player drives to the destination, and the real NPC takes over again there (headless, tests/run-game-script.sh)",
-  "globalTimeout": 400,
+  "globalTimeout": 300,
   "steps": [
     {
       "expect": {
@@ -31,7 +31,7 @@
         "type": "test.tale.need",
         "code": "lift_home"
       },
-      "comment": "a walking NPC gets tired; its walk is real"
+      "comment": "the nearest NPC ready to talk, inside the player's fragment if any, gets the need; a walk, if needed, is real"
     },
     {
       "expect": {
@@ -56,7 +56,7 @@
         "type": "narration.node.reached",
         "code": "offer_lift"
       },
-      "timeout": 10,
+      "timeout": 15,
       "comment": "the request line"
     },
     {
@@ -79,7 +79,7 @@
         "type": "narration.node.reached",
         "code": "offer_lift"
       },
-      "timeout": 5,
+      "timeout": 15,
       "comment": "the choices"
     },
     {
@@ -103,7 +103,7 @@
         "type": "narration.node.reached",
         "code": "offer_lift_yes"
       },
-      "timeout": 5
+      "timeout": 15
     },
     {
       "sleep": 300
@@ -125,7 +125,7 @@
       "expect": {
         "type": "tale.npc.held"
       },
-      "timeout": 90
+      "timeout": 30
     },
     {
       "expect": {

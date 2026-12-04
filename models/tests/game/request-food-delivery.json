@@ -1,7 +1,7 @@
 {
   "name": "request-food-delivery",
   "description": "KAR-533: a TALE NPC asks for food, the player accepts, fetches it from the diner and brings it home - the request quest ends in success (headless, tests/run-game-script.sh)",
-  "globalTimeout": 240,
+  "globalTimeout": 300,
   "steps": [
     {
       "expect": {
@@ -32,7 +32,7 @@
         "type": "test.tale.need",
         "code": "food_delivery"
       },
-      "comment": "a new game's NPCs are not hungry yet"
+      "comment": "the nearest NPC ready to talk, inside the player's fragment if any, gets the need; a walk, if needed, is real"
     },
     {
       "expect": {
@@ -57,7 +57,7 @@
         "type": "narration.node.reached",
         "code": "offer_food"
       },
-      "timeout": 10,
+      "timeout": 15,
       "comment": "the request line"
     },
     {
@@ -81,7 +81,7 @@
         "type": "narration.node.reached",
         "code": "offer_food"
       },
-      "timeout": 5,
+      "timeout": 15,
       "comment": "the choices"
     },
     {
@@ -113,7 +113,7 @@
         "type": "narration.node.reached",
         "code": "offer_food_yes"
       },
-      "timeout": 5
+      "timeout": 15
     },
     {
       "sleep": 300

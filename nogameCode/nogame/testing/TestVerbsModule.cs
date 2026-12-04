@@ -261,24 +261,28 @@ public class TestVerbsModule : AModule
             if (talk == null) continue;
             ready.Add((id, e, talk, Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player)));
         }
-        return ready.OrderBy(r => r.Item4).Select(r => (r.Item1, r.Item2, r.Item3)).ToList();
+        // Inside the player's fragment first: a jump there loads nothing new (TestVerbs.SameFragment).
+        return ready
+            .OrderBy(r => SameFragment(player, r.Item2.Get<Transform3ToWorld>().Matrix.Translation,
+                engine.world.MetaGen.FragmentSize) ? 0 : 1)
+            .ThenBy(r => r.Item4)
+            .Select(r => (r.Item1, r.Item2, r.Item3)).ToList();
     }
 
 
     private void _onNeed(string type)
     {
+        if (_tryNeed(type) is { } failure) _fail(failure);
+    }
+
+
+    /** Null when an NPC now needs <paramref name="type"/>; else why not. */
+    private string _tryNeed(string type)
+    {
         var tm = I.TryGet<TaleManager>();
         var def = tm?.PlayerRequests.Registry.Get(type);
-        if (def == null)
-        {
-            _fail($"{Need}: no request type '{type}'");
-            return;
-        }
-        if (WhyNotMadeUp(def) is { } why)
-        {
-            _fail($"{Need}: '{type}' cannot be given to an NPC by a test: {why}");
-            return;
-        }
+        if (def == null) return $"{Need}: no request type '{type}'";
+        if (WhyNotMadeUp(def) is { } why) return $"{Need}: '{type}' cannot be given to an NPC by a test: {why}";
 
         var now = TaleNarrationBindings.GameNow();
         int tried = 0;
@@ -302,7 +306,7 @@ public class TestVerbsModule : AModule
             {
                 Trace($"TestVerbsModule: NPC {id} ({npc.Role}) now needs '{type}'.");
                 _push(Needs, id.ToString());
-                return;
+                return null;
             }
 
             // Not enough on its own (its storylet lowers the property, no pickup near it...): undo.
@@ -312,7 +316,7 @@ public class TestVerbsModule : AModule
                 else npc.Properties.Remove(key);
             }
         }
-        _fail($"{Need}: no NPC ready to talk can ask '{type}' ({tried} of the right role tried)");
+        return $"{Need}: no NPC ready to talk can ask '{type}' ({tried} of the right role tried)";
     }
 
 
