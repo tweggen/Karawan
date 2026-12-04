@@ -72,4 +72,51 @@ public class ExtrudePolyHullTests
         Assert.False(r.Added);
         Assert.Equal(0, r.Children);
     }
+
+
+    /*
+     * KAR-534: captured from the headless lift script - a 0.15 m floor cap slab, 108 m long and
+     * tilted 3.4 degrees, at world coordinates. Given to ConvexHullHelper.CreateShape as they are,
+     * these points hit Bepu's assertion "Convex hull procedure should not output degenerate faces"
+     * and abort the run; centred first (HullShapes.Create) they make a proper hull.
+     */
+    private static readonly Vector3[] ThinSlabAtWorldCoordinates =
+    {
+        new(2493.787f, 52.971493f, 4122.869f), new(2493.787f, 53.121494f, 4122.869f),
+        new(2521.6006f, 59.352135f, 4018.801f), new(2521.6006f, 59.502136f, 4018.801f),
+        new(2518.6357f, 59.1152f, 4022.149f), new(2518.6357f, 59.2652f, 4022.149f),
+    };
+
+
+    [Fact]
+    public void AThinSlabAtWorldCoordinatesBecomesAHull()
+    {
+        var r = _add((Vector3[])ThinSlabAtWorldCoordinates.Clone());
+        Assert.True(r.Added);
+        Assert.Equal(1, r.Children);
+    }
+
+
+    [Fact]
+    public void TheCentredHullSitsWhereItsMassIs()
+    {
+        // A plain prism far from the origin: the centre comes back in world space, as before.
+        var prism = _prism(new[] { new Vector3(1000, 50, 2000), new Vector3(1004, 50, 2000),
+            new Vector3(1000, 50, 2004) }, 3f);
+        var pool = new BufferPool();
+        Assert.True(BepuPhysics.Collidables.ConvexHullHelper.CreateShape(
+            ((Vector3[])prism.Clone()).AsSpan(), pool, out var bepuCenter, out var bepuHull));
+        Assert.True(global::engine.physics.HullShapes.Create(
+            ((Vector3[])prism.Clone()).AsSpan(), pool, out var centre, out var hull));
+        // The prism's centre of mass: the triangle's centroid, half way up.
+        var expected = new Vector3(1000f + 4f / 3f, 51.5f, 2000f + 4f / 3f);
+        Assert.True(Vector3.Distance(expected, centre) < 1e-3f, $"centred: {centre}");
+        // Bepu on the raw points lands about a centimetre off (measured 1001.323, 51.4997) - the
+        // precision KAR-534 is about; same place, just coarser.
+        Assert.True(Vector3.Distance(expected, bepuCenter) < 0.05f, $"raw: {bepuCenter}");
+        Assert.Equal(bepuHull.Points.Length, hull.Points.Length);
+        bepuHull.Dispose(pool);
+        hull.Dispose(pool);
+        pool.Clear();
+    }
 }
