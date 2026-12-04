@@ -67,6 +67,7 @@ public class RequestQuestStrategy : AOneOfStrategy
                     return;
                 }
                 _ePassenger = e;
+                RequestQuestEvents.Push(RequestQuestEvents.Passenger, "created");
             });
             Trace(_dc, $"Lift: NPC {_requesterId} rides with the player from {_holdPosition}.");
         }
@@ -176,6 +177,7 @@ public class RequestQuestStrategy : AOneOfStrategy
         {
             _entity.Get<RequestQuestData>().Phase = 1;
             TriggerStrategy("deliver");
+            RequestQuestEvents.Push(RequestQuestEvents.Phase, "deliver");
         }
         else if (strategy == Strategies["deliver"])
         {
@@ -226,6 +228,7 @@ public class RequestQuestStrategy : AOneOfStrategy
         _engine.OnLogicalFrame += _onLogicalFrame;
         _sinceCheck = 1f;   // show the countdown on the first frame, not a second later
         if (_isLift) _ride = Ride.AwaitConversationEnd;
+        RequestQuestEvents.Push(RequestQuestEvents.Phase, _startPhase);
     }
 
 

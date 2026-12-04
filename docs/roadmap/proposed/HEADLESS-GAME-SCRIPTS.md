@@ -113,9 +113,19 @@ cannot reference `nogame` - and **active only while a test script runs**: it act
 | Event (`inject`) | Code | Does |
 |---|---|---|
 | `test.player.teleport` | `x,y,z` | puts the walking player (or the ship) there |
-| `test.player.mode` | `walk` / `drive` | switches like `<change>`, waiting for the switch to finish |
+| `test.player.mode` | `walk` / `drive` | switches like `<change>`, waiting for the switch to finish; reports `test.player.inMode` (**as built, KAR-531**: it also waits until the player is settled - 3 s after kickoff the ship is still being set up and `MainPlayModule` rejects a switch) |
 | `test.tale.talkTo` | `offer:<type>` / `role:<role>` / `npc:<id>` | finds a materialised TALE NPC that matches (an NPC with that offer now, by `FindPlayerOffer`) **and has an active `TaleConversationBehavior`** - only an outdoor NPC in its stay part has one (`TaleEntityStrategy.cs:533-540`) - while `Narration.MayConverse()` holds; puts the player beside it and **calls that behaviour's action directly** on the logical thread (a new `internal TriggerAction()` that hands the protected `OnAction` a real event, `new Event(ActionEvent, null)`, as the `Clickable` factory does - `OnAction` marks it handled first, `TaleConversationBehavior.cs:166`), the way `<interact>` ends up doing. Not by pushing its `ActionEvent`: that type is the same for every TALE NPC (`"TaleConversation.action"`, `ANearbyBehavior.cs:39-42`, `TaleConversationBehavior.cs:37`) and its subscription has no distance selector (`ANearbyBehavior.cs:250`), so one push would start a conversation with every NPC in range. When none qualifies it reports `test.tale.talkTo.failed` at once, so a script fails fast instead of timing out |
-| `test.quest.arrive` | — | puts the player at the followed quest's current target |
+| `test.quest.arrive` | — | puts the player at the followed quest's current target (**as built**: the goal's trigger entity carries a `QuestGoal` component naming its quest) |
+| `test.tale.need` | `<request type>` | **added in KAR-531**: the nearest NPC ready to talk that could ask it gets the need (its need properties set inside their bounds), checked with `FindPlayerOffer`; reports `test.tale.needs` with the npc id. Measured: a new game's NPCs have no needs (hunger 0.002–0.08 around the start against `food_delivery`'s 0.35; 0 of 71 ready NPCs offered anything), so without it no script meets an offer. Refuses needs a test cannot make up honestly: trust-gated, in transit, desperation |
+
+**As built (KAR-531):** a verb that cannot be done pushes `test.fail` with the reason, and
+`TestDriverModule` fails the script at once (the first result counts) - a `talkTo` that finds no
+NPC lists the ready ones with their roles and offers. The verbs act in their event handler, which
+runs on the logical thread in the frame's event pass - not through `QueueMainThreadAction`,
+which held 500–700 actions while a cluster generated and made a `test.quest.arrive` miss its
+20 s. And no verb event lies below another (`TestVerbsTests`): `SubscriptionManager` delivers an
+event to the subscribers of every prefix of its path, so a reply `test.player.mode.done` reached
+the `test.player.mode` handler and looped forever inside one event pass.
 
 And it reports what scripts need to see, as events (`expect` can match them):
 
@@ -132,9 +142,14 @@ Choosing a dialogue option needs no verb: scripts inject `input.key.pressed` wit
 
 The reported events are plain `Event(type, code)` pushes, which `JoyceTestEventSource` sees at
 the root (`JoyceTestEventSource.cs:22, 27`). They are pushed by game code - the request quest, and
-for hold and release a subscriber in `RequestQuestModule` to `TaleManager.OnHold` and a new
-`OnRelease`, not `TaleManager` itself, which also runs in xUnit and TestRunner without an event
-queue. Cheap enough to stay on in the shipped game.
+for hold and release a subscriber in `RequestQuestModule` (**as built**: to new
+`TaleManager.NpcHeld` / `NpcReleased` events, since `OnHold` belongs to the spawn operator), not
+`TaleManager` itself, which also runs in xUnit and TestRunner without an event queue. Cheap
+enough to stay on in the shipped game.
+
+Scripts must expect events in the order the game emits them: ExpectEngine drops what does not
+match while it waits. Accepting an offer starts `offer_food_yes` *before* its text, so
+`quest.request.phase pickup` comes before that node's `narration.node.reached`.
 
 ### 2.3 First scripts and CI (H-c)
 

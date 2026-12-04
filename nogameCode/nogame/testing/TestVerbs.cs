@@ -1,0 +1,76 @@
+using System;
+using System.Globalization;
+using System.Numerics;
+using engine.tale;
+
+namespace nogame.testing;
+
+
+/**
+ * The pure half of the test verbs (KAR-531; TestVerbsModule does them): their event names, and
+ * what needs no game - parsing a code, matching an NPC to a selector, the value test.tale.need
+ * gives a property. Separate so xUnit can link it.
+ */
+public static class TestVerbs
+{
+    public const string Teleport = "test.player.teleport";
+    public const string Mode = "test.player.mode";
+    /*
+     * Not "test.player.mode.done": SubscriptionManager delivers an event to every subscriber of a
+     * prefix of its path, so the Mode handler took its own report for a new request and pushed it
+     * again - an endless event pass that stopped every frame after the first walk.
+     */
+    public const string ModeDone = "test.player.inMode";
+    public const string TalkTo = "test.tale.talkTo";
+    public const string Talking = "test.tale.talking";
+    public const string Arrive = "test.quest.arrive";
+    public const string Need = "test.tale.need";
+    public const string Needs = "test.tale.needs";
+
+    /** "x,y,z" with invariant decimals; null when malformed. */
+    public static Vector3? ParseVector(string code)
+    {
+        var parts = (code ?? "").Split(',');
+        if (parts.Length != 3) return null;
+        var v = new float[3];
+        for (int i = 0; i < 3; ++i)
+            if (!float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v[i])) return null;
+        return new Vector3(v[0], v[1], v[2]);
+    }
+
+
+    /** Does <paramref name="npcId"/> answer the selector "offer:&lt;type&gt;", "role:&lt;role&gt;" or "npc:&lt;id&gt;"? */
+    public static bool Matches(string selector, int npcId, Func<int, string> roleOf, Func<int, string> offerTypeOf)
+    {
+        int colon = (selector ?? "").IndexOf(':');
+        if (colon <= 0) return false;
+        string kind = selector[..colon], value = selector[(colon + 1)..];
+        return kind switch
+        {
+            "npc" => int.TryParse(value, out int id) && id == npcId,
+            "role" => roleOf(npcId) == value,
+            "offer" => offerTypeOf(npcId) == value,
+            _ => false
+        };
+    }
+
+
+    /** A value inside <paramref name="bound"/>, clearly so: a quarter above its minimum, below its maximum. */
+    public static float NeedValue(PropertyBound bound)
+    {
+        float hi = bound.Max ?? 1f;
+        if (bound.Min.HasValue) return Math.Min(bound.Min.Value + 0.25f, (bound.Min.Value + hi) / 2f);
+        return bound.Max.HasValue ? bound.Max.Value / 2f : 0.5f;
+    }
+
+
+    /** Why a test cannot give an NPC this need honestly, or null when it can (property needs only). */
+    public static string WhyNotMadeUp(PlayerRequestDefinition def)
+    {
+        if (def?.Need == null) return "the request has no need";
+        if (def.IsTrustGated) return "it is trust-gated";
+        if (def.Need.InTransit) return "it needs an NPC in transit";
+        if (def.Need.Desperation != null) return "it needs desperation, computed from several properties";
+        return null;
+    }
+}

@@ -18,6 +18,17 @@ using Object = System.Object;
 namespace engine.quest;
 
 
+/**
+ * KAR-531: marks a quest goal's trigger entity with the quest it belongs to, so a test script can
+ * find the followed quest's current target (test.quest.arrive).
+ */
+public struct QuestGoal
+{
+    public DefaultEcs.Entity OwnerQuestEntity;
+    public string Name;
+}
+
+
 public class ToSomewhere : AModule
 {
     /**
@@ -442,6 +453,7 @@ public class ToSomewhere : AModule
         po.CollisionProperties = collisionProperties;
         po.OnCollision = _onCollision;
         _eGoal.Set(new Body(po, prefCylinder));
+        _eGoal.Set(new QuestGoal { OwnerQuestEntity = OwnerQuestEntity, Name = Name });
         if (ParentEntity.IsAlive)
         {
             I.Get<HierarchyApi>().SetParent(_eGoal, ParentEntity);

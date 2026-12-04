@@ -137,6 +137,13 @@ public class TaleManager
      */
     public Action<int> OnHold;
 
+    /**
+     * KAR-531: observers of holds and releases (test scripts see them as events). Separate from
+     * OnHold, which the spawn operator owns.
+     */
+    public event Action<int> NpcHeld;
+    public event Action<int> NpcReleased;
+
     /* KAR-525: the NPCs the player has with them, by id - independent of whether the schedule
        is registered yet (a quest restored from a save holds before TALE registers). */
     private readonly ConcurrentDictionary<int, byte> _heldByPlayer = new();
@@ -606,6 +613,7 @@ public class TaleManager
         }
         Trace(_dc, $"NPC {npcId} is held by the player.");
         OnHold?.Invoke(npcId);
+        NpcHeld?.Invoke(npcId);
     }
 
 
@@ -634,6 +642,7 @@ public class TaleManager
         }
         npc.CurrentWorldPosition = position;
         Trace(_dc, $"NPC {npcId} released by the player at location {locationId}, {position}.");
+        NpcReleased?.Invoke(npcId);
     }
 
 

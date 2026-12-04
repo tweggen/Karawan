@@ -77,8 +77,23 @@ public class RequestQuestModule : AModule
     private float _sinceOrphanCheck;
 
 
+    /* KAR-531: holds and releases as events for test scripts; TaleManager may come after us. */
+    private engine.tale.TaleManager _subscribedTm;
+
+    private void _subscribeTaleEvents()
+    {
+        if (_subscribedTm != null) return;
+        try { _subscribedTm = I.Get<engine.tale.TaleManager>(); }
+        catch { return; }
+        if (_subscribedTm == null) return;
+        _subscribedTm.NpcHeld += id => RequestQuestEvents.Push(RequestQuestEvents.NpcHeld, id.ToString());
+        _subscribedTm.NpcReleased += id => RequestQuestEvents.Push(RequestQuestEvents.NpcReleased, id.ToString());
+    }
+
+
     private void _checkOrphans(object sender, float dt)
     {
+        _subscribeTaleEvents();
         _sinceOrphanCheck += dt;
         if (_sinceOrphanCheck < 1f) return;
         float elapsed = _sinceOrphanCheck;
