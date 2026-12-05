@@ -339,6 +339,39 @@ public class TestVerbsModule : AModule
 
         var at = goal.Get<Transform3ToWorld>().Matrix.Translation;
         Trace($"TestVerbsModule: arriving at goal '{goal.Get<QuestGoal>().Name}' {at}.");
-        if (!_putPlayerAt(at, out var reason)) _fail($"{Arrive}: {reason}");
+
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState?.PlayerEntity != 1)
+        {
+            // The ship is a dynamic body: placing it is enough (the lift arrives that way).
+            if (!_putPlayerAt(at, out var reason)) _fail($"{Arrive}: {reason}");
+            return;
+        }
+
+        /*
+         * KAR-538: on foot, walk in as a player does - put the walker WalkInDistance before the
+         * goal and move it to the centre over WalkInFrames frames. A walker placed onto the goal
+         * stands genuinely still since KAR-536 (a stopped kinematic body rests instead of
+         * drifting), and in CI its contact with the goal's sensor never came; moving, it has a
+         * velocity like any arriving player.
+         */
+        var path = WalkInPath(gameState.PlayerPosition, at, WalkInDistance, WalkInFrames);
+        if (!_putPlayerAt(path[0], out var why))
+        {
+            _fail($"{Arrive}: {why}");
+            return;
+        }
+        int step = 1;
+        EventHandler<float> walk = null;
+        walk = (_, _) =>
+        {
+            if (step >= path.Count || !_putPlayerAt(path[step], out _))
+            {
+                _engine.OnLogicalFrame -= walk;
+                return;
+            }
+            ++step;
+        };
+        _engine.OnLogicalFrame += walk;
     }
 }

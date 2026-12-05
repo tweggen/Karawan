@@ -124,4 +124,19 @@ public class TestVerbsTests
         Assert.False(TestVerbs.SameFragment(new Vector3(0, 0, 150), new Vector3(0, 0, 250), 400f));
         Assert.True(TestVerbs.SameFragment(new Vector3(2450, 0, 4050), new Vector3(2550, 0, 4150), 400f));
     }
+
+    [Fact]
+    public void TheWalkerWalksIntoTheGoalNotOntoIt()
+    {
+        var goal = new Vector3(184.9f, 28.2f, 27.6f);
+        var path = TestVerbs.WalkInPath(new Vector3(100f, 40f, 27.6f), goal, 3f, 12);
+        Assert.Equal(13, path.Count);
+        Assert.Equal(3f, Vector3.Distance(path[0], goal), 3);
+        Assert.True(path[0].X < goal.X);   // on the side the player came from
+        Assert.Equal(goal, path[^1]);
+        for (int i = 1; i < path.Count; ++i)
+            Assert.InRange(Vector3.Distance(path[i - 1], path[i]), 0.2f, 0.3f);   // a run, ~15 m/s at 60 Hz
+        // Standing on the goal already: any side, still a walk.
+        Assert.Equal(3f, Vector3.Distance(TestVerbs.WalkInPath(goal, goal, 3f, 12)[0], goal), 3);
+    }
 }
