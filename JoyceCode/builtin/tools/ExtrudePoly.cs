@@ -842,7 +842,8 @@ namespace builtin.tools
         public static bool TryAddHull(Span<Vector3> points, BepuUtilities.Memory.BufferPool bufferPool,
             ref BepuPhysics.Collidables.CompoundBuilder builder, List<ConvexHull> hullsToRelease)
         {
-            if (!ConvexHullHelper.CreateShape(points, bufferPool, out var vCenter, out var hull))
+            // KAR-534: centred first - at world coordinates thin slabs broke the hull computation.
+            if (!engine.physics.HullShapes.Create(points, bufferPool, out var vCenter, out var hull))
             {
                 return false;
             }

@@ -1111,7 +1111,8 @@ public class GenerateClusterStreetsOperator : world.IFragmentOperator
                  * carries that centroid as its position - the same contract
                  * ExtrudePoly.BuildStaticPhys builds its compounds under.
                  */
-                bool created = ConvexHullHelper.CreateShape(
+                // KAR-534: centred first - world-space points lose the precision thin slabs need.
+                bool created = engine.physics.HullShapes.Create(
                     hullPoints.Slice(nPoints), bufferPool, out var v3HullCentre, out var hull);
                 bufferPool.Return(ref hullPoints);
 
