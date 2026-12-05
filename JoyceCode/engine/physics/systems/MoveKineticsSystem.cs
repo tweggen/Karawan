@@ -99,7 +99,12 @@ internal class MoveKineticsSystem : DefaultEcs.System.AEntitySetSystem<float>
                         {
                             if (oldPos != Vector3.Zero)
                             {
-                                Vector3 vel = (newPos - oldPos) / dt;
+                                /*
+                                 * KAR-536: a jump no motion explains is a placement, not a
+                                 * velocity. A walker put 150 m away in one frame got
+                                 * 150 m / (1/60 s) = 9000 m/s.
+                                 */
+                                Vector3 vel = KinematicVelocity(oldPos, newPos, dt);
                                 actions.SetBodyLinearVelocity.Execute(_engine.PLog, _engine.Simulation, ref bodyReference, vel);
                                 if (!bodyReference.Awake)
                                 {
@@ -116,8 +121,18 @@ internal class MoveKineticsSystem : DefaultEcs.System.AEntitySetSystem<float>
                             Error(_dc, $"Avoiding to move body {bodyReference.Handle} while constraints apply.");
                         }
                     }
-                    else
+                    else if (bodyReference.Velocity.Linear != Vector3.Zero)
                     {
+                        /*
+                         * KAR-536: the target stopped, so does the body. It kept its last
+                         * velocity, and physics kept moving it - while the figure stood still
+                         * the body drifted on, after a teleport at 9000 m/s: the player's
+                         * viewer, which reads the body, raced across the world and loaded
+                         * fragment after fragment (~9000 queued actions, a conversation frozen
+                         * for over a minute). Back onto the target, at rest.
+                         */
+                        actions.SetBodyLinearVelocity.Execute(_engine.PLog, _engine.Simulation, ref bodyReference, Vector3.Zero);
+                        actions.SetBodyPosePosition.Execute(_engine.PLog, _engine.Simulation, ref bodyReference, newPos);
                     }
                 }
                 else
@@ -163,6 +178,19 @@ internal class MoveKineticsSystem : DefaultEcs.System.AEntitySetSystem<float>
         }
     }
     
+
+    /** Faster than anything that moves in this game: such a jump is a placement (KAR-536). */
+    public const float MaxKinematicSpeed = 500f;
+
+
+    /** The velocity that carries a kinematic body from <paramref name="oldPos"/> to <paramref name="newPos"/> in <paramref name="dt"/>; zero for a jump. */
+    public static Vector3 KinematicVelocity(in Vector3 oldPos, in Vector3 newPos, float dt)
+    {
+        if (dt <= 0f) return Vector3.Zero;
+        Vector3 vel = (newPos - oldPos) / dt;
+        return vel.LengthSquared() > MaxKinematicSpeed * MaxKinematicSpeed ? Vector3.Zero : vel;
+    }
+
 
     protected override void PostUpdate(float dt)
     {
