@@ -204,6 +204,7 @@ public class RequestQuestStrategy : AOneOfStrategy
         Trace(_dc, $"Request quest {request.Type} for npc={request.RequesterId} {(success ? "fulfilled" : "failed")}.");
         TriggerStrategy(null);
         I.Get<engine.quest.QuestFactory>().DeactivateQuest(_entity, success);
+        RequestQuestEvents.Push(RequestQuestEvents.Ended, success ? "success" : "failed");
     }
 
 

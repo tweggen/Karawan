@@ -68,6 +68,11 @@ public static class RequestQuestEvents
 {
     /** Code: "pickup" or "deliver", as the quest enters the phase. */
     public const string Phase = "quest.request.phase";
+    /**
+     * KAR-533: code "success" or "failed", as the quest ends - quest.deactivated carries only the
+     * quest id.
+     */
+    public const string Ended = "quest.request.ended";
     /** Code: "created" (the stand-in exists) or "handedOver" (the real NPC took over). */
     public const string Passenger = "quest.request.passenger";
     /** Code: the NPC id. */

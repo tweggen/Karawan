@@ -192,7 +192,7 @@ public class TestVerbsModule : AModule
         Func<int, string> offerTypeOf = id => tm.FindPlayerOffer(id, now)?.Type;
 
         Entity eNpc = default;
-        TaleConversationBehavior conversation = null;
+        Action conversation = null;
         int npcId = -1;
         var ready = new List<string>();
         foreach (var (id, e, b) in _readyNpcs())
@@ -228,7 +228,7 @@ public class TestVerbsModule : AModule
                 _fail($"{TalkTo}: NPC {npcId} went away");
                 return;
             }
-            conversation.TriggerAction();
+            conversation();
             if (TaleNarrationBindings.Session?.NpcId != npcId)
             {
                 _fail($"{TalkTo}: NPC {npcId} did not start a conversation");
@@ -240,35 +240,49 @@ public class TestVerbsModule : AModule
     }
 
 
-    /** Materialised TALE NPCs with an active conversation behaviour, nearest to the player first. */
-    private List<(int NpcId, Entity ENpc, TaleConversationBehavior Conversation)> _readyNpcs()
+    /**
+     * Materialised TALE NPCs the player can talk to now, nearest first, with what starts the
+     * conversation: one standing outdoors (TaleConversationBehavior) or walking (TaleWalkBehavior -
+     * KAR-533: a lift_home passenger is always one, it needs an NPC in transit).
+     */
+    private List<(int NpcId, Entity ENpc, Action Conversation)> _readyNpcs()
     {
         Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
-        var ready = new List<(int, Entity, TaleConversationBehavior, float)>();
+        var ready = new List<(int, Entity, Action, float)>();
         foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
             if (!e.IsAlive || !e.Has<Transform3ToWorld>() || !e.Has<engine.behave.components.Behavior>()) continue;
-            if (e.Get<engine.behave.components.Behavior>().Provider is not TaleConversationBehavior b) continue;
-            ready.Add((id, e, b, Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player)));
+            Action talk = e.Get<engine.behave.components.Behavior>().Provider switch
+            {
+                TaleConversationBehavior standing => standing.TriggerAction,
+                TaleWalkBehavior walking => walking.TriggerAction,
+                _ => null
+            };
+            if (talk == null) continue;
+            ready.Add((id, e, talk, Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player)));
         }
-        return ready.OrderBy(r => r.Item4).Select(r => (r.Item1, r.Item2, r.Item3)).ToList();
+        // Inside the player's fragment first: a jump there loads nothing new (TestVerbs.SameFragment).
+        return ready
+            .OrderBy(r => SameFragment(player, r.Item2.Get<Transform3ToWorld>().Matrix.Translation,
+                engine.world.MetaGen.FragmentSize) ? 0 : 1)
+            .ThenBy(r => r.Item4)
+            .Select(r => (r.Item1, r.Item2, r.Item3)).ToList();
     }
 
 
     private void _onNeed(string type)
     {
+        if (_tryNeed(type) is { } failure) _fail(failure);
+    }
+
+
+    /** Null when an NPC now needs <paramref name="type"/>; else why not. */
+    private string _tryNeed(string type)
+    {
         var tm = I.TryGet<TaleManager>();
         var def = tm?.PlayerRequests.Registry.Get(type);
-        if (def == null)
-        {
-            _fail($"{Need}: no request type '{type}'");
-            return;
-        }
-        if (WhyNotMadeUp(def) is { } why)
-        {
-            _fail($"{Need}: '{type}' cannot be given to an NPC by a test: {why}");
-            return;
-        }
+        if (def == null) return $"{Need}: no request type '{type}'";
+        if (WhyNotMadeUp(def) is { } why) return $"{Need}: '{type}' cannot be given to an NPC by a test: {why}";
 
         var now = TaleNarrationBindings.GameNow();
         int tried = 0;
@@ -292,7 +306,7 @@ public class TestVerbsModule : AModule
             {
                 Trace($"TestVerbsModule: NPC {id} ({npc.Role}) now needs '{type}'.");
                 _push(Needs, id.ToString());
-                return;
+                return null;
             }
 
             // Not enough on its own (its storylet lowers the property, no pickup near it...): undo.
@@ -302,7 +316,7 @@ public class TestVerbsModule : AModule
                 else npc.Properties.Remove(key);
             }
         }
-        _fail($"{Need}: no NPC ready to talk can ask '{type}' ({tried} of the right role tried)");
+        return $"{Need}: no NPC ready to talk can ask '{type}' ({tried} of the right role tried)";
     }
 
 

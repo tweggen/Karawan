@@ -81,8 +81,10 @@ public class TestVerbsTests
         Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition()));
         Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
             { Kind = "trust_gated", Need = property.Need }));
-        Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
-            { Need = new PlayerRequestNeed { InTransit = true } }));
+        // In transit is real, never faked: only a walking NPC qualifies (FindPlayerOffer checks it).
+        Assert.Null(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
+            { Need = new PlayerRequestNeed { InTransit = true,
+                Properties = new() { ["fatigue"] = new PropertyBound { Min = 0.4f } } } }));
         Assert.NotNull(TestVerbs.WhyNotMadeUp(new PlayerRequestDefinition
             { Need = new PlayerRequestNeed { Desperation = new PropertyBound { Min = 0.5f } } }));
     }
@@ -103,11 +105,23 @@ public class TestVerbsTests
             .Concat(new[] { global::nogame.quests.Request.RequestQuestEvents.Phase,
                 global::nogame.quests.Request.RequestQuestEvents.Passenger,
                 global::nogame.quests.Request.RequestQuestEvents.NpcHeld,
-                global::nogame.quests.Request.RequestQuestEvents.NpcReleased })
+                global::nogame.quests.Request.RequestQuestEvents.NpcReleased,
+                global::nogame.quests.Request.RequestQuestEvents.Ended })
             .ToList();
-        Assert.True(types.Count >= 13);
+        Assert.True(types.Count >= 14);
         foreach (var a in types)
         foreach (var b in types)
             Assert.False(b.StartsWith(a + "."), $"'{b}' lies below '{a}'");
+    }
+
+
+    [Fact]
+    public void AJumpInsideTheFragmentLoadsNothingNew()
+    {
+        // Fragment 0 spans -200..200 (indexed by rounding, as Index3).
+        Assert.True(TestVerbs.SameFragment(new Vector3(-150, 0, 10), new Vector3(190, 5, -199), 400f));
+        Assert.False(TestVerbs.SameFragment(new Vector3(150, 0, 0), new Vector3(210, 0, 0), 400f));
+        Assert.False(TestVerbs.SameFragment(new Vector3(0, 0, 150), new Vector3(0, 0, 250), 400f));
+        Assert.True(TestVerbs.SameFragment(new Vector3(2450, 0, 4050), new Vector3(2550, 0, 4150), 400f));
     }
 }
