@@ -373,3 +373,4 @@ imgui.ini
 # thinktank: generated briefing and your own Claude Code memory (CYB-219)
 .claude/thinktank-briefing.md
 CLAUDE.local.md
+game-script-logs/

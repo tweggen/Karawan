@@ -106,8 +106,8 @@ skips the login menu), and exits with the script's result:
 | `run-taxi-quest-smoke.sh` | `taxi-quest-smoke.json` | `quest.autoTrigger` fires the taxi quest |
 | `run-narration-save-restore.sh` | `narration-save.json`, `narration-restore-verify.json` | narration resumes at the saved node after a restart |
 
-Build first (`dotnet build Karawan/Karawan.csproj`; the wrappers use `--no-build`). They need a
-display and are not run by CI.
+Build first (`dotnet build Karawan/Karawan.csproj`; the wrappers use `--no-build`). The windowed
+wrappers above need a display; CI runs the scripts headless instead (below).
 
 **Headless (KAR-530).** The same scripts run without a display through
 `tests/run-game-script.sh <script> [rwpath]`: `Karawan --headless` boots the real game without a
@@ -131,7 +131,17 @@ and `tale.npc.held|released <npc id>`. A verb that cannot be done pushes `test.f
 fails the script at once. Two rules: expect events in the order the game emits them (ExpectEngine
 drops non-matching events while it waits), and never name an event below another one's path -
 `SubscriptionManager` delivers to every prefix. Example: `models/tests/game/test-verbs-smoke.json`
-(a food delivery from offer to the handover point, ~27 s headless). A failing expectation exits 1 (checked in KAR-428 with a script
+(a food delivery from offer to the handover point, ~27 s headless).
+
+**In CI (KAR-533).** The job `game-scripts` in `.github/workflows/ci.yml` builds the game and runs
+`tests/run-game-scripts-ci.sh`: startup-smoke, world-gen-smoke, narration save + restore (two
+processes, one rwpath), test-verbs-smoke and `models/tests/game/request-food-delivery.json`
+(offer to `quest.request.ended success`), 3 min budget each, ~75 s for the set locally; the logs
+are uploaded when it fails. Mutation-checked: with the delivery's completion removed the job
+fails. `request-lift-passenger.json` is not in the set yet - it passes or fails depending on
+which walking NPC is nearest (KAR-535, KAR-536). `test.tale.need` and `talkTo` consider walking
+NPCs too (a lift needs an NPC in transit) and prefer NPCs inside the player's fragment, whose
+jump loads nothing new. A failing expectation exits 1 (checked in KAR-428 with a script
 waiting for an event that never comes). xUnit `TaleScriptsLoadTests.GameScript_Loads` checks
 the scripts pass `ScriptRunner`'s validation.
 

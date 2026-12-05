@@ -271,3 +271,76 @@ jobs:
         env:
           TEST: 'true'
         run: dotnet test tests/JoyceCode.Tests/JoyceCode.Tests.csproj --verbosity normal --filter "Category!=Perf"
+
+
+  # KAR-533 (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md): the game itself under test.
+  #
+  # The unit tests above never start the game, and the TALE suite runs the simulation, not the
+  # game. Quests and dialogues - a TALE NPC asking for something, the player accepting, the
+  # quest running to its end - were tested by nobody until now (the qualification hole of
+  # KAR-528). This job boots the real game headless (Karawan --headless: no window, no GPU, no
+  # sound) and runs the game scripts under models/tests/ through tests/run-game-scripts-ci.sh.
+  #
+  # Its own job, parallel to build-test, so a failing game script and a failing unit test are
+  # told apart at a glance. The price is repeating the preparation below; it must stay in step
+  # with build-test's (sibling pins, TEST=true, published build tools before the bake).
+  game-scripts:
+    name: game scripts (headless)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: Karawan
+
+      - name: Check out siblings (same pins as build-test)
+        env:
+          USE_DEFAULT: ${{ github.event.inputs.siblings_from_default_branch }}
+        run: |
+          set -euo pipefail
+          clone() {
+            local url="$1" dir="$2" sha="$3"
+            git init -q "$dir"
+            git -C "$dir" remote add origin "$url"
+            if [ "${USE_DEFAULT:-false}" = "true" ]; then
+              git -C "$dir" fetch -q --depth 1 origin HEAD
+            else
+              git -C "$dir" fetch -q --depth 1 origin "$sha"
+            fi
+            git -C "$dir" checkout -q --detach FETCH_HEAD
+            echo "$dir: $(git -C "$dir" rev-parse HEAD)"
+          }
+
+          clone https://github.com/TimosForks/bepuphysics2.git       BepuPhysics2         f8223cac41406c56c6ad20214d74416c76ac2876
+          clone https://github.com/TimosForks/DefaultEcs.git         DefaultEcs           fa15c43b40f9a078be18a31eb095f08b6e21ea67
+          clone https://github.com/TimosForks/ObjLoader.git          ObjLoader            5c4a693194443b801d90cdd6f7d3f9d0664868cf
+          clone https://github.com/KhronosGroup/glTF-CSharp-Loader.git glTF-CSharp-Loader 41d9b6b7fe288bae706a8ff80505b3eecf0f1743
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: Karawan/global.json
+
+      # As in build-test: the published tools first - a stale Chushi bakes nothing, silently -
+      # then the game, which bakes the assets and builds nogame on the way.
+      - name: Publish the build tools, bake, build the game
+        working-directory: Karawan
+        env:
+          TEST: 'true'
+        run: |
+          set -euo pipefail
+          bash Chushi/build.sh
+          bash Tooling/Cmdline/build.sh
+          dotnet build Karawan/Karawan.csproj
+
+      - name: Run the game scripts headless
+        working-directory: Karawan
+        run: bash tests/run-game-scripts-ci.sh game-script-logs
+
+      - name: Upload the game logs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1 (as natives.yml)
+        with:
+          name: game-script-logs
+          path: Karawan/game-script-logs/
+          retention-days: 14

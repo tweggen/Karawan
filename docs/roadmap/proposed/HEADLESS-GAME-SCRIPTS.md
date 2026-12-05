@@ -166,6 +166,13 @@ Under `models/tests/game/`:
    (recreated beside the player). The ride's state is not saved, only the phase, so the second
    process holds the NPC **again**; the script expects that.
 
+**As built (KAR-533, 2026-12-05):** script 1 runs in CI. Scripts 2-3 do not yet: the lift
+passes when the nearest walking NPC is east of the start and fails when it is north of it, where a
+populated neighbouring cluster loads - the conversation freezes for over a minute (KAR-536) and
+the game can die in spawn code (KAR-535); a third crash found on the way, a hull assertion, is
+fixed (KAR-534). Both bugs are fixed first, then 2-3 join the CI set. The mutation check uses the
+delivery instead of the handover: without its completion the job fails.
+
 A CI job `game-scripts` (parallel to `build-test`, after the bake and `dotnet build
 Karawan/Karawan.csproj`) runs them headless with `tests/run-game-script.sh`, a per-script timeout
 (budget: 3 min each; world generation alone may take tens of seconds), and uploads the log on
