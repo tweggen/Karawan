@@ -64,6 +64,27 @@ public static class TestVerbs
     }
 
 
+    /** KAR-538: how far before the goal the walker starts, and over how many frames it walks in. */
+    public const float WalkInDistance = 3f;
+    public const int WalkInFrames = 12;
+
+
+    /**
+     * KAR-538: the walker's way into a goal: WalkInDistance before <paramref name="goal"/>, on the
+     * side <paramref name="from"/> lies (any side if it stands on it), then evenly to the goal in
+     * <paramref name="frames"/> steps - 0.25 m a frame, a run, never a placement.
+     */
+    public static System.Collections.Generic.List<Vector3> WalkInPath(Vector3 from, Vector3 goal, float distance, int frames)
+    {
+        var flat = new Vector3(from.X - goal.X, 0f, from.Z - goal.Z);
+        var dir = flat.LengthSquared() > 1e-4f ? Vector3.Normalize(flat) : Vector3.UnitX;
+        var start = goal + dir * distance;
+        var path = new System.Collections.Generic.List<Vector3>(frames + 1);
+        for (int i = 0; i <= frames; ++i) path.Add(Vector3.Lerp(start, goal, i / (float)frames));
+        return path;
+    }
+
+
     /**
      * KAR-533: does putting the player at <paramref name="to"/> keep the fragments in view? The
      * player sees the fragments around its own; a jump into another fragment shifts that window
