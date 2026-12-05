@@ -7,6 +7,13 @@ namespace engine.behave;
  * Store SpawnStatus Information per fragment.
  * Keeps a two dimensional array of SpawnStatus records
  * This class is not thread safe by definition!!
+ *
+ * KAR-535: the map covers the whole world. MetaGen.MaxWidth/MaxHeight are HALF extents - the world
+ * runs from -MaxWidth to +MaxWidth (MetaGen.AABB) - so _si/_sk count the fragments from the centre
+ * to the edge, and the arrays are 2 * _si + 1 wide, centred on _si. They used to be _si + 1 wide,
+ * centred on _si / 2: the map covered only +-45 km of the +-90 km world, and the first populated
+ * fragment beyond that (seen: fragment (48, 0, 114), z = 45.6 km) threw an IndexOutOfRangeException
+ * on the logical thread and killed the game.
  */
 public abstract class AHeatMap
 {
@@ -16,11 +23,24 @@ public abstract class AHeatMap
 
 
     protected abstract float _computeDensity(in Index3 idxFragment);
-    
-    
+
+
+    /**
+     * The array cell of <paramref name="idxFragment"/>; false for a fragment outside the world,
+     * which has nothing in it.
+     */
+    protected bool _tryIndex(in Index3 idxFragment, out int i, out int k)
+    {
+        i = _si + idxFragment.I;
+        k = _sk + idxFragment.K;
+        return i >= 0 && k >= 0 && i <= 2 * _si && k <= 2 * _sk;
+    }
+
+
     public float GetDensity(in Index3 idxFragment)
     {
-        float density = _arrayDensity[_si/2+idxFragment.I, _sk/2+idxFragment.K];
+        if (!_tryIndex(idxFragment, out int i, out int k)) return 0f;
+        float density = _arrayDensity[i, k];
         if (density >= 0f)
         {
              return density;
@@ -32,20 +52,18 @@ public abstract class AHeatMap
 
     protected AHeatMap()
     {
-        _arrayDensity = new float[_si + 1, _sk + 1];
+        _arrayDensity = new float[2 * _si + 1, 2 * _sk + 1];
         /*
-         * First clear the array. Then iterate through all clusters,
-         * summing up the cluster partitions to a total of 10000 == 100%.
+         * First clear the array (every cell: the loop used to stop one short of the edge). Then
+         * iterate through all clusters, summing up the cluster partitions to a total of
+         * 10000 == 100%.
          */
-        // _arraySpawnStatus.Fill<SpawnStatus>(emptySpawnStatus); not possible for 2d arrays
-        
-        for (int i = 0; i < _si; ++i)
+        for (int i = 0; i <= 2 * _si; ++i)
         {
-            for (int k = 0; k < _sk; ++k)
+            for (int k = 0; k <= 2 * _sk; ++k)
             {
                 _arrayDensity[i, k] = -1f;
             }
         }
-
     }
 }

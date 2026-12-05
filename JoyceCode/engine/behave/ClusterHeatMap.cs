@@ -17,7 +17,8 @@ public class ClusterHeatMap : AHeatMap
         {
             _computeDensity(new Index3(0, 0, 0));
         }
-        return _arrayClusters[_si/2 + idxFragment.I, _sk/2 + idxFragment.K];
+        // KAR-535: outside the world there is no cluster (see AHeatMap).
+        return _tryIndex(idxFragment, out int i, out int k) ? _arrayClusters[i, k] : null;
     }
     
     
@@ -32,9 +33,9 @@ public class ClusterHeatMap : AHeatMap
          * First, clear out the entire array, we are only setting the values for the clusters
          * later.
          */
-        for (int i = 0; i < _si; ++i)
+        for (int i = 0; i <= 2 * _si; ++i)
         {
-            for (int k = 0; k < _sk; ++k)
+            for (int k = 0; k <= 2 * _sk; ++k)
             {
                 _arrayDensity[i, k] = 0f;
             }
@@ -63,8 +64,7 @@ public class ClusterHeatMap : AHeatMap
             {
                 for (idx.K = fragMin.K; idx.K <= fragMax.K; ++idx.K)
                 {
-                    int fi = idx.I + _si / 2;
-                    int fk = idx.K + _sk / 2;
+                    if (!_tryIndex(idx, out int fi, out int fk)) continue;
                     
                     /*
                      * Remember the cluster. Yes, the last cluster wins.
@@ -100,11 +100,11 @@ public class ClusterHeatMap : AHeatMap
 
         _isComputed = true;
 
-        return _arrayDensity[_si/2 + idxFragment.I, _si/2 + idxFragment.K];
+        return _tryIndex(idxFragment, out int ri, out int rk) ? _arrayDensity[ri, rk] : 0f;
     }
 
     public ClusterHeatMap() : base()
     {
-        _arrayClusters = new ClusterDesc[_si + 1, _sk + 1];
+        _arrayClusters = new ClusterDesc[2 * _si + 1, 2 * _sk + 1];
     }
 }
