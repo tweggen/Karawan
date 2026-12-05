@@ -58,14 +58,13 @@ public class HelloFishmongerModule : AModule
     protected override void OnModuleDeactivate()
     {
         I.Get<engine.Saver>().OnAfterLoadGame -= _onAfterLoadGame;
-        I.Get<engine.world.CreatorRegistry>().UnregisterCreator(QuestCreator);
     }
 
 
     protected override void OnModuleActivate()
     {
-        QuestCreator = new HelloFishmongerQuestCreator();
-        I.Get<engine.world.CreatorRegistry>().RegisterCreator(QuestCreator);
+        // KAR-537: registered by GameSetup before any load; stays registered.
+        QuestCreator = I.Get<engine.world.CreatorRegistry>().Ensure<HelloFishmongerQuestCreator>();
         I.Get<engine.Saver>().OnAfterLoadGame += _onAfterLoadGame;
     }
 }

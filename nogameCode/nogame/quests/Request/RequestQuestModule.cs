@@ -78,17 +78,7 @@ public class RequestQuestModule : AModule
 
 
     /* KAR-531: holds and releases as events for test scripts; TaleManager may come after us. */
-    private engine.tale.TaleManager _subscribedTm;
-
-    private void _subscribeTaleEvents()
-    {
-        if (_subscribedTm != null) return;
-        try { _subscribedTm = I.Get<engine.tale.TaleManager>(); }
-        catch { return; }
-        if (_subscribedTm == null) return;
-        _subscribedTm.NpcHeld += id => RequestQuestEvents.Push(RequestQuestEvents.NpcHeld, id.ToString());
-        _subscribedTm.NpcReleased += id => RequestQuestEvents.Push(RequestQuestEvents.NpcReleased, id.ToString());
-    }
+    private static void _subscribeTaleEvents() => RequestQuestEvents.EnsureReporting(I.TryGet<engine.tale.TaleManager>());
 
 
     private void _checkOrphans(object sender, float dt)
@@ -148,14 +138,13 @@ public class RequestQuestModule : AModule
     protected override void OnModuleDeactivate()
     {
         _engine.OnLogicalFrame -= _checkOrphans;
-        I.Get<engine.world.CreatorRegistry>().UnregisterCreator(QuestCreator);
     }
 
 
     protected override void OnModuleActivate()
     {
-        QuestCreator = new RequestQuestCreator();
-        I.Get<engine.world.CreatorRegistry>().RegisterCreator(QuestCreator);
+        // KAR-537: registered by GameSetup before any load; stays registered.
+        QuestCreator = I.Get<engine.world.CreatorRegistry>().Ensure<RequestQuestCreator>();
         _engine.OnLogicalFrame += _checkOrphans;
     }
 }

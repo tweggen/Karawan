@@ -76,20 +76,22 @@ public class HelloFishmongerPersistenceTests
 
 
     /**
-     * Creator ids are handed out in registration order and stored in saves: the taxi's
-     * creator registered first and must keep its id, so this one registers after it.
+     * KAR-537: creator ids no longer depend on the order creators register in (they come from the
+     * type name, CreatorIdTests), so the module order this test used to pin no longer matters.
+     * What matters is that the creator exists before a save is loaded: GameSetup ensures it, and
+     * the module gets that same instance.
      */
     [Fact]
-    public void TheChaseCreatorRegistersAfterTheTaxis()
+    public void TheChaseCreatorExistsBeforeAnyLoad()
     {
         string module = Src(Dir + "HelloFishmongerModule.cs");
-        Assert.Contains("new SharedModule<nogame.quests.Taxi.TaxiNpcSpawnerModule>()", module);
-        Assert.Contains("RegisterCreator(QuestCreator)", module);
+        Assert.Contains("Ensure<HelloFishmongerQuestCreator>()", module);
+        Assert.DoesNotContain("new HelloFishmongerQuestCreator()", module);
 
-        string scene = Src("nogameCode/nogame/scenes/root/Scene.cs");
-        int taxi = scene.IndexOf("SharedModule<nogame.quests.Taxi.TaxiNpcSpawnerModule>", System.StringComparison.Ordinal);
-        int chase = scene.IndexOf("SharedModule<nogame.quests.HelloFishmonger.HelloFishmongerModule>", System.StringComparison.Ordinal);
-        Assert.True(taxi >= 0 && chase > taxi, "the root scene lists the chase module after the taxi module");
+        string setup = Src("nogameCode/nogame/modules/GameSetup.cs");
+        Assert.Contains("Ensure<nogame.quests.HelloFishmonger.HelloFishmongerQuestCreator>()", setup);
+        Assert.Contains("Ensure<nogame.quests.Request.RequestQuestCreator>()", setup);
+        Assert.Contains("Ensure<nogame.quests.Taxi.TaxiQuestCreator>()", setup);
     }
 
 

@@ -79,6 +79,27 @@ public static class RequestQuestEvents
     public const string NpcHeld = "tale.npc.held";
     public const string NpcReleased = "tale.npc.released";
 
+    private static readonly object _lo = new();
+    private static engine.tale.TaleManager _reportingFor;
+
+    /**
+     * KAR-537: report <paramref name="tm"/>'s holds and releases as events, once per TaleManager.
+     * The module subscribed in its frame hook - and after a load the restored quest's hook ran
+     * first and held its passenger before anyone listened. Whoever holds calls this first.
+     */
+    public static void EnsureReporting(engine.tale.TaleManager tm)
+    {
+        if (tm == null) return;
+        lock (_lo)
+        {
+            if (ReferenceEquals(_reportingFor, tm)) return;
+            _reportingFor = tm;
+        }
+        tm.NpcHeld += id => Push(NpcHeld, id.ToString());
+        tm.NpcReleased += id => Push(NpcReleased, id.ToString());
+    }
+
+
     public static void Push(string type, string code)
     {
         try { engine.I.Get<engine.news.EventQueue>().Push(new engine.news.Event(type, code)); }
