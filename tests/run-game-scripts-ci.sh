@@ -44,6 +44,7 @@ rm -rf "$RW"
 run test-verbs-smoke       tests/game/test-verbs-smoke.json
 run request-food-delivery  tests/game/request-food-delivery.json
 run request-lift-passenger tests/game/request-lift-passenger.json
+run tale-click-crowd       tests/game/tale-click-crowd.json
 
 # Save during the ride in one process, load and finish it in a second one.
 RW=$(mktemp -d)

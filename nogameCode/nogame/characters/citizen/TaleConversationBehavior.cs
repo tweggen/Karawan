@@ -163,7 +163,7 @@ public class TaleConversationBehavior : ANearbyBehavior
 
     /**
      * KAR-531: start this NPC's conversation as a click or <interact> would, for a test script -
-     * directly, not by pushing ActionEvent, which every TALE NPC in range shares. Logical thread.
+     * directly. Logical thread.
      */
     internal void TriggerAction() => OnAction(new Event(ActionEvent, null));
 

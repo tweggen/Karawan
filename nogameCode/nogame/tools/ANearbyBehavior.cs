@@ -36,9 +36,19 @@ public abstract class ANearbyBehavior : ABehavior
     public abstract string Prompt { get; }
 
     public abstract string Name { get; }
+    /*
+     * KAR-529: one action event per behaviour, not per class. "{Name}.action" was the same for
+     * every TALE NPC, with no distance selector on its subscription: a click on the prompt that
+     * shows (the best candidate's) went to whichever NPC had come into range first - measured
+     * headless, 3 of 4 runs talked to the wrong NPC. The click factory and the subscription both
+     * use this, so the click reaches its own NPC only.
+     */
+    private static int _nextActionId;
+    private readonly int _actionId = System.Threading.Interlocked.Increment(ref _nextActionId);
+
     public string ActionEvent
     {
-        get => $"{Name}.action";
+        get => $"{Name}.action.{_actionId}";
     }
 
     public string EntityName
@@ -137,6 +147,22 @@ public abstract class ANearbyBehavior : ABehavior
                 }
             }
         }
+    }
+
+
+    /**
+     * KAR-529: the behaviour whose prompt shows now - the only one a click can reach - with its
+     * prompt entity (Clickable) and point of interest. Null when none shows. For test scripts.
+     */
+    internal static (DefaultEcs.Entity Marker, DefaultEcs.Entity Poi)? ShowingPrompt()
+    {
+        lock (_loRegistry)
+        {
+            foreach (var behavior in _inRangeSet)
+                if (behavior._isShowingPrompt && behavior._eActionMarker.IsAlive)
+                    return (behavior._eActionMarker, behavior.EPOI);
+        }
+        return null;
     }
 
 
