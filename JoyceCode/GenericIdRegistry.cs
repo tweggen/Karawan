@@ -43,6 +43,41 @@ public class GenericIdRegistry<T> : IDisposable
     }
 
 
+    /** KAR-537: the object registered under <paramref name="id"/>, if any. */
+    public bool TryGet(uint id, out T obj)
+    {
+        lock (_lo)
+        {
+            if (_mapIds.TryGetValue(id, out var ce))
+            {
+                obj = ce.Object;
+                return true;
+            }
+            obj = default;
+            return false;
+        }
+    }
+
+
+    /**
+     * KAR-537: register under a given id rather than the next free one. Throws when the id is
+     * taken by another object.
+     */
+    public void Register(T obj, uint id)
+    {
+        lock (_lo)
+        {
+            if (_mapIds.TryGetValue(id, out var taken) && !Equals(taken.Object, obj))
+            {
+                ErrorThrow<ArgumentException>($"Id {id} is taken by {taken.Object}, cannot register {obj}.");
+            }
+            var ce = new RegistryEntry<T>() { Id = id, Object = obj };
+            _mapIds[id] = ce;
+            _mapObjects[obj] = ce;
+        }
+    }
+
+
     public T Get(uint creatorId)
     {
         lock (_lo)

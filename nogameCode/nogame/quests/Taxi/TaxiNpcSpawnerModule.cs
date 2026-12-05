@@ -334,15 +334,14 @@ public class TaxiNpcSpawnerModule : AModule
 
     protected override void OnModuleDeactivate()
     {
-        I.Get<engine.world.CreatorRegistry>().UnregisterCreator(TaxiQuestCreator);
         _engine.QueueMainThreadAction(_destroyAllNpcsLT);
     }
 
 
     protected override void OnModuleActivate()
     {
-        TaxiQuestCreator = new TaxiQuestCreator();
-        I.Get<engine.world.CreatorRegistry>().RegisterCreator(TaxiQuestCreator);
+        // KAR-537: registered by GameSetup before any load; stays registered.
+        TaxiQuestCreator = I.Get<engine.world.CreatorRegistry>().Ensure<TaxiQuestCreator>();
 
         Subscribe(ClusterCompletedEvent.EVENT_TYPE, _onClusterCompleted);
         Subscribe(QuestDeactivatedEvent.EVENT_TYPE, _onQuestDeactivated);

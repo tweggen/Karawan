@@ -49,6 +49,7 @@ public class RequestQuestStrategy : AOneOfStrategy
 
             // Where the NPC stands now - before the hold takes its entity out of the world.
             _holdPosition = _entityPositionOf(_requesterId) ?? _besideThePlayer();
+            RequestQuestEvents.EnsureReporting(tm);   // KAR-537: before the hold, whoever was first
             tm.HoldForPlayer(_requesterId);
             _ride = Ride.AwaitSchedule;
         }
@@ -211,6 +212,12 @@ public class RequestQuestStrategy : AOneOfStrategy
     /* The deadline in game time, checked about once a real second on the logical thread. */
     private void _onLogicalFrame(object sender, float dt)
     {
+        /*
+         * KAR-537: after a load the quest is rebuilt before the TALE module exists (it comes with
+         * the root scene); I.Get<TaleManager> threw on the logical thread and killed the game.
+         * Until TALE is there the quest waits - no ride, no deadline.
+         */
+        if (I.TryGet<engine.tale.TaleManager>() == null) return;
         if (_ride is Ride.AwaitConversationEnd or Ride.AwaitSchedule) _tickRide();
         _sinceCheck += dt;
         if (_sinceCheck < 1f) return;
