@@ -273,7 +273,7 @@ jobs:
         run: dotnet test tests/JoyceCode.Tests/JoyceCode.Tests.csproj --verbosity normal --filter "Category!=Perf"
 
 
-  # KAR-533 (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md): the game itself under test.
+  # KAR-533 (docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md): the game itself under test.
   #
   # The unit tests above never start the game, and the TALE suite runs the simulation, not the
   # game. Quests and dialogues - a TALE NPC asking for something, the player accepting, the

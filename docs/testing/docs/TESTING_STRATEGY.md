@@ -10,6 +10,19 @@ This separation allows rapid feedback during development while maintaining compr
 
 Outside TALE: the game's login and online save are tested against a local exli backend, see [LOGIN_SERVER_HARNESS.md](LOGIN_SERVER_HARNESS.md).
 
+**The game itself (since KAR-528, 2026-12-05).** Neither layer above starts the game: xUnit tests
+parts, the TALE suite runs the simulation. Quests and dialogues are tested by **game scripts**
+that boot the real game headless (`Karawan --headless`: no window, no GPU, no sound) and play it
+through test verbs - the player walks, talks to an NPC with a given offer, chooses in the dialogue,
+arrives at the quest goal - while the game reports quest phases, holds and handovers. They run in
+CI on every push and PR (job `game-scripts`): startup, world generation, save/restore, the verbs,
+a food delivery from offer to success, a whole lift ride, and a save made during the ride loaded
+in a second process. Run them locally with `./tests/run-game-scripts-ci.sh` (~3 min) or one with
+`./tests/run-game-script.sh <script> [rwpath]`. Details: [EXPECT_IMPLEMENTATION.md](EXPECT_IMPLEMENTATION.md).
+Before they could join CI they found five bugs in the game: KAR-534 (hull assertion), KAR-535
+(spawn heat map covered half the world), KAR-536 (stopped kinematic bodies drifted on), KAR-537
+(a save made during a quest crashed on load), KAR-538.
+
 ## Regression Tests (`run_tests.sh`)
 
 **Purpose**: Quick functional validation of core systems
@@ -145,7 +158,7 @@ TALE_SIM_DAYS=730 JOYCE_TEST_SCRIPT="tests/tale/phase6/..." \
 ```
 
 ### Continuous Integration
-CI exists since 2026-08-15 (`.github/workflows/ci.yml`, on push to `master` and on every PR). It checks that the generated GL binding reproduces, builds, bakes the assets and runs the **xUnit suite** (`tests/JoyceCode.Tests`) only.
+CI exists since 2026-08-15 (`.github/workflows/ci.yml`, on push to `master` and on every PR). It checks that the generated GL binding reproduces, builds, bakes the assets and runs the **xUnit suite** (`tests/JoyceCode.Tests`), and - since KAR-533 - the **game scripts headless** (job `game-scripts`, ~4 min; logs uploaded on failure).
 
 **The TALE suite is not in CI**: run `./run_tests.sh all` (or `./run_tests_parallel.sh all`) locally before committing, as PROCESS.md requires. No nightly recalibration job exists.
 

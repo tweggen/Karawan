@@ -62,7 +62,7 @@ public struct RequestQuestData
 
 /**
  * KAR-531: what the request quest and its passenger report, as plain events a test script can
- * expect (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md §2.2). Cheap; on in the shipped game.
+ * expect (docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md §2.2). Cheap; on in the shipped game.
  */
 public static class RequestQuestEvents
 {

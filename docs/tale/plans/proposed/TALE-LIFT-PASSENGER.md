@@ -279,6 +279,11 @@ to the spawn operator's pass and to the background tick.
   the conversation ends → the requester's entity is gone and a passenger exists → complete →
   the NPC's schedule is at its home, not held. The requester's stay is short, so it may already
   be walking when the conversation ends.
+- **Under automated test since KAR-533 (2026-12-05):** `models/tests/game/request-lift-passenger.json`
+  (accept → held → stand-in → drive → arrive → success → released → handed over) and the pair
+  `request-lift-save.json` + `request-lift-load-verify.json` (save during the ride, load in a second
+  process, the ride ends normally) run headless in CI. What they cannot see is the look - the
+  follow, the get-in and get-out, the person at their door - so the check below stays.
 - **The owner's in-game check:**
   - accept a lift, and the person walks behind you;
   - get into the car, and they are gone;

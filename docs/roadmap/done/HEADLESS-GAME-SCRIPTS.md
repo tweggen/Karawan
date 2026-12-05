@@ -1,6 +1,7 @@
 # Headless game scripts: quests and dialogues under test, in CI (plan)
 
-> KAR-528. **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-04; rounds 1–2 YELLOW, all findings worked in, §8); owner decisions D1–D4 taken 2026-12-04 as recommended (§4) · **Written:** 2026-12-04 · Line references are from
+> KAR-528. **Status:** **done 2026-12-05** - H-a #242, H-b #244, H-c #246 + #250, H-d (this move);
+> the scripts found KAR-534…538 on the way (§2.3 as built). Was: draft; **review GREEN** (Fable, round 3, 2026-12-04; rounds 1–2 YELLOW, all findings worked in, §8); owner decisions D1–D4 taken 2026-12-04 as recommended (§4) · **Written:** 2026-12-04 · Line references are from
 > `origin/master` at `4c986610`.
 
 Game-layer flows cannot be tested by a script today: a TALE NPC offering a request in

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# The game scripts CI runs (KAR-533, docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md §2.3): each
+# The game scripts CI runs (KAR-533, docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md §2.3): each
 # one headless through tests/run-game-script.sh, its log kept under $LOG_DIR, one line per script,
 # exit 1 if any failed. Build first: dotnet build Karawan/Karawan.csproj (and the asset bake).
 #

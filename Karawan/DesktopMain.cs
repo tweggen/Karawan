@@ -206,7 +206,7 @@ public class DesktopMain
 
         /*
          * KAR-530: --headless (or JOYCE_HEADLESS=1) runs the real game without a window, a
-         * renderer or sound, for a test script (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md).
+         * renderer or sound, for a test script (docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md).
          * Nothing but the script ends such a run, so a script is required.
          */
         if (args.Contains("--headless") || Environment.GetEnvironmentVariable("JOYCE_HEADLESS") == "1")
