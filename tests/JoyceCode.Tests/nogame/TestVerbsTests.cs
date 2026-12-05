@@ -12,7 +12,7 @@ namespace JoyceCode.Tests.nogame;
 
 /**
  * KAR-531: the pure parts of the test verbs a game script injects
- * (docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md §2.2) - parsing their codes, choosing the NPC,
+ * (docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md §2.2) - parsing their codes, choosing the NPC,
  * and the value test.tale.need gives a property.
  */
 public class TestVerbsTests

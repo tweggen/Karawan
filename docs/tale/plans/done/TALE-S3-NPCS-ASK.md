@@ -373,7 +373,9 @@ them and the bake does not read them; the bake-identity check pins it.
   and quests; xUnit cannot drive it) takes one `food_delivery` from the NPC's need to a quest
   and back into trust — need → offer → accept → pickup → delivery → the requester's trust,
   hunger and favour — with the engine part also covered in xUnit. CI does not run the TALE
-  suite, so it runs locally before each PR. Plus the owner's in-game check: a hungry worker
+  suite, so it runs locally before each PR. (Since KAR-533 the game-side flow - offer, dialogue,
+  accept, pickup, delivery, success - also runs headless in CI: `models/tests/game/request-food-delivery.json`.)
+  Plus the owner's in-game check: a hungry worker
   asks, the satnav leads to the diner and back (follow the delivery explicitly if a taxi is
   followed — satnav auto-follows only when nothing is, `SatnavService.cs:116-127`), the toast
   says "Finished", and the requester's group greets warmly afterwards (S1-e; S2's gossip

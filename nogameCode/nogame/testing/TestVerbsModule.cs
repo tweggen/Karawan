@@ -20,7 +20,7 @@ namespace nogame.testing;
 
 
 /**
- * The player's side of a game test script (KAR-531; docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md
+ * The player's side of a game test script (KAR-531; docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md
  * §2.2): a script injects one of these events and this module carries it out. Inert unless a test
  * script runs in this process (TestDriverModule.ScriptPath).
  *

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Run one game test script in the HEADLESS game (KAR-530,
-# docs/roadmap/proposed/HEADLESS-GAME-SCRIPTS.md): the real game without a window, a renderer
+# docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md): the real game without a window, a renderer
 # or sound, ending with the script's result. No display needed; this is what CI runs.
 #
 # Usage:

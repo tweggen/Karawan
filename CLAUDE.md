@@ -102,16 +102,20 @@ dotnet test tests/JoyceCode.Tests/JoyceCode.Tests.csproj
 bash Tooling/Cmdline/build.sh && bash Chushi/build.sh
 dotnet build TestRunner/TestRunner.csproj -c Release
 ./run_tests_parallel.sh all      # or ./run_tests.sh all
+
+# Game scripts — the real game headless, as CI runs them (after dotnet build Karawan/Karawan.csproj)
+./tests/run-game-scripts-ci.sh   # or one: ./tests/run-game-script.sh tests/game/<script>.json [rwpath]
 ```
 
 Three xUnit tests (`BakedAnimationLayoutTests` ×2, `BakedModelEquivalenceTests`) read
 baked assets from `nogame/generated/` and fail until the asset pipeline has run at
 least once — which the `TestRunner` build above does. A green run is currently
 2117 xUnit + 133 TALE. `ScriptRunner` rejects a script without an `expect` step or with an
-unknown key, and xUnit's `TaleScriptsLoadTests` loads every script (KAR-433). ⚠️ The
-conversation system (Phase C) and the spawn operator are tested only in their pure parts
-(`ConversationRulesTests`, `DespawnBookkeepingTests`): don't take a green TALE run as evidence
-for them.
+unknown key, and xUnit's `TaleScriptsLoadTests` loads every script (KAR-433). ⚠️ A green TALE
+run says nothing about the conversation system or the spawn operator - those are covered by the
+**game scripts** (`models/tests/game/`, 9 in CI, KAR-528: an NPC's offer, the dialogue, the quest
+to its end, a lift ride, a save during it), plus their pure parts in xUnit. A game script must
+act as a player does: arrive by walking in, not by being placed (KAR-538).
 Tests tagged `[Trait("Category", "Perf")]` measure and log rather than gate;
 CI runs `--filter "Category!=Perf"`.
 
