@@ -139,4 +139,20 @@ public class TestVerbsTests
         // Standing on the goal already: any side, still a walk.
         Assert.Equal(3f, Vector3.Distance(TestVerbs.WalkInPath(goal, goal, 3f, 12)[0], goal), 3);
     }
+
+    /*
+     * KAR-529: the crowd of two. First only A is in the 12 m talking range, then B is the nearest
+     * while A stays in range - for every allowed distance between them.
+     */
+    [Fact]
+    public void ThePairStagesPutAFirstThenBInFront()
+    {
+        for (float d = TestVerbs.PairMin; d <= TestVerbs.PairMax; d += 0.5f)
+        {
+            float offset = TestVerbs.PairFirstOffset(d);
+            Assert.True(offset < 12f, $"d={d}: A in range first");
+            Assert.True(d + offset > 12f, $"d={d}: B out of range first");
+            Assert.True(d - 2f < 12f, $"d={d}: A still in range beside B");
+        }
+    }
 }

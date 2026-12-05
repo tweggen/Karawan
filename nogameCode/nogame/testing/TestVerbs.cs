@@ -25,6 +25,19 @@ public static class TestVerbs
     public const string Talking = "test.tale.talking";
     public const string Arrive = "test.quest.arrive";
     public const string Need = "test.tale.need";
+    /** KAR-529: two standing NPCs 5-12.5 m apart; the player near A, then near B. Reports PairReady "A,B". */
+    public const string Pair = "test.tale.pair";
+    public const string PairReady = "test.tale.pairReady";
+    /** KAR-529: click the prompt that shows, as a finger or the mouse does; reports Talking, or fails naming both NPCs. */
+    public const string Click = "test.tale.click";
+    public const float PairMin = 5f, PairMax = 12.5f, PairWaitSeconds = 20f;
+
+
+    /**
+     * KAR-529: how far beyond A, away from B, the player first stands: B out of the 12 m talking
+     * range (13 m from it), A within it - which needs A and B PairMin..PairMax apart.
+     */
+    public static float PairFirstOffset(float distanceAB) => Math.Clamp(13f - distanceAB, 1.5f, 8f);
     public const string Needs = "test.tale.needs";
 
     /** "x,y,z" with invariant decimals; null when malformed. */

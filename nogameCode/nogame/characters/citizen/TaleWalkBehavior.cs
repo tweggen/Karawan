@@ -187,7 +187,7 @@ public class TaleWalkBehavior : ANearbyBehavior
 
     /**
      * KAR-533: start this walking NPC's conversation as <interact> would, for a test script -
-     * directly, not through the ActionEvent every TALE NPC shares. Logical thread.
+     * directly. Logical thread.
      */
     internal void TriggerAction() => OnAction(new Event(ActionEvent, null));
 

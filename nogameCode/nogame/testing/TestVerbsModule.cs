@@ -66,6 +66,8 @@ public class TestVerbsModule : AModule
         _on(TalkTo, _onTalkTo);
         _on(Arrive, _ => _onArrive());
         _on(Need, _onNeed);
+        _on(Pair, _ => _onPair());
+        _on(Click, _ => _onClick());
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -317,6 +319,115 @@ public class TestVerbsModule : AModule
             }
         }
         return $"{Need}: no NPC ready to talk can ask '{type}' ({tried} of the right role tried)";
+    }
+
+
+    /*
+     * KAR-529: a crowd of two. A first, alone in range (it subscribes first); then the player
+     * steps beside B, which becomes the best candidate while A stays in range.
+     */
+    private void _onPair()
+    {
+        float waited = 0f;
+        if (_tryPair()) return;
+        EventHandler<float> retry = null;
+        retry = (_, dt) =>
+        {
+            float before = waited;
+            waited += dt;
+            if ((int)waited == (int)before) return;   // once a second
+            if (_tryPair())
+            {
+                _engine.OnLogicalFrame -= retry;
+            }
+            else if (waited >= PairWaitSeconds)
+            {
+                _engine.OnLogicalFrame -= retry;
+                _fail($"{Pair}: no two standing NPCs ready to talk lie {PairMin}-{PairMax} m apart (waited {waited:F0} s)");
+            }
+        };
+        _engine.OnLogicalFrame += retry;
+    }
+
+
+    private bool _tryPair()
+    {
+        var standing = new List<(int Id, Vector3 Pos)>();
+        foreach (var (id, e, talk) in _readyNpcs())
+        {
+            if (e.Get<engine.behave.components.Behavior>().Provider is not TaleConversationBehavior) continue;
+            standing.Add((id, e.Get<Transform3ToWorld>().Matrix.Translation));
+        }
+        foreach (var a in standing)
+        foreach (var b in standing)
+        {
+            if (a.Id == b.Id) continue;
+            float d = Vector3.Distance(a.Pos with { Y = 0f }, b.Pos with { Y = 0f });
+            if (d < PairMin || d > PairMax) continue;
+            var away = Vector3.Normalize((a.Pos - b.Pos) with { Y = 0f });
+            var nearA = a.Pos + away * PairFirstOffset(d);   // B 13 m away: out of range
+            var nearB = b.Pos - away * 2f;                     // A d - 2 <= 10.5 m away: in range
+            if (!_putPlayerAt(nearA, out var reason))
+            {
+                _fail($"{Pair}: {reason}");
+                return true;
+            }
+            _after(1f, () =>
+            {
+                if (!_putPlayerAt(nearB, out var r2)) { _fail($"{Pair}: {r2}"); return; }
+                _after(1f, () => _push(PairReady, $"{a.Id},{b.Id}"));
+            });
+            return true;
+        }
+        return false;
+    }
+
+
+    private void _onClick()
+    {
+        var showing = nogame.tools.ANearbyBehavior.ShowingPrompt();
+        if (showing is not { } s || !s.Marker.Has<engine.behave.components.Clickable>())
+        {
+            _fail($"{Click}: no prompt shows");
+            return;
+        }
+        int clicked = s.Poi.IsAlive && s.Poi.Has<engine.tale.components.TaleNpcId>()
+            ? s.Poi.Get<engine.tale.components.TaleNpcId>().NpcId : -1;
+        var factory = s.Marker.Get<engine.behave.components.Clickable>().ClickEventFactory;
+        var cev = factory?.Invoke(s.Marker, new engine.news.Event(engine.news.Event.INPUT_MOUSE_PRESSED, ""), Vector2.Zero);
+        if (cev == null)
+        {
+            _fail($"{Click}: the prompt makes no event");
+            return;
+        }
+        _push(cev.Type, cev.Code);
+        _after(0.5f, () =>
+        {
+            int talking = TaleNarrationBindings.Session?.NpcId ?? -1;
+            if (talking != clicked)
+            {
+                _fail($"{Click}: clicked NPC {clicked}'s prompt, the conversation is with NPC {talking}");
+                return;
+            }
+            _push(Talking, talking.ToString());
+        });
+    }
+
+
+    /** Run <paramref name="action"/> after <paramref name="seconds"/> of logical frames. */
+    private void _after(float seconds, Action action)
+    {
+        float t = 0f;
+        EventHandler<float> h = null;
+        h = (_, dt) =>
+        {
+            t += dt;
+            if (t < seconds) return;
+            _engine.OnLogicalFrame -= h;
+            try { action(); }
+            catch (Exception e) { _fail($"test verb: {e.Message}"); }
+        };
+        _engine.OnLogicalFrame += h;
     }
 
 

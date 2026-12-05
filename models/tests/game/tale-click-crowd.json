@@ -1,0 +1,16 @@
+{
+  "name": "tale-click-crowd",
+  "description": "KAR-529: two TALE NPCs in range, the player beside the second one; clicking the prompt that shows (the best candidate's) must start the conversation with that NPC, not with the one that came into range first (headless, tests/run-game-script.sh)",
+  "globalTimeout": 180,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "sleep": 15000, "comment": "let TALE NPCs materialise around the start" },
+    { "inject": { "type": "test.tale.pair" }, "comment": "A alone in range first, then the player beside B" },
+    { "expect": { "type": "test.tale.pairReady" }, "timeout": 10 },
+    { "inject": { "type": "test.tale.click" }, "comment": "a finger on the prompt that shows - B's" },
+    { "expect": { "type": "test.tale.talking" }, "timeout": 5 },
+    { "action": "quit", "result": "pass" }
+  ]
+}
