@@ -173,6 +173,12 @@ the game can die in spawn code (KAR-535); a third crash found on the way, a hull
 fixed (KAR-534). Both bugs are fixed first, then 2-3 join the CI set. The mutation check uses the
 delivery instead of the handover: without its completion the job fails.
 
+**As built, part 2 (2026-12-05):** KAR-535 (heat map covered half the world) and KAR-536 (a
+stopped kinematic body kept its velocity - the real cause of the frozen conversation) are fixed;
+script 3 found KAR-537 (creator ids depended on registration order: a save made during a quest
+crashed on load). Scripts 2-3 now run in CI; the handover mutation (no release) fails the lift
+script.
+
 A CI job `game-scripts` (parallel to `build-test`, after the bake and `dotnet build
 Karawan/Karawan.csproj`) runs them headless with `tests/run-game-script.sh`, a per-script timeout
 (budget: 3 min each; world generation alone may take tens of seconds), and uploads the log on

@@ -1,0 +1,153 @@
+{
+  "name": "request-lift-save",
+  "description": "KAR-533: accept a lift, and save while the passenger rides with the player. request-lift-load-verify.json continues in a second process on the same rwpath (tests/run-game-script.sh <script> <rwpath>).",
+  "globalTimeout": 300,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the start"
+    },
+    {
+      "inject": {
+        "type": "test.tale.need",
+        "code": "lift_home"
+      },
+      "comment": "the nearest NPC ready to talk, inside the player's fragment if any, gets the need; a walk, if needed, is real"
+    },
+    {
+      "expect": {
+        "type": "test.tale.needs"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.tale.talkTo",
+        "code": "offer:lift_home"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.talking"
+      },
+      "timeout": 10
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer_lift"
+      },
+      "timeout": 15,
+      "comment": "the request line"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      }
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer_lift"
+      },
+      "timeout": 15,
+      "comment": "the choices"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": "1"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": "1"
+      },
+      "comment": "Get in."
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer_lift_yes"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "end the conversation: the ride starts"
+    },
+    {
+      "expect": {
+        "type": "tale.npc.held"
+      },
+      "timeout": 30
+    },
+    {
+      "expect": {
+        "type": "quest.request.passenger",
+        "code": "created"
+      },
+      "timeout": 15
+    },
+    {
+      "inject": {
+        "type": "builtin.SaveGame.TriggerSave",
+        "code": "test"
+      },
+      "comment": "save during the ride, the NPC held"
+    },
+    {
+      "sleep": 3000,
+      "comment": "let the save complete"
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

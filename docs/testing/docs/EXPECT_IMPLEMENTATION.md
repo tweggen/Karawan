@@ -136,10 +136,13 @@ drops non-matching events while it waits), and never name an event below another
 **In CI (KAR-533).** The job `game-scripts` in `.github/workflows/ci.yml` builds the game and runs
 `tests/run-game-scripts-ci.sh`: startup-smoke, world-gen-smoke, narration save + restore (two
 processes, one rwpath), test-verbs-smoke and `models/tests/game/request-food-delivery.json`
-(offer to `quest.request.ended success`), 3 min budget each, ~75 s for the set locally; the logs
-are uploaded when it fails. Mutation-checked: with the delivery's completion removed the job
-fails. `request-lift-passenger.json` is not in the set yet - it passes or fails depending on
-which walking NPC is nearest (KAR-535, KAR-536). `test.tale.need` and `talkTo` consider walking
+(offer to `quest.request.ended success`), `request-lift-passenger.json` (accept, held, stand-in,
+drive, arrive, success, released, handed over) and the pair `request-lift-save.json` +
+`request-lift-load-verify.json` (save during the ride; the second process holds the NPC again
+and finishes the ride). 3 min budget each, ~3 min for the set locally; the logs are uploaded when
+it fails. Mutation-checked: without the delivery's completion, and with a handover that never
+releases the NPC, the job fails. The lift scripts found four bugs before they could join -
+KAR-534, -535, -536, -537 - which is the point of having them. `test.tale.need` and `talkTo` consider walking
 NPCs too (a lift needs an NPC in transit) and prefer NPCs inside the player's fragment, whose
 jump loads nothing new. A failing expectation exits 1 (checked in KAR-428 with a script
 waiting for an event that never comes). xUnit `TaleScriptsLoadTests.GameScript_Loads` checks

@@ -4,10 +4,9 @@
 # one headless through tests/run-game-script.sh, its log kept under $LOG_DIR, one line per script,
 # exit 1 if any failed. Build first: dotnet build Karawan/Karawan.csproj (and the asset bake).
 #
-# Not in the set yet: models/tests/game/request-lift-passenger.json. It passes when the NPC it
-# meets is east of the start and fails when that NPC is north of it, where a populated
-# neighbouring cluster loads: the conversation freezes (KAR-536) and the game can die in spawn
-# code (KAR-535). It joins this list when those are fixed.
+# The lift scripts joined once the bugs they found were fixed: KAR-534 (hull assertion),
+# KAR-535 (spawn heat map), KAR-536 (drifting kinematic bodies), KAR-537 (a save made during a
+# quest crashed on load).
 #
 # Usage: ./tests/run-game-scripts-ci.sh [log dir]
 #
@@ -44,5 +43,12 @@ rm -rf "$RW"
 
 run test-verbs-smoke       tests/game/test-verbs-smoke.json
 run request-food-delivery  tests/game/request-food-delivery.json
+run request-lift-passenger tests/game/request-lift-passenger.json
+
+# Save during the ride in one process, load and finish it in a second one.
+RW=$(mktemp -d)
+run request-lift-save      tests/game/request-lift-save.json "$RW"
+run request-lift-load      tests/game/request-lift-load-verify.json "$RW"
+rm -rf "$RW"
 
 exit $failed

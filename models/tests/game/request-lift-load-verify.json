@@ -1,0 +1,74 @@
+{
+  "name": "request-lift-load-verify",
+  "description": "KAR-533: load the save made during a lift (request-lift-save.json, same rwpath). The ride's state is not saved, only the quest and its phase, so the loaded game holds the NPC again and recreates its stand-in beside the player; then the ride ends as usual.",
+  "globalTimeout": 300,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "expect": {
+        "type": "tale.npc.held"
+      },
+      "timeout": 60,
+      "comment": "held again after the load (the requester's schedule must be back first)"
+    },
+    {
+      "expect": {
+        "type": "quest.request.passenger",
+        "code": "created"
+      },
+      "timeout": 30,
+      "comment": "the stand-in is recreated"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "drive"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 1000
+    },
+    {
+      "inject": {
+        "type": "test.quest.arrive"
+      },
+      "comment": "at the NPC's home"
+    },
+    {
+      "expect": {
+        "type": "quest.request.ended",
+        "code": "success"
+      },
+      "timeout": 20
+    },
+    {
+      "expect": {
+        "type": "tale.npc.released"
+      },
+      "timeout": 20
+    },
+    {
+      "expect": {
+        "type": "quest.request.passenger",
+        "code": "handedOver"
+      },
+      "timeout": 20
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}
