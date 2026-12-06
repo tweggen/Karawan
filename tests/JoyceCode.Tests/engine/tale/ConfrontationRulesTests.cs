@@ -99,6 +99,43 @@ public class ConfrontationRulesTests
      * The shipped roles: drifter and hustler fight (owner D3), everyone else flees. Read from the
      * JSON the game loads, the way TaleRegistryLoader deserialises it (case-insensitive).
      */
+    /* T3 (KAR-547): any role backs up its own - grouped, the group's standing low, its fear low. */
+    [Fact]
+    public void AGroupmateBacksUpWhenTheGroupsStandingIsLowAndItsFearToo()
+    {
+        var mate = new NpcSchedule { NpcId = 8, Role = "worker", GroupId = 2, Properties = new() { ["fear"] = 0.2f } };
+        Assert.True(ConfrontationRules.BacksUp(mate, -0.5f));     // after one punch at any member
+        Assert.True(ConfrontationRules.BacksUp(mate, -0.3f));
+        Assert.False(ConfrontationRules.BacksUp(mate, -0.29f));
+        mate.Properties["fear"] = 0.51f;
+        Assert.False(ConfrontationRules.BacksUp(mate, -0.5f));
+        var loner = new NpcSchedule { NpcId = 9, Role = "worker", GroupId = -1, Properties = new() { ["fear"] = 0.2f } };
+        Assert.False(ConfrontationRules.BacksUp(loner, -0.5f));
+    }
+
+
+    [Fact]
+    public void BackupsJoinOnlyARunningFightAtMostTwo()
+    {
+        var book = new ConfrontationBook();
+        Assert.False(book.TryBeginBackup(2, T0));                 // no fight to join
+        Assert.True(book.TryBegin(1, T0));
+        Assert.Equal(1, book.Instigator);
+        Assert.False(book.TryBegin(5, T0));                       // still one instigator
+        Assert.True(book.TryBeginBackup(2, T0));
+        Assert.True(book.TryBeginBackup(3, T0));
+        Assert.False(book.TryBeginBackup(4, T0));                 // two backups at most
+        Assert.Equal(3, book.ActiveCount);
+        book.End(1, T0);
+        Assert.Equal(-1, book.Instigator);                        // the backups fight on, no instigator
+        Assert.False(book.TryBeginBackup(4, T0));
+        book.End(2, T0);
+        Assert.True(book.InCooldown(2, T0.AddHours(1)));          // a backup's end stamps the cooldown too
+        book.End(3, T0);
+        Assert.True(book.TryBegin(4, T0));
+    }
+
+
     [Fact]
     public void TheShippedFightingRolesAreDrifterAndHustler()
     {

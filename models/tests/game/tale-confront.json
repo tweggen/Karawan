@@ -1,6 +1,6 @@
 {
   "name": "tale-confront",
-  "description": "KAR-546 (S4b B-c): (1) the player punches a hustler, it hits back (T1) and strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2, provoked, fear pinned at 0.15) walks up and strikes, the player hits back - two landed punches (0.40, 0.65) and it flees; (3) another one walks up, the player boards the ship and it breaks off (headless, tests/run-game-script.sh)",
+  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1) and strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back twice and it flees; (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
   "globalTimeout": 300,
   "steps": [
     {
@@ -181,6 +181,72 @@
       },
       "timeout": 30,
       "comment": "boarded beside it, the ship can appear on it and knock it over (crash)"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      },
+      "comment": "4: on foot again"
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.tale.provoke",
+        "code": "backed:"
+      },
+      "comment": "an NPC of a fighting role with a groupmate within backup range holds a grudge"
+    },
+    {
+      "expect": {
+        "type": "test.tale.provoked"
+      },
+      "timeout": 10
+    },
+    {
+      "expect": {
+        "type": "tale.confront.started",
+        "codeMatches": "^[0-9]+$"
+      },
+      "timeout": 10,
+      "comment": "T2: the instigator"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.started",
+        "codeMatches": ":backup$"
+      },
+      "timeout": 10,
+      "comment": "T3: its groupmate backs it up"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.ended",
+        "codeMatches": ":ship$"
+      },
+      "timeout": 10,
+      "comment": "both break off"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.ended",
+        "codeMatches": ":ship$"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 1000
     },
     {
       "action": "quit",

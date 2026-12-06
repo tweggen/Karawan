@@ -383,6 +383,27 @@ further by the outcome - the fight already put it at "feared".
 - **Script:** `tale-confront.json` parts 1-3; 12 of 12 under load. Mutation: the punch reported as
   `assault` (its cooldown swallows the second) - the attacker does not flee, part 2 fails.
 
+### 3.4 As built: B-d T3 - backup (KAR-547, 2026-12-06)
+
+- **The rule:** when a confrontation starts (T1 or T2), the instigator tells its materialised
+  groupmates within 25 m (`ConfrontEventPath`, code `backup`). Each, if it is in its routine
+  (activity or travel), not talking and not Tier 2, joins when `ConfrontationRules.BacksUp`
+  holds - grouped, the player's standing with the group ≤ −0.3, its own fear ≤ 0.5, any role.
+- **The book:** `ConfrontationBook.TryBeginBackup` - only into a running fight, at most two
+  backups beside the one instigator, the same 2-hour cooldown stamped by every end.
+  `Instigator` names who started it; on a knockout the **instigator** takes the cash (a backup
+  only if the instigator is gone). Backups fight on when the instigator breaks off; a new
+  instigator waits until they are done. Outcomes are reported per attacker, as in B-c.
+- **Events:** `tale.confront.started` carries `<npc>` for the instigator and `<npc>:backup` for
+  a groupmate.
+- **Script part 4:** `test.tale.provoke backed:` picks a fighting-role NPC with a groupmate
+  ready within 20 m (measured: in the test world a drifter and a hustler of one gang stand
+  0-2 m apart; the "alone" filter, which exists for the punch, is skipped since part 4 does not
+  punch). Parts 1-3 now pick NPCs with **no** groupmate within 30 m, so they keep testing a
+  fight of one. 8 of 8 under load; mutation: no call for backup - part 4 fails.
+- **T4 (the racket) is split to KAR-548:** nothing in the data names the player as the target
+  of `offer_protection`/`threaten_harder` today; it needs a design addendum first.
+
 ## 4. Save and cost
 
 - Nothing new is saved: a confrontation is transient (after a load the NPC is in its ordinary

@@ -76,13 +76,15 @@ public class KnockoutModule : AModule
         if (onFoot)
         {
             var tm = I.TryGet<TaleManager>();
-            var attackers = tm?.Confrontations.ActiveIds();
-            if (attackers is { Count: > 0 } && gameState.Cash > 0)
+            // The instigator takes it - not a backup (B-d); else whoever still fights.
+            int robber = tm?.Confrontations.Instigator ?? -1;
+            if (robber < 0 && tm?.Confrontations.ActiveIds() is { Count: > 0 } ids) robber = ids[0];
+            if (robber >= 0 && gameState.Cash > 0)
             {
                 int taken = (int)MathF.Floor(gameState.Cash * ConfrontationRules.MuggingShare);
                 gameState.Cash -= taken;
-                LastMugging = (attackers[0], taken);
-                Trace(_dc, $"Knocked out: NPC {attackers[0]} takes {taken} of the player's cash.");
+                LastMugging = (robber, taken);
+                Trace(_dc, $"Knocked out: NPC {robber} takes {taken} of the player's cash.");
             }
         }
 
