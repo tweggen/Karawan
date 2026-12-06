@@ -248,6 +248,8 @@ public class AnimationPackCompletenessTests
                 Require("walk", c => c.StartsWith("Walk_", StringComparison.Ordinal));
                 Require("run", c => c.StartsWith("Run_", StringComparison.Ordinal));
                 Require("death", c => c.StartsWith("Death_", StringComparison.Ordinal));
+                // TALE S4b (KAR-545): anyone can be drawn into a fight (owner D2).
+                Require("strike", c => c == "Punch_RightHand");
             }
         }
 

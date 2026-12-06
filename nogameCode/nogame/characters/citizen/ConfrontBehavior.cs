@@ -38,6 +38,12 @@ public class ConfrontBehavior : ABehavior
     private AnimationDriver _driver;
     private string _clip;
 
+    /* B-b (KAR-545): the strike. */
+    private float _sinceStrike;      // since the last strike started (the 30 s timeout counts from it)
+    private float _strikeT = -1f;    // time into the current strike, < 0 when not striking
+    private bool _strikeChecked;
+    private float _nextStrikeIn;
+
 
     public ConfrontBehavior(ConfrontStrategyPart part, int npcId, CharacterModelDescription cmd)
     {
@@ -83,17 +89,26 @@ public class ConfrontBehavior : ABehavior
         var toPlayer = (player - _position) with { Y = 0f };
         float distance = toPlayer.Length();
         _elapsed += dt;
+        _sinceStrike += dt;
 
+        if (nogame.modules.fight.KnockoutModule.IsKnockedOut) { _part.BreakOff(ConfrontEvents.ReasonKnockout); return; }
         if (gameState.PlayerEntity == 0) { _part.BreakOff(ConfrontEvents.ReasonShip); return; }
         if (distance > ConfrontationRules.BreakOffDistance) { _part.BreakOff(ConfrontEvents.ReasonDistance); return; }
-        if (_elapsed > ConfrontationRules.TimeoutSeconds) { _part.BreakOff(ConfrontEvents.ReasonTimeout); return; }
+        // Thirty seconds without a strike (B-b: counted from the last one - ten strikes take ~22 s).
+        if (_sinceStrike > ConfrontationRules.TimeoutSeconds) { _part.BreakOff(ConfrontEvents.ReasonTimeout); return; }
         if (ConfrontationRules.TooAfraid(I.Get<TaleManager>().GetSchedule(_npcId)))
         {
             _part.BreakOff(ConfrontEvents.ReasonFled);
             return;
         }
 
+        if (_strikeT >= 0f)
+        {
+            _strike(entity, gameState, player, dt);
+            return;
+        }
         if (distance > 1e-3f) _face(toPlayer);
+        _nextStrikeIn -= dt;
 
         string clip = _cmd.IdleAnimName;
         if (_elapsed < ConfrontationRules.NoticeSeconds)
@@ -116,9 +131,60 @@ public class ConfrontBehavior : ABehavior
             _position = next;
             clip = _cmd.RunAnimName;
         }
+        else if (_nextStrikeIn <= 0f && _cmd.PunchRightAnim != null)
+        {
+            _startStrike(entity);
+            return;
+        }
 
         I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
         _animate(entity, clip);
+    }
+
+
+    /*
+     * The strike (plan §2.3): the punch clip, once, from the frame the player's punch starts at;
+     * a logical hit test at the contact moment; then back to idle (a one-shot holds its last
+     * frame by itself). No NPC hand: the hit is a test of distance and angle.
+     */
+    private void _startStrike(in Entity entity)
+    {
+        _strikeT = 0f;
+        _strikeChecked = false;
+        _sinceStrike = 0f;
+        _nextStrikeIn = ConfrontationRules.StrikeInterval;
+        ConfrontEvents.Push(ConfrontEvents.Strike, _npcId.ToString());
+        if (entity.Has<engine.joyce.components.GPUAnimationState>() && entity.Has<engine.joyce.components.FromModel>())
+        {
+            var model = entity.Get<engine.joyce.components.FromModel>().Model;
+            entity.Get<engine.joyce.components.GPUAnimationState>().AnimationState?.SetAnimation(
+                model, _cmd.PunchRightAnim, ConfrontationRules.StrikeStartFrame, isOneShot: true);
+        }
+        _clip = _cmd.PunchRightAnim;
+    }
+
+
+    private void _strike(in Entity entity, nogame.GameState gameState, in Vector3 player, float dt)
+    {
+        _strikeT += dt;
+        if (!_strikeChecked && _strikeT >= ConfrontationRules.StrikeContactSeconds)
+        {
+            _strikeChecked = true;
+            var forward = Vector3.Transform(-Vector3.UnitZ, _orientation);
+            if (gameState.PlayerEntity == 1 && ConfrontationRules.StrikeLands(_position, forward, player))
+            {
+                gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
+                ConfrontEvents.Push(ConfrontEvents.PlayerHit, ConfrontationRules.StrikeDamage.ToString());
+                nogame.modules.fight.KnockoutModule.Flash($"-{ConfrontationRules.StrikeDamage}");
+            }
+        }
+        I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
+        if (_strikeT >= ConfrontationRules.StrikeSeconds)
+        {
+            _strikeT = -1f;
+            _clip = null;          // back to idle on the next frame
+            _driver.Reset();
+        }
     }
 
 

@@ -124,6 +124,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\GroupNameGenerator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\RequestMarkerModule.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\KnockoutModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbsModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleRegistryLoader.cs" />

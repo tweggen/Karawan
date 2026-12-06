@@ -1,0 +1,122 @@
+using System;
+using System.Numerics;
+using DefaultEcs;
+using engine;
+using engine.tale;
+using static engine.Logger;
+
+namespace nogame.modules.fight;
+
+
+/**
+ * TALE S4b B-b (KAR-545; docs/tale/plans/proposed/TALE-S4B-CONFRONTATION.md §2.5, owner D1): what
+ * happens when the player's health reaches 0 - before this, nothing did.
+ *
+ * Checked once per logical frame, in one place for every source of damage (fists, vehicle
+ * contacts - those only lower the number). The screen fades for three seconds ("You were knocked
+ * out."), whoever fights the player breaks off (ConfrontBehavior reads IsKnockedOut), and the
+ * player gets up where they fell with 300 health. On foot the attacker takes 20 % of the player's
+ * cash - a mugging; in the ship nothing is taken, there is no one to take it. No game over.
+ */
+public class KnockoutModule : AModule
+{
+    private static readonly engine.Dc _dc = engine.Dc.TaleEntity;
+
+    /** True from the knockout until the player gets up (logical thread). */
+    public static bool IsKnockedOut { get; private set; }
+
+    /** What the last mugging took, for the outcome in TALE (B-c): the attacker and the amount. */
+    public static (int NpcId, int Cash)? LastMugging { get; private set; }
+
+    private float _since;
+    private Entity _eOverlay;
+
+
+    /** A short red line at the centre of the screen - a strike landed. */
+    public static void Flash(string text)
+    {
+        try
+        {
+            var e = I.Get<Engine>().CreateEntity("nogame.fight.flash");
+            e.Set(new engine.draw.components.OSDText(
+                new Vector2(393f - 100f, 140f), new Vector2(200f, 30f),
+                text, 24, 0xffffffff, 0xcc2222aa, engine.draw.HAlign.Center));
+            e.Set(new engine.behave.components.Behavior(
+                new builtin.tools.AutoRemoveBehavior { Lifetime = 0.4f }) { MaxDistance = short.MaxValue });
+        }
+        catch (Exception) { /* no engine (tests) */ }
+    }
+
+
+    private void _onLogicalFrame(object sender, float dt)
+    {
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gameState == null) return;
+
+        if (!IsKnockedOut)
+        {
+            if (gameState.Health > 0) return;
+            _knockOut(gameState);
+            return;
+        }
+
+        _since += dt;
+        if (_since < ConfrontationRules.KnockoutSeconds) return;
+        _getUp(gameState);
+    }
+
+
+    private void _knockOut(nogame.GameState gameState)
+    {
+        IsKnockedOut = true;
+        _since = 0f;
+        bool onFoot = gameState.PlayerEntity == 1;
+        LastMugging = null;
+
+        if (onFoot)
+        {
+            var tm = I.TryGet<TaleManager>();
+            var attackers = tm?.Confrontations.ActiveIds();
+            if (attackers is { Count: > 0 } && gameState.Cash > 0)
+            {
+                int taken = (int)MathF.Floor(gameState.Cash * ConfrontationRules.MuggingShare);
+                gameState.Cash -= taken;
+                LastMugging = (attackers[0], taken);
+                Trace(_dc, $"Knocked out: NPC {attackers[0]} takes {taken} of the player's cash.");
+            }
+        }
+
+        _eOverlay = _engine.CreateEntity("nogame.fight.knockout");
+        _eOverlay.Set(new engine.draw.components.OSDText(
+            new Vector2(0f, 0f), new Vector2(786f, 442f),
+            "You were knocked out.", 32, 0xffffffff, 0xee000000, engine.draw.HAlign.Center));
+
+        nogame.characters.citizen.ConfrontEvents.Push(
+            nogame.characters.citizen.ConfrontEvents.PlayerKnockedOut, onFoot ? "walk" : "ship");
+    }
+
+
+    private void _getUp(nogame.GameState gameState)
+    {
+        IsKnockedOut = false;
+        gameState.Health = ConfrontationRules.HealthAfterKnockout;
+        if (_eOverlay.IsAlive) _eOverlay.Dispose();
+        _eOverlay = default;
+        Trace(_dc, $"The player gets up with {gameState.Health} health.");
+    }
+
+
+    protected override void OnModuleActivate()
+    {
+        IsKnockedOut = false;
+        _engine.OnLogicalFrame += _onLogicalFrame;
+    }
+
+
+    protected override void OnModuleDeactivate()
+    {
+        _engine.OnLogicalFrame -= _onLogicalFrame;
+        if (_eOverlay.IsAlive) _eOverlay.Dispose();
+        IsKnockedOut = false;
+    }
+}

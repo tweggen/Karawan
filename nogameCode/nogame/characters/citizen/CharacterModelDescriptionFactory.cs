@@ -43,6 +43,7 @@ public static class CharacterModelDescriptionFactory
             RunAnimName = "Run_InPlace",
             IdleAnimName = "Idle_Generic",
             DeathAnimName = "Death_FallForwards",
+            PunchRightAnim = "Punch_RightHand",   // S4b (KAR-545): in every NPC pack
             AnimationPackName = "locomotion",
             ModelBaseBone = "Root_M",
             ModelUrl = strModel,
