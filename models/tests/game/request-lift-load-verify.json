@@ -5,16 +5,10 @@
   "steps": [
     {
       "expect": {
-        "type": "nogame.scenes.root.Scene.kickoff"
-      },
-      "timeout": 60
-    },
-    {
-      "expect": {
         "type": "tale.npc.held"
       },
-      "timeout": 60,
-      "comment": "held again after the load (the requester's schedule must be back first)"
+      "timeout": 90,
+      "comment": "held again after the load - the first thing to expect: depending on start-up order the restored quest holds its passenger before the root scene's kickoff, and an expect for kickoff would drop the hold (KAR-543)"
     },
     {
       "expect": {
