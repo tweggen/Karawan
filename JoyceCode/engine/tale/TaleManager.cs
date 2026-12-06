@@ -1256,6 +1256,10 @@ public class TaleManager
 
     private PlayerRequests _playerRequests;
 
+    /// <summary>TALE S4b (KAR-541): who is confronting the player, and the cooldowns.</summary>
+    public ConfrontationBook Confrontations { get; } = new();
+
+
     /// <summary>
     /// TALE S3-a: requests NPCs make of the player. Built on first use from the registered
     /// PlayerRequestRegistry (empty if none is registered); tests may set their own.

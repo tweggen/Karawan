@@ -56,4 +56,14 @@ public class RoleDefinition
     /// Examples: ["man_police_Rig.fbx", "woman_police_Rig.fbx"] for authority.
     /// </summary>
     public List<string> Models { get; set; }
+
+    /// <summary>
+    /// TALE S4b (KAR-541): how the role reacts to violence from the player - "fight" (it hits back,
+    /// and confronts the player later over a grudge) or "flee" (default, also when absent).
+    /// Read only by the live game; the DES and the bake build their roles in code.
+    /// </summary>
+    public string OnAssault { get; set; }
+
+    /// <summary>TALE S4b: does this role hit back?</summary>
+    public bool FightsBack => string.Equals(OnAssault, "fight", StringComparison.OrdinalIgnoreCase);
 }

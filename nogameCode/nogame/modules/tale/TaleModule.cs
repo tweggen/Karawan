@@ -762,6 +762,51 @@ public class TaleModule : AModule
     }
 
 
+    private float _sinceGrudgeCheck;
+
+    /*
+     * TALE S4b T2 (KAR-541, plan §2.1): once a second, a materialised NPC within reach of the
+     * walking player that holds a grudge (ConfrontationRules.HoldsGrudge) is told to confront
+     * the player - its strategy decides whether its own state allows it. The nearest one only,
+     * and only while nobody fights the player already.
+     */
+    private void _lookForGrudges(float dt, DateTime gameNow)
+    {
+        _sinceGrudgeCheck += dt;
+        if (_sinceGrudgeCheck < 1f) return;
+        _sinceGrudgeCheck = 0f;
+
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || gameState.PlayerEntity != 1) return;
+        if (TaleNarrationBindings.Session != null) return;
+        if (_taleManager.Confrontations.ActiveCount >= ConfrontationBook.MaxInstigators) return;
+        var roles = I.TryGet<RoleRegistry>();
+        if (roles == null) return;
+
+        Vector3 player = gameState.PlayerPosition;
+        DefaultEcs.Entity nearest = default;
+        float nearestSq = ConfrontationRules.GrudgeRange * ConfrontationRules.GrudgeRange;
+        foreach (var e in _engine.GetEcsWorld().GetEntities()
+                     .With<engine.tale.components.TaleNpcId>()
+                     .With<engine.joyce.components.Transform3ToWorld>().AsEnumerable())
+        {
+            float dSq = Vector3.DistanceSquared(
+                e.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation with { Y = 0f },
+                player with { Y = 0f });
+            if (dSq > nearestSq) continue;
+            int id = e.Get<engine.tale.components.TaleNpcId>().NpcId;
+            var npc = _taleManager.GetSchedule(id);
+            if (npc == null || _taleManager.Confrontations.InCooldown(id, gameNow)) continue;
+            if (!ConfrontationRules.HoldsGrudge(npc, roles.Get(npc.Role ?? ""))) continue;
+            nearest = e;
+            nearestSq = dSq;
+        }
+        if (!nearest.IsAlive) return;
+        I.Get<engine.news.EventQueue>().Push(new Event(
+            nogame.characters.citizen.EntityStrategy.ConfrontEventPath(nearest), "grudge"));
+    }
+
+
     private void _onSocialFrame(object sender, float dt)
     {
         if (_taleManager == null) return;
@@ -773,6 +818,7 @@ public class TaleModule : AModule
 
         _advanceAbstractSchedules(gameNow);
         _taleManager.TickLiveSocial(gameNow);
+        _lookForGrudges(dt, gameNow);
         _rollSocialMetricsDay(gameNow);
         _publishPlayerStanding();
         _buildDebugSnapshot(gameNow);

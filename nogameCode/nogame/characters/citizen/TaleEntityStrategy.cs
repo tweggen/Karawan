@@ -31,6 +31,7 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     private readonly GoToStrategyPart _goTo;
     private readonly StayAtStrategyPart _stayAt;
+    private readonly ConfrontStrategyPart _confront;
     private RoutingPreferences _routingPreferences;
 
     private float _positionSyncTimer = 0f;
@@ -78,6 +79,9 @@ public class TaleEntityStrategy : AOneOfStrategy
         // S1-c: a crash ends this NPC's conversation before it collapses (no-op if not its partner).
         nogame.modules.tale.TaleNarrationBindings.EndByViolence(_npcId, PlayerAction.None, "crash event");
         _reportIfPlayer(ev, PlayerAction.RunOver);
+        // S4b: a vehicle ends a fight - measured: the player's ship, boarded beside the attacker,
+        // appears on it and knocks it over.
+        if (GetActiveStrategy() == _confront) _confront.NoteEnd(ConfrontEvents.ReasonCrash);
         _capturePreInterruptStrategy();
         TriggerStrategy("recover");
     }
@@ -85,16 +89,71 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     private void _onHitEvent(Event ev)
     {
+        var active = GetActiveStrategy();
+
+        /*
+         * TALE S4b (KAR-541, plan §2.4): in a fight the player's punch is judged by a logical hit
+         * test (B-c), not by the hand's contact - a resting body can miss it, and counting both
+         * would count one punch twice. So a router Hit from the player returns here, before it
+         * is reported as a fresh assault.
+         */
+        if (active == _confront && ev.Code == CitizenCollisionRouter.PlayerCode) return;
+
         // S1-c: a hit ends this NPC's conversation before it flees (no-op if not its partner).
         nogame.modules.tale.TaleNarrationBindings.EndByViolence(_npcId, PlayerAction.None, "hit event");
         // Before the recover check: a punch during recovery still counts.
         _reportIfPlayer(ev, PlayerAction.Assault);
-        var active = GetActiveStrategy();
-        if (active != Strategies["recover"])
+        if (active == Strategies["recover"]) return;
+
+        // TALE S4b T1: a fighting role whose fear (after this punch) is still low hits back.
+        if (ev.Code == CitizenCollisionRouter.PlayerCode && active != Strategies["flee"]
+            && active != _confront && _mayConfront("hit back"))
         {
-            _capturePreInterruptStrategy();
-            TriggerStrategy("flee");
+            return;
         }
+
+        if (active == _confront) _confront.NoteEnd(ConfrontEvents.ReasonFled);
+        _capturePreInterruptStrategy();
+        TriggerStrategy("flee");
+    }
+
+
+    /*
+     * TALE S4b T2: the social frame found this NPC holding a grudge within reach of the player
+     * (TaleModule). It acts on it only from its ordinary life - not while fleeing, recovering,
+     * talking or in Tier 2.
+     */
+    private void _onConfrontEvent(Event ev)
+    {
+        var active = GetActiveStrategy();
+        if (active != Strategies["activity"] && active != Strategies["travel"]) return;
+        if (_isTier2 || _inPlayerConversation()) return;
+        var npc = _taleManager.GetSchedule(_npcId);
+        var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
+        if (!ConfrontationRules.HoldsGrudge(npc, role)) return;
+        _mayConfront("grudge");
+    }
+
+
+    /*
+     * Enter the confrontation if the rules and the limits allow (logical thread): the player on
+     * foot and not talking, the role hitting back with its fear below the ceiling, no other
+     * instigator, no cooldown. True if it started.
+     */
+    private bool _mayConfront(string why)
+    {
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        var npc = _taleManager.GetSchedule(_npcId);
+        var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
+        if (gameState == null || gameState.PlayerEntity != 1) return false;
+        if (nogame.modules.tale.TaleNarrationBindings.Session != null) return false;
+        if (!ConfrontationRules.HitsBack(npc, role)) return false;
+        if (!_taleManager.Confrontations.TryBegin(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
+            return false;
+        Trace(_dc, $"NPC {_npcId} ({npc.Role}) confronts the player: {why}.");
+        _capturePreInterruptStrategy();
+        TriggerStrategy("confront");
+        return true;
     }
 
 
@@ -111,7 +170,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (!_hasPendingInterrupt()) return;
         if (_isTier2) return;
         var active = GetActiveStrategy();
-        if (active == Strategies["flee"] || active == Strategies["recover"]) return;
+        if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront) return;
         if (_inPlayerConversation()) return;
         Trace(_dc, $"NPC {_npcId} interrupted, advancing to the interrupt");
         _advanceAndTravel();
@@ -129,8 +188,9 @@ public class TaleEntityStrategy : AOneOfStrategy
     private void _capturePreInterruptStrategy()
     {
         var active = GetActiveStrategy();
-        // Don't overwrite if already in flee/recover (e.g., hit again during recovery)
-        if (active == Strategies["flee"] || active == Strategies["recover"]) return;
+        // Don't overwrite if already in flee/recover (e.g., hit again during recovery) - or in a
+        // confrontation (S4b): what it resumes afterwards is the part before the fight.
+        if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront) return;
         foreach (var kvp in Strategies)
         {
             if (kvp.Value == active)
@@ -145,6 +205,17 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     public override void GiveUpStrategy(IStrategyPart strategy)
     {
+        /*
+         * TALE S4b (KAR-541): a part's "done" is queued (QueueEventHandler) - a stay timer that
+         * fired just before the NPC was interrupted still arrives afterwards. A part that is not
+         * active any more has nothing to give up.
+         */
+        if (!ReferenceEquals(strategy, GetActiveStrategy()))
+        {
+            Trace(_dc, $"NPC {_npcId}: a stale give-up from an inactive part, ignored.");
+            return;
+        }
+
         if (strategy == Strategies["travel"])
         {
             // Travel complete → start activity at destination
@@ -161,7 +232,13 @@ public class TaleEntityStrategy : AOneOfStrategy
             else
                 Trace(_dc, $"NPC {_npcId} in Tier 2, not advancing");
         }
-        else if (strategy == Strategies["flee"] || strategy == Strategies["recover"])
+        else if (strategy == _confront && _confront.EndReason == ConfrontEvents.ReasonFled)
+        {
+            // S4b: too afraid to go on - it flees, and resumes the part before the fight after.
+            Trace(_dc, $"NPC {_npcId} gives up the fight and flees");
+            TriggerStrategy("flee");
+        }
+        else if (strategy == Strategies["flee"] || strategy == Strategies["recover"] || strategy == _confront)
         {
             string prior = _preInterruptStrategyName;
             _preInterruptStrategyName = null;
@@ -461,7 +538,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         {
             Trace(_dc, $"NPC {_npcId} destination '{locationName}' unreachable (distance={distToDestination:F0}m but no path). Staying at current location instead.");
             _setupActivity();
-            TriggerStrategyOnLogicalThread("activity");
+            _triggerUnlessInterrupted("activity");
             return;
         }
 
@@ -480,7 +557,33 @@ public class TaleEntityStrategy : AOneOfStrategy
             Navigator = navigator
         };
 
-        TriggerStrategyOnLogicalThread("travel");
+        _triggerUnlessInterrupted("travel");
+    }
+
+
+    /*
+     * TALE S4b (KAR-541): a route arrives asynchronously, often seconds after the storylet that
+     * asked for it. If the NPC meanwhile flees, recovers or confronts the player, switching to
+     * the route would cut that short - measured: a confrontation ended as "purged" in 2 of 5
+     * headless runs when the NPC's next route came back. So while an interruption runs, the
+     * arrived travel (or activity) becomes what it resumes afterwards (GiveUpStrategy).
+     */
+    private void _triggerUnlessInterrupted(string part)
+    {
+        var engine = _engine;
+        if (engine == null) return;
+        engine.RunMainThread(() =>
+        {
+            if (!_entity.IsAlive) return;
+            var active = GetActiveStrategy();
+            if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront)
+            {
+                Trace(_dc, $"NPC {_npcId}: {part} arrived during an interruption; resumed afterwards.");
+                _preInterruptStrategyName = part;
+                return;
+            }
+            TriggerStrategy(part);
+        });
     }
 
 
@@ -655,6 +758,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         sm.Unsubscribe(EntityStrategy.CrashEventPath(_entity), _onCrashEvent);
         sm.Unsubscribe(EntityStrategy.HitEventPath(_entity), _onHitEvent);
         sm.Unsubscribe(EntityStrategy.InterruptEventPath(_entity), _onInterruptEvent);
+        sm.Unsubscribe(EntityStrategy.ConfrontEventPath(_entity), _onConfrontEvent);
         base.OnExit();
     }
 
@@ -671,6 +775,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         sm.Subscribe(EntityStrategy.CrashEventPath(_entity), _onCrashEvent);
         sm.Subscribe(EntityStrategy.HitEventPath(_entity), _onHitEvent);
         sm.Subscribe(EntityStrategy.InterruptEventPath(_entity), _onInterruptEvent);
+        sm.Subscribe(EntityStrategy.ConfrontEventPath(_entity), _onConfrontEvent);
     }
 
     #endregion
@@ -712,6 +817,14 @@ public class TaleEntityStrategy : AOneOfStrategy
             StayDurationSeconds = 10f
         };
 
+        _confront = new ConfrontStrategyPart
+        {
+            Controller = this,
+            NpcId = npcId,
+            CharacterModelDescription = cmd,
+            TaleManager = taleManager
+        };
+
         // Reuse citizen flee/recover
         var walkNavigator = _createFallbackNavigator(startPosition);
 
@@ -739,6 +852,9 @@ public class TaleEntityStrategy : AOneOfStrategy
             },
             {
                 "travel", _goTo
+            },
+            {
+                "confront", _confront
             }
         };
     }

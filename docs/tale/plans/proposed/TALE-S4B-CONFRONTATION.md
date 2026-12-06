@@ -321,6 +321,29 @@ further by the outcome - the fight already put it at "feared".
 | **B-d** | Backup (T3) and the racket (T4); script 4. | c |
 | **B-e** | Docs (TALE ARCHITECTURE, REFERENCE, the roadmap's S4b, EXPECT_IMPLEMENTATION), acceptance in the windowed game by the owner. | a-d |
 
+### 3.1 As built: B-a (KAR-541, 2026-12-06)
+
+- **Built as planned:** `RoleDefinition.OnAssault` (drifter, hustler fight - 9.1 % of a
+  population by role weight, so about six of 70 NPCs near the start), `ConfrontationRules` and
+  `ConfrontationBook` (`JoyceCode/engine/tale/Confrontation.cs`), the fifth part
+  `ConfrontStrategyPart` with `ConfrontBehavior` (notice, approach at 18 km/h on the walking floor
+  with a line of sight, break-off at 30 m / ship / 30 s / fear / blocked / purge), T1 in
+  `_onHitEvent`, T2 via `TaleModule._lookForGrudges` → `ConfrontEventPath`, `ConfrontEvents`,
+  the verbs `test.tale.approach` and `test.tale.provoke`.
+- **Moved forward from B-c:** `test.player.punch` (faces the target, punches up to three times
+  until it lands) and the **two lanes** of `tests/run-game-scripts-ci.sh` - so
+  `models/tests/game/tale-confront.json` runs in CI from B-a on (the set: 11 scripts, ~105 s
+  locally).
+- **Found while building, fixed here:** a route that arrives asynchronously switched a fleeing,
+  recovering or confronting NPC to `travel` (a confrontation ended as `purged`); such arrivals
+  now become what the NPC resumes afterwards. `GiveUpStrategy` ignores a give-up from a part that
+  is no longer active (a stay timer queued just before the switch). A vehicle hitting the attacker
+  ends the fight with the reason `crash` - also the player's ship, boarded beside it.
+- **Found while building, fixed separately:** the player's punch never hit an NPC - NPC colliders
+  were centred on their feet (KAR-542, #257). Some NPCs stand up to a metre below the walking
+  floor, where a punch passes over them (KAR-544, open); `test.tale.approach` picks level spots
+  (±0.3 m). A flaky save/load lift script (KAR-543, open).
+
 ## 4. Save and cost
 
 - Nothing new is saved: a confrontation is transient (after a load the NPC is in its ordinary

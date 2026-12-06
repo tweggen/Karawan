@@ -1,0 +1,118 @@
+{
+  "name": "tale-confront",
+  "description": "KAR-541 (S4b B-a): (A) the player punches a hustler, it hits back - it confronts the player (T1) - and breaks off when the player boards the ship; (B) a hustler holding a grudge (T2, provoked) confronts the player and breaks off after 30 s without a strike (headless, tests/run-game-script.sh)",
+  "globalTimeout": 300,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the start"
+    },
+    {
+      "inject": {
+        "type": "test.tale.approach",
+        "code": "role:hustler"
+      },
+      "comment": "A: walk up to a hustler, facing it"
+    },
+    {
+      "expect": {
+        "type": "test.tale.approached"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      },
+      "comment": "faces the hustler, presses and releases <fire>"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.started"
+      },
+      "timeout": 5,
+      "comment": "T1: it hits back"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.ended",
+        "codeMatches": ":(ship|crash)$"
+      },
+      "timeout": 30,
+      "comment": "boarded beside it, the ship can appear on it and knock it over (crash)"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.tale.provoke",
+        "code": "role:hustler"
+      },
+      "comment": "B: another hustler holds a grudge"
+    },
+    {
+      "expect": {
+        "type": "test.tale.provoked"
+      },
+      "timeout": 10
+    },
+    {
+      "expect": {
+        "type": "tale.confront.started"
+      },
+      "timeout": 10,
+      "comment": "T2: it acts on it"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.ended",
+        "codeMatches": ":timeout$"
+      },
+      "timeout": 45,
+      "comment": "no strike yet (B-b): it gives up after 30 s"
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

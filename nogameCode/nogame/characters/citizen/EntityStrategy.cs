@@ -36,6 +36,10 @@ public class EntityStrategy : AOneOfStrategy
     static public string HitEventPath(in DefaultEcs.Entity e) =>
         $"@{e.ToString()}/nogame.characters.citizen.onHit";
 
+    /** TALE S4b (KAR-541): the NPC is to confront the player - a grudge on a later meeting. */
+    static public string ConfrontEventPath(in DefaultEcs.Entity e) =>
+        $"@{e.ToString()}/nogame.characters.citizen.onConfront";
+
     /** TALE S2b-d: the NPC's schedule has a pending interrupt (TaleEntityStrategy). */
     static public string InterruptEventPath(in DefaultEcs.Entity e) =>
         $"@{e.ToString()}/nogame.characters.citizen.onInterrupt";

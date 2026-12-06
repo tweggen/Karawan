@@ -106,9 +106,13 @@ public class TestVerbsTests
                 global::nogame.quests.Request.RequestQuestEvents.Passenger,
                 global::nogame.quests.Request.RequestQuestEvents.NpcHeld,
                 global::nogame.quests.Request.RequestQuestEvents.NpcReleased,
-                global::nogame.quests.Request.RequestQuestEvents.Ended })
+                global::nogame.quests.Request.RequestQuestEvents.Ended,
+                global::nogame.characters.citizen.ConfrontEvents.Started,
+                global::nogame.characters.citizen.ConfrontEvents.Strike,
+                global::nogame.characters.citizen.ConfrontEvents.Hit,
+                global::nogame.characters.citizen.ConfrontEvents.Ended })
             .ToList();
-        Assert.True(types.Count >= 14);
+        Assert.True(types.Count >= 22);
         foreach (var a in types)
         foreach (var b in types)
             Assert.False(b.StartsWith(a + "."), $"'{b}' lies below '{a}'");

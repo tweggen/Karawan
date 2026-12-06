@@ -20,36 +20,50 @@ mkdir -p "$LOG_DIR"
 # The plan's budget: 3 min per script; world generation alone takes tens of seconds.
 export JOYCE_TEST_TIMEOUT="${JOYCE_TEST_TIMEOUT:-180}"
 
-failed=0
+# Two lanes in parallel (KAR-541, S4b plan §2.7): the set outgrew the five minutes the owner set
+# for the job (decision D4 of docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md). Separate rwpaths, no
+# ports, no writes under the repo - two game processes do not collide. A save and its load stay
+# in one lane. Each lane records its failures in a file; the script waits for both.
 run() {
     local name="$1"; shift
     local start=$(date +%s)
-    if timeout $((JOYCE_TEST_TIMEOUT + 60)) "$SCRIPT_DIR/run-game-script.sh" "$@" > "$LOG_DIR/$name.log" 2>&1; then
+    local t="${SCRIPT_TIMEOUT:-$JOYCE_TEST_TIMEOUT}"
+    if JOYCE_TEST_TIMEOUT="$t" timeout $((t + 60)) "$SCRIPT_DIR/run-game-script.sh" "$@" > "$LOG_DIR/$name.log" 2>&1; then
         echo "PASS  $name  $(( $(date +%s) - start )) s"
     else
         echo "FAIL  $name  $(( $(date +%s) - start )) s  - $(grep -m1 -oE '\[TEST\] [A-Z]+: .*' "$LOG_DIR/$name.log" || tail -n 1 "$LOG_DIR/$name.log")"
-        failed=1
+        echo "$name" >> "$LOG_DIR/.failed"
     fi
 }
 
-run startup-smoke          tests/startup-smoke.json
-run world-gen-smoke        tests/world-gen-smoke.json
+lane_a() {
+    run startup-smoke          tests/startup-smoke.json
+    run world-gen-smoke        tests/world-gen-smoke.json
+    # Save in one process, restore in a second one on the same rwpath.
+    local rw=$(mktemp -d)
+    run narration-save         tests/narration-save.json "$rw"
+    run narration-restore      tests/narration-restore-verify.json "$rw"
+    rm -rf "$rw"
+    run test-verbs-smoke       tests/game/test-verbs-smoke.json
+    run request-food-delivery  tests/game/request-food-delivery.json
+    run tale-click-crowd       tests/game/tale-click-crowd.json
+}
 
-# Save in one process, restore in a second one on the same rwpath.
-RW=$(mktemp -d)
-run narration-save         tests/narration-save.json "$RW"
-run narration-restore      tests/narration-restore-verify.json "$RW"
-rm -rf "$RW"
+lane_b() {
+    run request-lift-passenger tests/game/request-lift-passenger.json
+    # Save during the ride in one process, load and finish it in a second one.
+    local rw=$(mktemp -d)
+    run request-lift-save      tests/game/request-lift-save.json "$rw"
+    run request-lift-load      tests/game/request-lift-load-verify.json "$rw"
+    rm -rf "$rw"
+    # S4b: the fights, one process; two world generations contend on 4 vCPUs.
+    SCRIPT_TIMEOUT=300 run tale-confront tests/game/tale-confront.json
+}
 
-run test-verbs-smoke       tests/game/test-verbs-smoke.json
-run request-food-delivery  tests/game/request-food-delivery.json
-run request-lift-passenger tests/game/request-lift-passenger.json
-run tale-click-crowd       tests/game/tale-click-crowd.json
+rm -f "$LOG_DIR/.failed"
+lane_a & pid_a=$!
+lane_b & pid_b=$!
+wait $pid_a
+wait $pid_b
 
-# Save during the ride in one process, load and finish it in a second one.
-RW=$(mktemp -d)
-run request-lift-save      tests/game/request-lift-save.json "$RW"
-run request-lift-load      tests/game/request-lift-load-verify.json "$RW"
-rm -rf "$RW"
-
-exit $failed
+[ ! -s "$LOG_DIR/.failed" ]
