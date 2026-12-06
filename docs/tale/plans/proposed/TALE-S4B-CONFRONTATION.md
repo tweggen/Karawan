@@ -4,7 +4,7 @@
 > (the player in the social graph: trust, `player_fact.*`, world actions; done), S2 (hearsay;
 > done) and S4 (groups with aims; done). Owner, 2026-12-06: S4b before S5.
 > **Status:** draft; **review GREEN** (Fable, round 5, 2026-12-06; rounds 1-4 YELLOW, all findings
-> worked in, §10); owner decisions D1-D6 open · **Written:** 2026-12-06 · Line references are from
+> worked in, §10); owner decisions D1-D6 taken 2026-12-06 as recommended (§5) · **Written:** 2026-12-06 · Line references are from
 > `origin/master` at `306f9567`.
 
 The owner wants NPCs able to engage the player physically (roadmap §8 Q2): today an NPC the
@@ -332,6 +332,8 @@ further by the outcome - the fight already put it at "feared".
   unchanged.
 
 ## 5. Decisions (owner)
+
+**Decided (owner, 2026-12-06): D1-D6 as recommended.**
 
 - **D1 - losing.** Recommended: knocked out, get up where you fell with 300 health, the attacker
   takes 20 % of your cash. Alternatives: wake up at home; reload the last save (game over).
