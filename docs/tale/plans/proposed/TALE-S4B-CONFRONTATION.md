@@ -3,8 +3,8 @@
 > Stage S4b of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-540). Depends on S1
 > (the player in the social graph: trust, `player_fact.*`, world actions; done), S2 (hearsay;
 > done) and S4 (groups with aims; done). Owner, 2026-12-06: S4b before S5.
-> **Status:** draft, round 5 after four YELLOW reviews (Fable, 2026-12-06; all findings worked in,
-> §10) · **Written:** 2026-12-06 · Line references are from
+> **Status:** draft; **review GREEN** (Fable, round 5, 2026-12-06; rounds 1-4 YELLOW, all findings
+> worked in, §10); owner decisions D1-D6 open · **Written:** 2026-12-06 · Line references are from
 > `origin/master` at `306f9567`.
 
 The owner wants NPCs able to engage the player physically (roadmap §8 Q2): today an NPC the
@@ -40,8 +40,8 @@ when the player loses or wins.
 - Hit events exist only because the NPC's behaviour forwards `OnCollision` to
   `CitizenCollisionRouter.Dispatch` (`TaleConversationBehavior.cs:115-134`).
 - The strategy is **event-driven only** (`AOneOfStrategy.cs:49-204`, no per-frame method).
-  `_capturePreInterruptStrategy` (`TaleEntityStrategy.cs:124-143`) skips only flee/recover;
-  `GiveUpStrategy` (`:146-187`) and `_onInterruptEvent` (`:102-112`) know the four parts;
+  `_capturePreInterruptStrategy` (`TaleEntityStrategy.cs:128-141`) skips only flee/recover;
+  `GiveUpStrategy` (`:144-187`) and `_onInterruptEvent` (`:102-112`) know the four parts;
   `OnDetach` triggers `TriggerStrategy(null)` (`AOneOfStrategy.cs:93-96`), so a fragment purge
   runs the active part's `OnExit`.
 - TaleEntityStrategy's parts: `activity`, `travel`, `flee`, `recover` (`:718-743`), switched by
@@ -325,7 +325,7 @@ further by the outcome - the fight already put it at "feared".
 
 - Nothing new is saved: a confrontation is transient (after a load the NPC is in its ordinary
   state); its outcome lives in TALE properties, facts and trust, which are saved; health and cash
-  are in `GameState`. The T2 cooldowns are in memory - after a load an NPC may confront again at
+  are in `GameState`. The confrontation cooldowns are in memory - after a load an NPC may confront again at
   once, which is acceptable.
 - The T2 rule runs once a second over materialised NPCs within 15 m - a handful.
 - The model bake grows by one clip per collection (measured in B-b); the scenario bake is
@@ -354,9 +354,16 @@ further by the outcome - the fight already put it at "feared".
   animation pack has a strike clip", the event names.
 - **Game scripts in CI** (§2.7, `tale-confront.json`), each part mutation-checked: no damage
   applied → part 1 fails; `defend_self` reported as `assault` (or counted twice) → part 2 fails
-  (it asserts two `tale.confront.hit`, then `tale.confront.ended …:fled`); no break-off on
-  boarding → part 3 fails. The hearsay greeting is checked by talking to a **groupmate** of a
-  beaten attacker (`heard_fights_back`, not `group_cold`). The job's
+  (it asserts two `tale.confront.hit`, then `tale.confront.ended …:fled`; the script punches at
+  `tale.confront.started` without delay - with 300 health after part 1, three strikes would end it
+  in a knockout first); no break-off on boarding → part 3 fails.
+- **The hearsay is pinned in xUnit, not in the game script** (round 5): its network pass runs at
+  game-hour boundaries (one per 75 real seconds) and passes a fact with chance 0.8, and the
+  groupmate's conversation script must be one with the branch. So: an attacker at trust 0 with
+  `player_fact.lost_to_player` → `PlayerGossip.Tell` gives its close tie `fights_back`; and a JSON
+  scan of `tale.generic.json` and `tale.tag.routine.json` (the two scripts with the branch) checks
+  the new gates sit before `group_warm`/`group_cold`. Talking to a groupmate of a beaten attacker
+  is part of the owner's check. The job's
   time measured with the two lanes, under 5 min.
 - **Bake:** the scenario bake byte-identical; the model bake's new clip frames measured.
 - **Owner's check in the windowed game:** a hustler hit back; the punch reads as a punch; losing
@@ -447,3 +454,9 @@ further by the outcome - the fight already put it at "feared".
   5. *`cashPaid` and `PlayerAction` values* → B-c.
   6. *Cooldown scope* → every end stamps it (§2.1).
   7. *Which D4* → the headless plan's (§2.7).
+- **Round 5 (Fable, 2026-12-06): GREEN** - buildable as written; round-4 responses verified
+  (the branch exists in exactly `tale.generic` and `tale.tag.routine`; a groupmate reaches the new
+  gates; `ConfrontEvents` linkable as its own file; no event name is a dot-prefix of another;
+  cashPaid plumbing correctly scoped). Minor notes absorbed: the hearsay pinned in xUnit, the
+  groupmate talk in the owner's check (§6); part 2 punches without delay (§6); "the confrontation
+  cooldowns" (§4); two line references (§1).
