@@ -115,4 +115,33 @@ public class ConfrontationRulesTests
         _out.WriteLine($"fighting roles: {fighting / total:P1} of a population by weight ({string.Join(", ", fighters)})");
         Assert.InRange(fighting / total, 0.01f, 0.5f);
     }
+
+
+    /*
+     * S4b B-b (KAR-545): the strike lands by distance and angle - a logical test, no NPC hand.
+     * The attacker faces -Z here.
+     */
+    [Fact]
+    public void AStrikeLandsInReachAndInFront()
+    {
+        var at = new System.Numerics.Vector3(10, 2, 10);
+        var fwd = new System.Numerics.Vector3(0, 0, -1);
+        Assert.True(ConfrontationRules.StrikeLands(at, fwd, at + new System.Numerics.Vector3(0, 0.5f, -1.2f)));
+        Assert.True(ConfrontationRules.StrikeLands(at, fwd, at + new System.Numerics.Vector3(1.0f, 0, -1.0f)));    // 45 degrees, 1.41 m
+        Assert.False(ConfrontationRules.StrikeLands(at, fwd, at + new System.Numerics.Vector3(0, 0, -1.7f)));      // out of reach
+        Assert.False(ConfrontationRules.StrikeLands(at, fwd, at + new System.Numerics.Vector3(1.2f, 0, -0.3f)));   // beside it (76 degrees)
+        Assert.False(ConfrontationRules.StrikeLands(at, fwd, at + new System.Numerics.Vector3(0, 0, 1.0f)));       // behind it
+        Assert.True(ConfrontationRules.StrikeReach > ConfrontationRules.StrikeRange);   // it strikes from where it stops
+    }
+
+
+    [Fact]
+    public void TenStrikesKnockOutAndTheyFitBeforeTheTimeout()
+    {
+        Assert.Equal(10, 1000 / ConfrontationRules.StrikeDamage);                 // owner D4
+        Assert.True(ConfrontationRules.StrikeInterval < ConfrontationRules.TimeoutSeconds);
+        Assert.True(ConfrontationRules.StrikeSeconds < ConfrontationRules.StrikeInterval);
+        Assert.InRange(ConfrontationRules.HealthAfterKnockout, 1, 999);
+        Assert.Equal(20, (int)System.MathF.Floor(100 * ConfrontationRules.MuggingShare)); // owner D1: 20 %
+    }
 }

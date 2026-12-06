@@ -17,7 +17,13 @@ public static class ConfrontEvents
     /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
 
+    /** B-b: code: the damage of a strike that landed on the player. */
+    public const string PlayerHit = "player.hit";
+    /** B-b: code: "walk" or "ship" - where the player was knocked out. */
+    public const string PlayerKnockedOut = "player.knockedOut";
+
     public const string ReasonFled = "fled";
+    public const string ReasonKnockout = "knockout";
     public const string ReasonDistance = "distance";
     public const string ReasonShip = "ship";
     public const string ReasonTimeout = "timeout";

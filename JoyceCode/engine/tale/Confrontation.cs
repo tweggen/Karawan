@@ -33,8 +33,51 @@ public static class ConfrontationRules
     /** The NPC turns to the player for this long before it moves (seconds). */
     public const float NoticeSeconds = 0.5f;
 
-    /** It closes in to this distance (metres) - the strike's reach comes with B-b. */
+    /** It closes in to this distance (metres) and strikes. */
     public const float StrikeRange = 1.3f;
+
+    /** S4b B-b (KAR-545): the strike lands if the player is this close (metres)... */
+    public const float StrikeReach = 1.6f;
+
+    /** ...and within this angle either side of the attacker's facing (degrees). */
+    public const float StrikeHalfAngleDegrees = 60f;
+
+    /** Damage per strike on the player's 1000 (owner D4: ten strikes knock out). */
+    public const int StrikeDamage = 100;
+
+    /** The punch clip starts where the player's does (frame 15) and reaches out this soon (seconds). */
+    public const ushort StrikeStartFrame = 15;
+    public const float StrikeContactSeconds = 0.1f;
+
+    /** A strike lasts this long; the next one comes this long after its start (seconds). */
+    public const float StrikeSeconds = 0.5f;
+    public const float StrikeInterval = 1.2f;
+
+    /** Knocked out (owner D1): the screen fades this long; the player gets up with this health. */
+    public const float KnockoutSeconds = 3f;
+    public const int HealthAfterKnockout = 300;
+
+    /** The attacker takes this share of the player's cash (owner D1; nothing in the ship). */
+    public const float MuggingShare = 0.2f;
+
+
+    /**
+     * Does a strike from <paramref name="attacker"/> facing <paramref name="forward"/> land on
+     * the player at <paramref name="player"/>? Flat distance and angle; logical, not a contact
+     * (plan §2.3: no NPC hand, and a resting body can miss a contact, KAR-538).
+     */
+    public static bool StrikeLands(System.Numerics.Vector3 attacker, System.Numerics.Vector3 forward,
+        System.Numerics.Vector3 player)
+    {
+        var to = (player - attacker) with { Y = 0f };
+        var fwd = forward with { Y = 0f };
+        float d = to.Length();
+        if (d > StrikeReach) return false;
+        if (d < 1e-3f) return true;
+        if (fwd.LengthSquared() < 1e-6f) return false;
+        float cos = System.Numerics.Vector3.Dot(to / d, System.Numerics.Vector3.Normalize(fwd));
+        return cos >= MathF.Cos(StrikeHalfAngleDegrees * MathF.PI / 180f);
+    }
 
     /** 18 km/h - below the running player's 22 km/h: who runs gets away. */
     public const float ApproachSpeed = 18f / 3.6f;
@@ -87,6 +130,9 @@ public sealed class ConfrontationBook
 
 
     public bool IsActive(int npcId) { lock (_lo) return _active.Contains(npcId); }
+
+    /** Who is fighting the player now. */
+    public List<int> ActiveIds() { lock (_lo) return new List<int>(_active); }
 
     public int ActiveCount { get { lock (_lo) return _active.Count; } }
 

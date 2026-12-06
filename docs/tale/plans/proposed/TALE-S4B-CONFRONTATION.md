@@ -344,6 +344,24 @@ further by the outcome - the fight already put it at "feared".
   floor, where a punch passes over them (KAR-544, open); `test.tale.approach` picks level spots
   (±0.3 m). A flaky save/load lift script (KAR-543, open).
 
+### 3.2 As built: B-b (KAR-545, 2026-12-06)
+
+- **The strike:** within 1.3 m the attacker plays `Punch_RightHand` once from frame 15 (where the
+  player's punch starts), tests the hit 0.1 s in (`ConfrontationRules.StrikeLands`: 1.6 m, ±60°),
+  and returns to idle after 0.5 s; the next strike comes 1.2 s after the last one started. A hit
+  costs the player 100 (`player.hit`, a red "-100" on screen). The 30 s timeout counts from the
+  last strike.
+- **The clip:** `Punch_RightHand.fbx` in the 13 packs that lacked it; the 14 current `ac-`
+  collections grew from 28.8 MB to 30.8 MB (+2.0 MB, +7 %). `AnimationPackCompletenessTests`
+  requires a strike clip in every pack.
+- **The knockout:** `nogame.modules.fight.KnockoutModule` (root scene) watches the health once per
+  logical frame for every source; at 0 the screen goes dark for 3 s ("You were knocked out."),
+  attackers break off (`knockout`), the player gets up with 300, and on foot the first attacker
+  takes 20 % of the cash (`LastMugging`, for B-c's outcome). `player.knockedOut` reports where.
+- **Script:** `tale-confront.json` part 1 (punch, stand still, knocked out) and part 3 (provoke,
+  board the ship); part 2 comes with B-c. Mutation-checked: with no damage the knockout never
+  comes.
+
 ## 4. Save and cost
 
 - Nothing new is saved: a confrontation is transient (after a load the NPC is in its ordinary
