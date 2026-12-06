@@ -463,6 +463,30 @@ public class TestVerbsModule : AModule
     }
 
 
+    /** For a failing pick: the ready fighters, grouped ones, and the nearest ready mate of each. */
+    private string _fightersSeen()
+    {
+        var tm = I.Get<TaleManager>();
+        var roles = I.Get<RoleRegistry>();
+        var ready = _readyNpcs();
+        var now = TaleNarrationBindings.GameNow();
+        var sb = new System.Text.StringBuilder($"ready {ready.Count}; fighters:");
+        foreach (var (id, e, _) in ready)
+        {
+            var n = tm.GetSchedule(id);
+            if (n == null || roles.Get(n.Role ?? "")?.FightsBack != true) continue;
+            var mates = tm.GetGroupmates(id);
+            var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            float nearest = float.PositiveInfinity;
+            foreach (var (oid, oe, _) in ready)
+                if (mates.Contains(oid)) nearest = MathF.Min(nearest, Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at));
+            string state = tm.Confrontations.IsActive(id) ? " fighting" : tm.Confrontations.InCooldown(id, now) ? " cooling" : "";
+            sb.Append($" {id}/{n.Role}/g{n.GroupId}/mate{(float.IsInfinity(nearest) ? "-" : nearest.ToString("F0"))}{state}");
+        }
+        return sb.ToString();
+    }
+
+
     /** Whether a materialised groupmate of <paramref name="npc"/> is within <paramref name="range"/>. */
     private bool _anyMateNear(NpcSchedule npc, Vector3 at, float range)
     {
@@ -552,12 +576,19 @@ public class TestVerbsModule : AModule
     }
 
 
-    private void _onProvoke(string selector)
+    private void _onProvoke(string selector) => _provoke(selector, 0f);
+
+
+    /** KAR-547: NPCs move and materialise; a selector may match nothing now and something soon. */
+    private const float ProvokeWaitSeconds = 10f;
+
+    private void _provoke(string selector, float waited)
     {
         var pick = _pickForFight(string.IsNullOrEmpty(selector) ? "role:hustler" : selector, requireFighter: true);
         if (pick is not { } p)
         {
-            _fail($"{Provoke}: no NPC of a fighting role ready to talk matches '{selector}' (or all are fighting / cooling down)");
+            if (waited < ProvokeWaitSeconds) { _after(1f, () => _provoke(selector, waited + 1f)); return; }
+            _fail($"{Provoke}: no NPC of a fighting role ready to talk matches '{selector}' (or all are fighting / cooling down) after {ProvokeWaitSeconds} s; {_fightersSeen()}");
             return;
         }
         var tm = I.Get<TaleManager>();
