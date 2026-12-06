@@ -715,7 +715,17 @@ public class ModelCache
                             break;
                     }
                     
-                    po = new(_engine, eRoot, shape, v3Pos, Quaternion.Identity)
+                    /*
+                     * KAR-542: a shape is centred on its body. A PhysicsAABB says where the body
+                     * is relative to the figure - a citizen's is (-0.3,0,-0.15)-(0.3,1.85,0.15),
+                     * from the feet up - so the body sits at the box's centre. Without the offset
+                     * the cylinder was centred on the feet, half underground with its top at the
+                     * waist, and the player's punch (the hand at 1.46 m) went over every NPC.
+                     * MoveKineticsSystem adds BodyOffset to the figure's position every move.
+                     * Models without a PhysicsAABB keep their behaviour.
+                     */
+                    Vector3 v3BodyOffset = mcp.Params.PhysicsAABB != null ? aabbPhysics.Center : default;
+                    po = new(_engine, eRoot, shape, v3Pos, Quaternion.Identity, v3BodyOffset)
                     {
                         CollisionProperties = collisionProperties
                     };
