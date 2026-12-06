@@ -126,9 +126,10 @@ public class PlayerInteractions
     /// only if the type's witness block wants it.
     /// </summary>
     public PlayerActionReport Report(int victimId, string interactionId, Vector3 at, DateTime gameNow,
-        IEnumerable<(int NpcId, Vector3 Position)> candidates, Func<int, Vector3, bool> lineOfSight = null)
+        IEnumerable<(int NpcId, Vector3 Position)> candidates, Func<int, Vector3, bool> lineOfSight = null,
+        float cashPaid = 0f)
     {
-        var victim = Apply(victimId, interactionId, gameNow);
+        var victim = Apply(victimId, interactionId, gameNow, cashPaid);
         if (!victim.Applied) return new PlayerActionReport(victim, Array.Empty<Witness>());
 
         var w = _types.Get(interactionId).Player?.Witness;
@@ -231,6 +232,13 @@ public class PlayerInteractions
     private PlayerInteractionResult _applyTrust(NpcSchedule npc, float delta, float scale, DateTime gameNow)
     {
         float before = PlayerTrust.StartFor(npc, gameNow);
+        /*
+         * TALE S4b (KAR-546): no change, no entry. ApplyPlayerTrust would create Trust[-1] at
+         * first contact even for a zero delta, and a bystander who saw a fight (defend_self,
+         * delta 0) would "know the player" - counted for standing and greeted as an
+         * acquaintance. Still applied, so the witnesses of the act are reached.
+         */
+        if (delta == 0f) return new PlayerInteractionResult(true, before, before, scale);
         if (delta > 0f) delta *= 1f - before;
         float after = _manager.ApplyPlayerTrust(npc, delta, gameNow);
         return new PlayerInteractionResult(true, before, after, scale);

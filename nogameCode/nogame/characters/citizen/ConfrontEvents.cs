@@ -17,6 +17,8 @@ public static class ConfrontEvents
     /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
 
+    /** B-c: the walking player threw a punch; code: the punch number (WalkController). */
+    public const string PlayerPunch = "player.punch";
     /** B-b: code: the damage of a strike that landed on the player. */
     public const string PlayerHit = "player.hit";
     /** B-b: code: "walk" or "ship" - where the player was knocked out. */

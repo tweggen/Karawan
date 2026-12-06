@@ -271,5 +271,71 @@
         "trustDelta": -0.08,
         "targetFact": "refused_me"
       }
+    },
+    {
+      "id": "defend_self",
+      "displayName": "Fought back (player, S4b)",
+      "trustDelta": 0.0,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.0,
+        "targetProperties": { "fear": 0.25 },
+        "cooldownMinutes": 0,
+        "repeatScale": 1.0,
+        "witness": { "factor": 0.0, "radius": 25, "maxCount": 8, "fact": "saw_fight", "lineOfSight": true }
+      }
+    },
+    {
+      "id": "beat_player",
+      "displayName": "Beat the player (S4b)",
+      "trustDelta": 0.0,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.0,
+        "targetProperties": { "anger": -0.3, "reputation": 0.1 },
+        "targetFact": "beat_him",
+        "cooldownMinutes": 0,
+        "repeatScale": 1.0,
+        "wealthPerCash": 0.002,
+        "witness": { "factor": 0.0, "radius": 25, "maxCount": 8, "fact": "saw_player_beaten", "lineOfSight": true }
+      }
+    },
+    {
+      "id": "lost_to_player",
+      "displayName": "Lost a fight to the player (S4b)",
+      "trustDelta": 0.0,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.0,
+        "targetProperties": { "fear": 0.2, "reputation": -0.1 },
+        "targetFact": "lost_to_player",
+        "cooldownMinutes": 0,
+        "repeatScale": 1.0,
+        "witness": { "factor": 0.0, "radius": 25, "maxCount": 8, "fact": "saw_player_win", "lineOfSight": true }
+      }
+    },
+    {
+      "id": "fight_broken_off",
+      "displayName": "A fight with the player broken off (S4b)",
+      "trustDelta": 0.0,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.0,
+        "targetProperties": { "anger": -0.1 },
+        "cooldownMinutes": 0,
+        "repeatScale": 1.0
+      }
     }
   ]

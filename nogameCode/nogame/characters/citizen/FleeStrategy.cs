@@ -25,7 +25,8 @@ public class FleeStrategy : AEntityStrategyPart
     /**
      * We need a walk behavior that exceeds our lifetime.
      */
-    public required INavigator Navigator { get; init; }
+    /** Settable (TALE S4b, KAR-546): a TALE NPC fleeing from the player gets a route away from it. */
+    public required INavigator Navigator { get; set; }
     
     
     public int FleeMilliseconds { get; set; } = 10000;
@@ -91,6 +92,11 @@ public class FleeStrategy : AEntityStrategyPart
         /*
          * In the flee state we run.
          */
+        _walkBehavior = new WalkBehavior()
+        {
+            CharacterModelDescription = CharacterModelDescription,
+            Navigator = Navigator
+        };
         Navigator.Speed = CharacterState.BasicSpeed * 2f;
         
         int generation = Interlocked.Increment(ref _timerGeneration);

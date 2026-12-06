@@ -53,6 +53,10 @@ public static class ConfrontationRules
     public const float StrikeSeconds = 0.5f;
     public const float StrikeInterval = 1.2f;
 
+    /** B-c (KAR-546): a punch that lands stops the attacker this long and pushes it back this far. */
+    public const float StaggerSeconds = 0.4f;
+    public const float StaggerPushback = 0.5f;
+
     /** Knocked out (owner D1): the screen fades this long; the player gets up with this health. */
     public const float KnockoutSeconds = 3f;
     public const int HealthAfterKnockout = 300;

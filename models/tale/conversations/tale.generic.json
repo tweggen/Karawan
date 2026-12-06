@@ -88,6 +88,8 @@
             { "if": "props.npc.offer.type == 'food_delivery' && props.player.has_delivery == 'false'", "goto": "offer_food" },
             { "if": "props.npc.offer.type == 'lift_home' && props.player.has_delivery == 'false'", "goto": "offer_lift" },
             { "if": "props.npc.group_at_war == 'true'", "goto": "at_war" },
+            { "if": "props.npc.met_player == 'false' && props.npc.heard_weight >= 0.2 && props.npc.heard_fights_back == 1", "goto": "heard_fights_back" },
+            { "if": "props.npc.met_player == 'false' && props.npc.heard_weight >= 0.2 && props.npc.heard_got_beaten == 1", "goto": "heard_got_beaten" },
             { "if": "props.npc.met_player == 'false' && props.npc.group_standing >= 0.05", "goto": "group_warm" },
             { "if": "props.npc.met_player == 'false' && props.npc.group_standing <= -0.15", "goto": "group_cold" },
             { "if": "props.npc.met_player == 'false' && props.npc.heard_weight >= 0.2 && props.npc.heard_player <= -0.2 && props.npc.heard_hurt_someone == 1", "goto": "heard_hurt" },
@@ -169,6 +171,26 @@
           "texts": [
             "I've heard about you. You hurt one of ours.",
             "People talk. Keep your hands to yourself around here."
+          ]
+        }
+      ]
+    },
+    "heard_fights_back": {
+      "flow": [
+        {
+          "texts": [
+            "Heard you can handle yourself.",
+            "You're the one who sent him running. Didn't think you had it in you."
+          ]
+        }
+      ]
+    },
+    "heard_got_beaten": {
+      "flow": [
+        {
+          "texts": [
+            "Heard someone put you on the ground. Careful who you cross.",
+            "Word is you lost a fight around here. Watch yourself."
           ]
         }
       ]

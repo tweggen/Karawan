@@ -534,6 +534,7 @@ public class TestVerbsModule : AModule
         // The grudge is given on arrival: given first, the NPC would act on it during the walk
         // and report its start before this reports Provoked (a script waiting for Provoked
         // would drop the start).
+        _approached = p.E;   // the one test.player.punch aims at
         _walkTo(at + away * ProvokeDistance, at, () =>
         {
             tm.ApplyPlayerTrust(p.Npc, -1f, TaleNarrationBindings.GameNow());   // the one writer of Trust[-1]; clamps to 0
@@ -564,7 +565,17 @@ public class TestVerbsModule : AModule
         // Listen on the NPC's hit path for whether a punch landed.
         int hits = 0;
         string hitPath = target.IsAlive ? nogame.characters.citizen.EntityStrategy.HitEventPath(target) : null;
-        Action<engine.news.Event> onHit = _ => ++hits;
+        // In a fight the punch is judged logically (tale.confront.hit); the router's Hit, which the
+        // fight ignores, must not count as landed then - or the verb would not try again.
+        int targetId = target.IsAlive && target.Has<engine.tale.components.TaleNpcId>()
+            ? target.Get<engine.tale.components.TaleNpcId>().NpcId : -1;
+        string npcPrefix = targetId >= 0 ? targetId + ":" : null;
+        // Fighting already when the punch was thrown? (The punch that STARTS a fight - T1 - comes
+        // as a router Hit and counts.)
+        bool fightingBefore = targetId >= 0 && I.TryGet<TaleManager>()?.Confrontations.IsActive(targetId) == true;
+        Action<engine.news.Event> onHit = _ => { if (!fightingBefore) ++hits; };
+        Action<engine.news.Event> onLogicalHit = ev => { if (npcPrefix != null && ev.Code?.StartsWith(npcPrefix) == true) ++hits; };
+        I.Get<engine.news.SubscriptionManager>().Subscribe(nogame.characters.citizen.ConfrontEvents.Hit, onLogicalHit);
         if (hitPath != null) I.Get<engine.news.SubscriptionManager>().Subscribe(hitPath, onHit);
         int tries = 0;
         void punchOnce()
@@ -576,8 +587,13 @@ public class TestVerbsModule : AModule
                 _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<fire>");
                 _after(0.4f, () =>
                 {
-                    if (hits == 0 && tries < PunchTries && hitPath != null) { punchOnce(); return; }
+                    // A fight that began after the first punch means it landed, however late the hit
+                    // was reported (under load it can come after this window).
+                    bool fightStarted = !fightingBefore && targetId >= 0
+                        && I.TryGet<TaleManager>()?.Confrontations.IsActive(targetId) == true;
+                    if (hits == 0 && !fightStarted && tries < PunchTries && hitPath != null) { punchOnce(); return; }
                     if (hitPath != null) I.Get<engine.news.SubscriptionManager>().Unsubscribe(hitPath, onHit);
+                    I.Get<engine.news.SubscriptionManager>().Unsubscribe(nogame.characters.citizen.ConfrontEvents.Hit, onLogicalHit);
                     _push(Punched, hits.ToString());
                 });
             });
