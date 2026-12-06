@@ -362,6 +362,27 @@ further by the outcome - the fight already put it at "feared".
   board the ship); part 2 comes with B-c. Mutation-checked: with no damage the knockout never
   comes.
 
+### 3.3 As built: B-c (KAR-546, 2026-12-06)
+
+- **Fighting back:** `WalkController` publishes `player.punch`; each `ConfrontBehavior` judges it
+  logically (the attacker within 1.6 m, ±60° in front of the player) - the only source of hits in
+  a fight. A landed punch: `tale.confront.hit`, `defend_self` (fear +0.25, no trust change, no
+  `hit_me`, cooldown 0, witnesses `saw_fight`), a 0.4 s stagger 0.5 m back; above fear 0.5 the
+  attacker flees - **away from the player** (a 30 m straight route; also for anyone the player
+  punches, who used to run along a fixed route from its start position).
+- **Outcomes:** `beat_player` (with the mugged cash, `cashPaid` now carried through
+  `Report`/`ReportPlayerAction`), `lost_to_player`, `fight_broken_off`; the attacker's facts
+  `beat_him` / `lost_to_player` travel as `got_beaten` / `fights_back`; greetings gated before
+  `group_warm`/`group_cold` in `tale.generic` and `tale.tag.routine`. A zero trust delta writes no
+  entry (bystanders of a fight stay strangers).
+- **Found while building, fixed here:** the approach stepped exactly to the strike range and
+  converged on 1.3000001 m - the attacker stood there and never struck (measured, 1 run in ~3
+  under load); it now steps 0.1 m inside. `test.player.punch` counts a logical hit in a fight
+  and stops once a fight it started is running (a late hit report under load made it punch
+  again and scare the attacker off).
+- **Script:** `tale-confront.json` parts 1-3; 12 of 12 under load. Mutation: the punch reported as
+  `assault` (its cooldown swallows the second) - the attacker does not flee, part 2 fails.
+
 ## 4. Save and cost
 
 - Nothing new is saved: a confrontation is transient (after a load the NPC is in its ordinary

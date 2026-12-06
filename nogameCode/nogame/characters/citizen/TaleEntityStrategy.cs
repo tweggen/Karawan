@@ -114,7 +114,30 @@ public class TaleEntityStrategy : AOneOfStrategy
 
         if (active == _confront) _confront.NoteEnd(ConfrontEvents.ReasonFled);
         _capturePreInterruptStrategy();
+        if (ev.Code == CitizenCollisionRouter.PlayerCode) _fleeFromPlayer();
         TriggerStrategy("flee");
+    }
+
+
+    /*
+     * TALE S4b (KAR-546): flee AWAY from the player. The fallback flee route runs from the NPC's
+     * start position to a fixed point beside it and back - possibly toward the player. From a
+     * hit by the player or a lost fight the NPC now runs 30 m straight away from it.
+     */
+    private void _fleeFromPlayer()
+    {
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || !_entity.IsAlive || !_entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
+        Vector3 from = _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+        Vector3 player = gameState.PlayerPosition;
+        var away = (from - player) with { Y = 0f };
+        away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : Vector3.UnitX;
+
+        var pod = new PositionDescription(_startPosition) { Position = from };
+        var route = new SegmentRoute { LoopSegments = false };
+        route.Segments.Add(new SegmentEnd { Position = from, Up = Vector3.UnitY, Right = Vector3.UnitX, PositionDescription = pod });
+        route.Segments.Add(new SegmentEnd { Position = from + away * 30f, Up = Vector3.UnitY, Right = Vector3.UnitX });
+        ((FleeStrategy)Strategies["flee"]).Navigator = new SegmentNavigator { SegmentRoute = route, Position = pod };
     }
 
 
@@ -234,8 +257,10 @@ public class TaleEntityStrategy : AOneOfStrategy
         }
         else if (strategy == _confront && _confront.EndReason == ConfrontEvents.ReasonFled)
         {
-            // S4b: too afraid to go on - it flees, and resumes the part before the fight after.
+            // S4b: too afraid to go on - it flees, away from the player, and resumes the part
+            // before the fight after.
             Trace(_dc, $"NPC {_npcId} gives up the fight and flees");
+            _fleeFromPlayer();
             TriggerStrategy("flee");
         }
         else if (strategy == Strategies["flee"] || strategy == Strategies["recover"] || strategy == _confront)

@@ -52,6 +52,32 @@ public class ConfrontStrategyPart : AEntityStrategyPart
     }
 
 
+    /*
+     * B-c (KAR-546, plan §2.6): the outcome, applied to the attacker through the S1 pipeline: it
+     * beat the player (and keeps what it took), lost (fled), or the fight just ended. A vehicle
+     * knocking it over and a purge are no outcome of the fight.
+     */
+    private void _reportOutcome(string reason)
+    {
+        PlayerAction action = reason switch
+        {
+            ConfrontEvents.ReasonKnockout => PlayerAction.BeatPlayer,
+            ConfrontEvents.ReasonFled => PlayerAction.LostToPlayer,
+            ConfrontEvents.ReasonDistance or ConfrontEvents.ReasonShip
+                or ConfrontEvents.ReasonTimeout or ConfrontEvents.ReasonBlocked => PlayerAction.FightBrokenOff,
+            _ => PlayerAction.None
+        };
+        if (action == PlayerAction.None) return;
+        float cash = 0f;
+        if (action == PlayerAction.BeatPlayer
+            && nogame.modules.fight.KnockoutModule.LastMugging is { } m && m.NpcId == NpcId) cash = m.Cash;
+        var at = _entity.IsAlive && _entity.Has<engine.joyce.components.Transform3ToWorld>()
+            ? _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation
+            : System.Numerics.Vector3.Zero;
+        nogame.modules.tale.PlayerActionReporter.Report(NpcId, action, at, cash);
+    }
+
+
     public override void OnEnter()
     {
         _ending = false;
@@ -71,6 +97,7 @@ public class ConfrontStrategyPart : AEntityStrategyPart
         string reason = EndReason ?? ConfrontEvents.ReasonPurged;
         EndReason = reason;
         TaleManager.Confrontations.End(NpcId, nogame.modules.tale.TaleNarrationBindings.GameNow());
+        _reportOutcome(reason);
         ConfrontEvents.Push(ConfrontEvents.Ended, $"{NpcId}:{reason}");
     }
 }

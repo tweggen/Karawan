@@ -130,6 +130,11 @@ public class WalkController : AController, IInputPart
      * (NPCs read this as AnyWeapon and flee). Disarmed = 0 (no solid layer
      * presence; NPC OnCollision filters ignore it).
      */
+    /** TALE S4b (KAR-546): pushed when the walking player throws a punch; code: the punch number. */
+    public const string PunchEvent = nogame.characters.citizen.ConfrontEvents.PlayerPunch;
+    private int _punchNumber;
+
+
     private void _setHandArmed(bool armed)
     {
         if (RightHandEntity == default || !RightHandEntity.IsAlive) return;
@@ -449,6 +454,12 @@ public class WalkController : AController, IInputPart
             _lastAttackFrame = currentFrame;
             _attackState = AttackState.Attacking;
             _setHandArmed(true);
+            /*
+             * TALE S4b (KAR-546): the punch as an event - a confrontation judges it by a logical
+             * hit test (a resting NPC body can miss the hand's contact, KAR-538). The number
+             * tells one punch from the next.
+             */
+            I.Get<EventQueue>().Push(new Event(PunchEvent, (++_punchNumber).ToString()));
         }
 
         if (forceFrameZero>=0 || newAnimState != _characterAnimState)

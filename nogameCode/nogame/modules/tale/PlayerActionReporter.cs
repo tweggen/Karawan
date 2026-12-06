@@ -24,7 +24,7 @@ public static class PlayerActionReporter
     private const float EventHeight = 1.0f;
 
 
-    public static void Report(int victimId, PlayerAction action, Vector3 at)
+    public static void Report(int victimId, PlayerAction action, Vector3 at, float cashPaid = 0f)
     {
         string id = PlayerActionClassifier.InteractionId(action);
         if (id == null) return;
@@ -33,7 +33,7 @@ public static class PlayerActionReporter
         {
             var tm = I.Get<TaleManager>();
             var report = tm.ReportPlayerAction(victimId, id, at, TaleNarrationBindings.GameNow(),
-                _materialisedTaleNpcs(), _lineOfSight(at));
+                _materialisedTaleNpcs(), _lineOfSight(at), cashPaid);
             if (report.Victim.Applied)
             {
                 Trace(_dc, $"player {id} on NPC {victimId}: trust {report.Victim.TrustBefore:F2} -> "

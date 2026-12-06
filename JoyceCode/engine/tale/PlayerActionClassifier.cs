@@ -7,7 +7,13 @@ public enum PlayerAction
 {
     None,
     Assault,
-    RunOver
+    RunOver,
+    /** TALE S4b (KAR-546): a punch at an NPC that attacked first - self-defence, not an assault. */
+    DefendSelf,
+    /** S4b: the outcome of a confrontation, applied to the attacker. */
+    BeatPlayer,
+    LostToPlayer,
+    FightBrokenOff
 }
 
 
@@ -57,6 +63,10 @@ public static class PlayerActionClassifier
     {
         PlayerAction.Assault => "assault",
         PlayerAction.RunOver => "run_over",
+        PlayerAction.DefendSelf => "defend_self",
+        PlayerAction.BeatPlayer => "beat_player",
+        PlayerAction.LostToPlayer => "lost_to_player",
+        PlayerAction.FightBrokenOff => "fight_broken_off",
         _ => null
     };
 }

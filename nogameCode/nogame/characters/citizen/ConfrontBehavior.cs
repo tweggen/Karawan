@@ -44,18 +44,62 @@ public class ConfrontBehavior : ABehavior
     private bool _strikeChecked;
     private float _nextStrikeIn;
 
+    /* B-c (KAR-546): the player hits back. */
+    private float _staggerLeft;
+    private int _lastPunch = -1;
+    private readonly Action<engine.news.Event> _onPunch;
+
 
     public ConfrontBehavior(ConfrontStrategyPart part, int npcId, CharacterModelDescription cmd)
     {
         _part = part;
         _npcId = npcId;
         _cmd = cmd;
+        _onPunch = _onPlayerPunch;
+    }
+
+
+    public override void OnDetach(in Entity entity)
+    {
+        I.Get<engine.news.SubscriptionManager>().Unsubscribe(ConfrontEvents.PlayerPunch, _onPunch);
+        base.OnDetach(entity);
+    }
+
+
+    /*
+     * B-c (plan §2.4): the player's punch, judged by a logical test - the attacker within reach
+     * and in front of the player - and nothing else: router Hits from the player are ignored in a
+     * fight (TaleEntityStrategy._onHitEvent), so one punch counts once. A landed punch is
+     * self-defence (defend_self: fear +0.25, no new grudge); the attacker staggers, and flees on
+     * the next frame if its fear is now above the ceiling.
+     */
+    private void _onPlayerPunch(engine.news.Event ev)
+    {
+        if (_part.EndReason != null || !_placed) return;
+        if (!int.TryParse(ev.Code, out int punch) || punch == _lastPunch) return;
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || gameState.PlayerEntity != 1) return;
+        Vector3 player = gameState.PlayerPosition;
+        var playerForward = Vector3.Transform(-Vector3.UnitZ, (Quaternion)gameState.PlayerOrientation);
+        if (!ConfrontationRules.StrikeLands(player, playerForward, _position)) return;
+
+        _lastPunch = punch;
+        ConfrontEvents.Push(ConfrontEvents.Hit, $"{_npcId}:{punch}");
+        nogame.modules.tale.PlayerActionReporter.Report(_npcId, engine.tale.PlayerAction.DefendSelf, _position);
+
+        _strikeT = -1f;                       // a strike in progress is broken off
+        _clip = null;
+        _driver.Reset();
+        _staggerLeft = ConfrontationRules.StaggerSeconds;
+        var away = (_position - player) with { Y = 0f };
+        if (away.LengthSquared() > 1e-6f) _position += Vector3.Normalize(away) * ConfrontationRules.StaggerPushback;
     }
 
 
     public override void OnAttach(in Engine engine0, in Entity entity0)
     {
         base.OnAttach(engine0, entity0);
+        I.Get<engine.news.SubscriptionManager>().Subscribe(ConfrontEvents.PlayerPunch, _onPunch);
         if (entity0.Has<engine.physics.components.Body>())
         {
             ref var cBody = ref entity0.Get<engine.physics.components.Body>();
@@ -90,7 +134,6 @@ public class ConfrontBehavior : ABehavior
         float distance = toPlayer.Length();
         _elapsed += dt;
         _sinceStrike += dt;
-
         if (nogame.modules.fight.KnockoutModule.IsKnockedOut) { _part.BreakOff(ConfrontEvents.ReasonKnockout); return; }
         if (gameState.PlayerEntity == 0) { _part.BreakOff(ConfrontEvents.ReasonShip); return; }
         if (distance > ConfrontationRules.BreakOffDistance) { _part.BreakOff(ConfrontEvents.ReasonDistance); return; }
@@ -102,6 +145,14 @@ public class ConfrontBehavior : ABehavior
             return;
         }
 
+        if (_staggerLeft > 0f)
+        {
+            _staggerLeft -= dt;
+            _position.Y = _floorAt(_position, entity);
+            I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
+            _animate(entity, _cmd.IdleAnimName);
+            return;
+        }
         if (_strikeT >= 0f)
         {
             _strike(entity, gameState, player, dt);
@@ -125,7 +176,12 @@ public class ConfrontBehavior : ABehavior
             {
                 if (_blockedFor >= 1f) { _part.BreakOff(ConfrontEvents.ReasonBlocked); return; }
             }
-            float step = MathF.Min(ConfrontationRules.ApproachSpeed * dt, distance - ConfrontationRules.StrikeRange);
+            /*
+             * Step to 0.1 m INSIDE the strike range: stepping exactly to it converged on
+             * 1.3000001 m and never struck (measured: an attacker stood at d = 1.30 for 15 s).
+             */
+            float step = MathF.Min(ConfrontationRules.ApproachSpeed * dt,
+                distance - (ConfrontationRules.StrikeRange - 0.1f));
             var next = _position + Vector3.Normalize(toPlayer) * step;
             next.Y = _floorAt(next, entity);
             _position = next;
