@@ -86,7 +86,9 @@ public class ConfrontStrategyPart : AEntityStrategyPart
         {
             MaxDistance = (short)ConfrontationRules.BreakOffDistance
         });
-        ConfrontEvents.Push(ConfrontEvents.Started, NpcId.ToString());
+        // "<npc>" for the instigator, "<npc>:backup" for a groupmate who joined (T3, KAR-547).
+        bool backup = TaleManager.Confrontations.Instigator is int i && i >= 0 && i != NpcId;
+        ConfrontEvents.Push(ConfrontEvents.Started, backup ? $"{NpcId}:backup" : NpcId.ToString());
     }
 
 

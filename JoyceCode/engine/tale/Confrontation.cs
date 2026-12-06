@@ -114,6 +114,18 @@ public static class ConfrontationRules
         && _fear(npc) <= FearCeiling;
 
 
+    /** T3 (B-d, KAR-547): groupmates within this distance of the instigator back it up (metres). */
+    public const float BackupRange = 25f;
+
+    /** T3: ...if the player's standing with their group is at most this (S1; -0.5 after one punch). */
+    public const float BackupStanding = -0.3f;
+
+
+    /** T3: does <paramref name="npc"/>, whatever its role, back up a groupmate fighting the player? */
+    public static bool BacksUp(NpcSchedule npc, float groupStanding) =>
+        npc != null && npc.GroupId >= 0 && groupStanding <= BackupStanding && _fear(npc) <= FearCeiling;
+
+
     /** Is <paramref name="npc"/> too afraid to go on? */
     public static bool TooAfraid(NpcSchedule npc) => _fear(npc) > FearCeiling;
 }
@@ -127,10 +139,17 @@ public static class ConfrontationRules
 public sealed class ConfrontationBook
 {
     public const int MaxInstigators = 1;
+    /** T3 (B-d): groupmates who join the instigator. */
+    public const int MaxBackups = 2;
 
     private readonly object _lo = new();
     private readonly HashSet<int> _active = new();
     private readonly Dictionary<int, DateTime> _ended = new();
+    private int _instigator = -1;
+
+
+    /** Who started the fight now running (-1 when none): the one who takes the cash on a knockout. */
+    public int Instigator { get { lock (_lo) return _instigator; } }
 
 
     public bool IsActive(int npcId) { lock (_lo) return _active.Contains(npcId); }
@@ -158,6 +177,22 @@ public sealed class ConfrontationBook
             if (_ended.TryGetValue(npcId, out var at) && gameNow >= at && gameNow < at + ConfrontationRules.Cooldown)
                 return false;
             _active.Add(npcId);
+            _instigator = npcId;
+            return true;
+        }
+    }
+
+
+    /** T3 (B-d): join the fight running now as a backup, if there is one and room. */
+    public bool TryBeginBackup(int npcId, DateTime gameNow)
+    {
+        lock (_lo)
+        {
+            if (_instigator < 0 || _active.Contains(npcId)) return false;
+            if (_active.Count >= MaxInstigators + MaxBackups) return false;
+            if (_ended.TryGetValue(npcId, out var at) && gameNow >= at && gameNow < at + ConfrontationRules.Cooldown)
+                return false;
+            _active.Add(npcId);
             return true;
         }
     }
@@ -170,6 +205,7 @@ public sealed class ConfrontationBook
         {
             if (!_active.Remove(npcId)) return;
             _ended[npcId] = gameNow;
+            if (_instigator == npcId || _active.Count == 0) _instigator = -1;
         }
     }
 }

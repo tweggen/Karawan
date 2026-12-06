@@ -151,6 +151,11 @@ public class TaleEntityStrategy : AOneOfStrategy
         var active = GetActiveStrategy();
         if (active != Strategies["activity"] && active != Strategies["travel"]) return;
         if (_isTier2 || _inPlayerConversation()) return;
+        if (ev.Code == BackupCode)
+        {
+            _mayBackUp();
+            return;
+        }
         var npc = _taleManager.GetSchedule(_npcId);
         var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
         if (!ConfrontationRules.HoldsGrudge(npc, role)) return;
@@ -174,6 +179,45 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (!_taleManager.Confrontations.TryBegin(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
             return false;
         Trace(_dc, $"NPC {_npcId} ({npc.Role}) confronts the player: {why}.");
+        _capturePreInterruptStrategy();
+        TriggerStrategy("confront");
+        _callBackup();
+        return true;
+    }
+
+
+    public const string BackupCode = "backup";
+
+
+    /*
+     * TALE S4b T3 (KAR-547, plan §2.1): a gang backs up its own. When this NPC starts a fight, its
+     * materialised groupmates within reach are told; each decides on its own state (_mayBackUp).
+     */
+    private void _callBackup()
+    {
+        var mates = new System.Collections.Generic.HashSet<int>(_taleManager.GetGroupmates(_npcId));
+        if (mates.Count == 0 || !_entity.IsAlive || !_entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
+        Vector3 at = _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+        float rangeSq = ConfrontationRules.BackupRange * ConfrontationRules.BackupRange;
+        foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+        {
+            if (!mates.Contains(id) || !e.IsAlive || !e.Has<engine.joyce.components.Transform3ToWorld>()) continue;
+            if (Vector3.DistanceSquared(e.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation, at) > rangeSq) continue;
+            I.Get<engine.news.EventQueue>().Push(new Event(EntityStrategy.ConfrontEventPath(e), BackupCode));
+        }
+    }
+
+
+    /* T3: join a groupmate's fight - any role, if the player's standing with the group is low and its fear too. */
+    private bool _mayBackUp()
+    {
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || gameState.PlayerEntity != 1) return false;
+        var npc = _taleManager.GetSchedule(_npcId);
+        if (!ConfrontationRules.BacksUp(npc, _taleManager.GetGroupStanding(_npcId).Standing)) return false;
+        if (!_taleManager.Confrontations.TryBeginBackup(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
+            return false;
+        Trace(_dc, $"NPC {_npcId} ({npc.Role}) backs up a groupmate against the player.");
         _capturePreInterruptStrategy();
         TriggerStrategy("confront");
         return true;

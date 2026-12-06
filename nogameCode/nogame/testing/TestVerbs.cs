@@ -92,6 +92,8 @@ public static class TestVerbs
         {
             "npc" => int.TryParse(value, out int id) && id == npcId,
             "role" => roleOf(npcId) == value,
+            // KAR-547: of this role (any, if empty), with a groupmate near enough to back it up (the verb checks that).
+            "backed" => value.Length == 0 || roleOf(npcId) == value,
             "offer" => offerTypeOf(npcId) == value,
             _ => false
         };

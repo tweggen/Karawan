@@ -437,13 +437,20 @@ public class TestVerbsModule : AModule
             if (npc == null) continue;
             if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
             if (requireFighter && roles.Get(npc.Role ?? "")?.FightsBack != true) continue;
-            // Alone: the player's punch must reach this NPC, not one standing beside it.
             var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            bool backed = selector.StartsWith("backed:");
+            // KAR-547: a fight of one is one with no groupmate in backup range - else T3 brings
+            // company the script does not expect, and the company holds the fight book.
+            if (!backed && _anyMateNear(npc, at, ConfrontationRules.BackupRange + 5f)) continue;
+            // Alone: the player's punch must reach this NPC, not one standing beside it. (Not for
+            // backed: no punch there, and its mate is the one standing beside it.)
             bool crowded = false;
             foreach (var (oid, oe) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
                 if (oid != id && oe.IsAlive && oe.Has<Transform3ToWorld>()
                     && Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < 2.5f) crowded = true;
-            if (crowded) continue;
+            if (crowded && !backed) continue;
+            // backed:<role> (KAR-547): a groupmate ready (standing or walking) within backup range.
+            if (backed && _readyMateOf(npc, at) is not { } mate) continue;
             // A level spot: the punch has no more vertical tolerance than this. Measured: some
             // NPCs stand up to a metre below the walking floor the player stands on (KAR-544),
             // and the player's hand then passes over their collider.
@@ -453,6 +460,57 @@ public class TestVerbsModule : AModule
             walking ??= (id, e, npc);
         }
         return walking;
+    }
+
+
+    /** For a failing pick: the ready fighters, grouped ones, and the nearest ready mate of each. */
+    private string _fightersSeen()
+    {
+        var tm = I.Get<TaleManager>();
+        var roles = I.Get<RoleRegistry>();
+        var ready = _readyNpcs();
+        var now = TaleNarrationBindings.GameNow();
+        var sb = new System.Text.StringBuilder($"ready {ready.Count}; fighters:");
+        foreach (var (id, e, _) in ready)
+        {
+            var n = tm.GetSchedule(id);
+            if (n == null || roles.Get(n.Role ?? "")?.FightsBack != true) continue;
+            var mates = tm.GetGroupmates(id);
+            var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            float nearest = float.PositiveInfinity;
+            foreach (var (oid, oe, _) in ready)
+                if (mates.Contains(oid)) nearest = MathF.Min(nearest, Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at));
+            string state = tm.Confrontations.IsActive(id) ? " fighting" : tm.Confrontations.InCooldown(id, now) ? " cooling" : "";
+            sb.Append($" {id}/{n.Role}/g{n.GroupId}/mate{(float.IsInfinity(nearest) ? "-" : nearest.ToString("F0"))}{state}");
+        }
+        return sb.ToString();
+    }
+
+
+    /** Whether a materialised groupmate of <paramref name="npc"/> is within <paramref name="range"/>. */
+    private bool _anyMateNear(NpcSchedule npc, Vector3 at, float range)
+    {
+        var mates = I.Get<TaleManager>().GetGroupmates(npc.NpcId);
+        if (mates.Count == 0) return false;
+        foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+            if (e.IsAlive && e.Has<Transform3ToWorld>() && mates.Contains(id)
+                && Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, at) < range) return true;
+        return false;
+    }
+
+
+    /** A groupmate of <paramref name="npc"/>, ready to talk, within backup range of <paramref name="at"/>. */
+    private NpcSchedule _readyMateOf(NpcSchedule npc, Vector3 at)
+    {
+        var tm = I.Get<TaleManager>();
+        var mates = new HashSet<int>(tm.GetGroupmates(npc.NpcId));
+        if (mates.Count == 0) return null;
+        var now = TaleNarrationBindings.GameNow();
+        foreach (var (id, e, _) in _readyNpcs())
+            if (mates.Contains(id) && !tm.Confrontations.InCooldown(id, now)
+                && Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, at) < ConfrontationRules.BackupRange - 5f)
+                return tm.GetSchedule(id);
+        return null;
     }
 
 
@@ -518,12 +576,19 @@ public class TestVerbsModule : AModule
     }
 
 
-    private void _onProvoke(string selector)
+    private void _onProvoke(string selector) => _provoke(selector, 0f);
+
+
+    /** KAR-547: NPCs move and materialise; a selector may match nothing now and something soon. */
+    private const float ProvokeWaitSeconds = 10f;
+
+    private void _provoke(string selector, float waited)
     {
         var pick = _pickForFight(string.IsNullOrEmpty(selector) ? "role:hustler" : selector, requireFighter: true);
         if (pick is not { } p)
         {
-            _fail($"{Provoke}: no NPC of a fighting role ready to talk matches '{selector}' (or all are fighting / cooling down)");
+            if (waited < ProvokeWaitSeconds) { _after(1f, () => _provoke(selector, waited + 1f)); return; }
+            _fail($"{Provoke}: no NPC of a fighting role ready to talk matches '{selector}' (or all are fighting / cooling down) after {ProvokeWaitSeconds} s; {_fightersSeen()}");
             return;
         }
         var tm = I.Get<TaleManager>();
@@ -541,6 +606,10 @@ public class TestVerbsModule : AModule
             p.Npc.Properties ??= new Dictionary<string, float>();
             p.Npc.Properties[ConfrontationRules.FactHitMe] = 1f;
             _pinFear(p.Npc);
+            // backed: the mates' fear too - the test is about the rule, not their mood today.
+            if (selector?.StartsWith("backed:") == true)
+                foreach (var mateId in tm.GetGroupmates(p.Id))
+                    if (tm.GetSchedule(mateId) is { } mate) _pinFear(mate);
             _push(Provoked, p.Id.ToString());
         });
     }
