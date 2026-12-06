@@ -45,6 +45,18 @@ public static class TestVerbs
      */
     public const string Provoke = "test.tale.provoke";
     public const string Provoked = "test.tale.provoked";
+    /**
+     * KAR-541: the player punches - faces the NPC last approached (or "npc:&lt;id&gt;"), presses
+     * &lt;fire&gt; and releases it 0.2 s later (released in the same frame, the punch is lost) - up
+     * to PunchTries times, 0.6 s apart, until the NPC reports the hit, as a player tries again.
+     * Reports Punched "&lt;hits&gt;" (0 if none landed). A punch at an NPC standing below the
+     * walking floor passes over it (KAR-544) - test.tale.approach picks level spots.
+     */
+    public const string Punch = "test.player.punch";
+    public const string Punched = "test.player.punched";
+    public const int PunchTries = 3;
+    /** test.tale.approach picks an NPC standing within this of the walking floor (metres). */
+    public const float LevelTolerance = 0.3f;
     /** The fear a test pins: a fresh drifter or hustler's (0.10-0.20). */
     public const float PinnedFear = 0.15f;
     /** Where the player stands to punch (metres in front of the NPC), and to be met over a grudge. */

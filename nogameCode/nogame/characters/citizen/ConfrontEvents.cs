@@ -14,7 +14,7 @@ public static class ConfrontEvents
     public const string Strike = "tale.confront.strike";
     /** Code: "&lt;npc id&gt;:&lt;punch no&gt;" - a punch of the player's that landed on the attacker (B-c). */
     public const string Hit = "tale.confront.hit";
-    /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, fled, distance, ship, timeout, blocked, purged. */
+    /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
 
     public const string ReasonFled = "fled";
@@ -23,6 +23,8 @@ public static class ConfrontEvents
     public const string ReasonTimeout = "timeout";
     public const string ReasonBlocked = "blocked";
     public const string ReasonPurged = "purged";
+    /** A vehicle hit the attacker (it falls: recover) - also the player's ship appearing on it. */
+    public const string ReasonCrash = "crash";
 
 
     public static void Push(string type, string code)

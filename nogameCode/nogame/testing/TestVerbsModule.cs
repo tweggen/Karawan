@@ -68,6 +68,7 @@ public class TestVerbsModule : AModule
         _on(Need, _onNeed);
         _on(Pair, _ => _onPair());
         _on(Approach, _onApproach);
+        _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
         _on(Click, _ => _onClick());
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
@@ -436,11 +437,30 @@ public class TestVerbsModule : AModule
             if (npc == null) continue;
             if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
             if (requireFighter && roles.Get(npc.Role ?? "")?.FightsBack != true) continue;
+            // Alone: the player's punch must reach this NPC, not one standing beside it.
+            var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            bool crowded = false;
+            foreach (var (oid, oe) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+                if (oid != id && oe.IsAlive && oe.Has<Transform3ToWorld>()
+                    && Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < 2.5f) crowded = true;
+            if (crowded) continue;
+            // A level spot: the punch has no more vertical tolerance than this. Measured: some
+            // NPCs stand up to a metre below the walking floor the player stands on (KAR-544),
+            // and the player's hand then passes over their collider.
+            if (!requireFighter && MathF.Abs(at.Y - _walkingFloorAt(at, e)) > LevelTolerance) continue;
             // A standing NPC first: a walker moves on while the player walks up.
             if (e.Get<engine.behave.components.Behavior>().Provider is TaleConversationBehavior) return (id, e, npc);
             walking ??= (id, e, npc);
         }
         return walking;
+    }
+
+
+    private static float _walkingFloorAt(Vector3 at, Entity self)
+    {
+        float terrain = I.Get<engine.world.MetaGen>().Loader.GetWalkingHeightAt(at);
+        float? surface = engine.physics.HoverSurfaceProbe.SurfaceBelow(I.Get<engine.physics.API>(), at, self);
+        return engine.physics.HoverSurfaceProbe.WalkingFloorHeight(terrain, surface);
     }
 
 
@@ -493,6 +513,7 @@ public class TestVerbsModule : AModule
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = (player - at) with { Y = 0f };
         away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        _approached = p.E;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
     }
 
@@ -506,16 +527,62 @@ public class TestVerbsModule : AModule
             return;
         }
         var tm = I.Get<TaleManager>();
-        var now = TaleNarrationBindings.GameNow();
-        tm.ApplyPlayerTrust(p.Npc, -1f, now);   // the one writer of Trust[-1]; clamps to 0
-        p.Npc.Properties ??= new Dictionary<string, float>();
-        p.Npc.Properties[ConfrontationRules.FactHitMe] = 1f;
-        _pinFear(p.Npc);
         var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = (player - at) with { Y = 0f };
         away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
-        _walkTo(at + away * ProvokeDistance, at, () => _push(Provoked, p.Id.ToString()));
+        // The grudge is given on arrival: given first, the NPC would act on it during the walk
+        // and report its start before this reports Provoked (a script waiting for Provoked
+        // would drop the start).
+        _walkTo(at + away * ProvokeDistance, at, () =>
+        {
+            tm.ApplyPlayerTrust(p.Npc, -1f, TaleNarrationBindings.GameNow());   // the one writer of Trust[-1]; clamps to 0
+            p.Npc.Properties ??= new Dictionary<string, float>();
+            p.Npc.Properties[ConfrontationRules.FactHitMe] = 1f;
+            _pinFear(p.Npc);
+            _push(Provoked, p.Id.ToString());
+        });
+    }
+
+
+    private Entity _approached;
+
+    private void _onPunch(string code)
+    {
+        Entity target = _approached;
+        if (code != null && code.StartsWith("npc:") && int.TryParse(code[4..], out int id))
+            foreach (var (nid, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+                if (nid == id) target = e;
+        var ePlayer = _engine.Player.Value;
+        if (ePlayer.IsAlive && target.IsAlive && target.Has<Transform3ToWorld>() && ePlayer.Has<engine.joyce.components.Transform3>())
+        {
+            var face = (target.Get<Transform3ToWorld>().Matrix.Translation - ePlayer.Get<engine.joyce.components.Transform3>().Position) with { Y = 0f };
+            if (face.LengthSquared() > 1e-6f)
+                I.Get<engine.joyce.TransformApi>().SetRotation(ePlayer, Quaternion.CreateFromRotationMatrix(
+                    Matrix4x4.CreateWorld(Vector3.Zero, Vector3.Normalize(face), Vector3.UnitY)));
+        }
+        // Listen on the NPC's hit path for whether a punch landed.
+        int hits = 0;
+        string hitPath = target.IsAlive ? nogame.characters.citizen.EntityStrategy.HitEventPath(target) : null;
+        Action<engine.news.Event> onHit = _ => ++hits;
+        if (hitPath != null) I.Get<engine.news.SubscriptionManager>().Subscribe(hitPath, onHit);
+        int tries = 0;
+        void punchOnce()
+        {
+            ++tries;
+            _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<fire>");
+            _after(0.2f, () =>
+            {
+                _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<fire>");
+                _after(0.4f, () =>
+                {
+                    if (hits == 0 && tries < PunchTries && hitPath != null) { punchOnce(); return; }
+                    if (hitPath != null) I.Get<engine.news.SubscriptionManager>().Unsubscribe(hitPath, onHit);
+                    _push(Punched, hits.ToString());
+                });
+            });
+        }
+        punchOnce();
     }
 
 

@@ -64,6 +64,7 @@
     <Compile Include="..\..\nogameCode\nogame\quests\Request\RequestQuestData.cs" Link="nogame\RequestQuestData.cs" />
     <Compile Include="..\..\nogameCode\nogame\quests\Request\PassengerFollow.cs" Link="nogame\PassengerFollow.cs" />
     <Compile Include="..\..\nogameCode\nogame\testing\TestVerbs.cs" Link="nogame\TestVerbs.cs" />
+    <Compile Include="..\..\nogameCode\nogame\characters\citizen\ConfrontEvents.cs" Link="nogame\ConfrontEvents.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\story\NarrationSelectGate.cs" Link="nogame\NarrationSelectGate.cs" />
     <Compile Include="..\..\nogameCode\nogame\quests\HelloFishmonger\HelloFishmongerSaveState.cs" Link="nogame\HelloFishmongerSaveState.cs" />
   </ItemGroup>

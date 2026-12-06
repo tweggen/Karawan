@@ -79,6 +79,9 @@ public class TaleEntityStrategy : AOneOfStrategy
         // S1-c: a crash ends this NPC's conversation before it collapses (no-op if not its partner).
         nogame.modules.tale.TaleNarrationBindings.EndByViolence(_npcId, PlayerAction.None, "crash event");
         _reportIfPlayer(ev, PlayerAction.RunOver);
+        // S4b: a vehicle ends a fight - measured: the player's ship, boarded beside the attacker,
+        // appears on it and knocks it over.
+        if (GetActiveStrategy() == _confront) _confront.NoteEnd(ConfrontEvents.ReasonCrash);
         _capturePreInterruptStrategy();
         TriggerStrategy("recover");
     }
@@ -140,10 +143,10 @@ public class TaleEntityStrategy : AOneOfStrategy
     private bool _mayConfront(string why)
     {
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
-        if (gameState == null || gameState.PlayerEntity != 1) return false;
-        if (nogame.modules.tale.TaleNarrationBindings.Session != null) return false;
         var npc = _taleManager.GetSchedule(_npcId);
         var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
+        if (gameState == null || gameState.PlayerEntity != 1) return false;
+        if (nogame.modules.tale.TaleNarrationBindings.Session != null) return false;
         if (!ConfrontationRules.HitsBack(npc, role)) return false;
         if (!_taleManager.Confrontations.TryBegin(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
             return false;
@@ -202,6 +205,17 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     public override void GiveUpStrategy(IStrategyPart strategy)
     {
+        /*
+         * TALE S4b (KAR-541): a part's "done" is queued (QueueEventHandler) - a stay timer that
+         * fired just before the NPC was interrupted still arrives afterwards. A part that is not
+         * active any more has nothing to give up.
+         */
+        if (!ReferenceEquals(strategy, GetActiveStrategy()))
+        {
+            Trace(_dc, $"NPC {_npcId}: a stale give-up from an inactive part, ignored.");
+            return;
+        }
+
         if (strategy == Strategies["travel"])
         {
             // Travel complete → start activity at destination
@@ -524,7 +538,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         {
             Trace(_dc, $"NPC {_npcId} destination '{locationName}' unreachable (distance={distToDestination:F0}m but no path). Staying at current location instead.");
             _setupActivity();
-            TriggerStrategyOnLogicalThread("activity");
+            _triggerUnlessInterrupted("activity");
             return;
         }
 
@@ -543,7 +557,33 @@ public class TaleEntityStrategy : AOneOfStrategy
             Navigator = navigator
         };
 
-        TriggerStrategyOnLogicalThread("travel");
+        _triggerUnlessInterrupted("travel");
+    }
+
+
+    /*
+     * TALE S4b (KAR-541): a route arrives asynchronously, often seconds after the storylet that
+     * asked for it. If the NPC meanwhile flees, recovers or confronts the player, switching to
+     * the route would cut that short - measured: a confrontation ended as "purged" in 2 of 5
+     * headless runs when the NPC's next route came back. So while an interruption runs, the
+     * arrived travel (or activity) becomes what it resumes afterwards (GiveUpStrategy).
+     */
+    private void _triggerUnlessInterrupted(string part)
+    {
+        var engine = _engine;
+        if (engine == null) return;
+        engine.RunMainThread(() =>
+        {
+            if (!_entity.IsAlive) return;
+            var active = GetActiveStrategy();
+            if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront)
+            {
+                Trace(_dc, $"NPC {_npcId}: {part} arrived during an interruption; resumed afterwards.");
+                _preInterruptStrategyName = part;
+                return;
+            }
+            TriggerStrategy(part);
+        });
     }
 
 
