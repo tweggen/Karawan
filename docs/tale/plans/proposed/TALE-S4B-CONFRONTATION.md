@@ -1,0 +1,462 @@
+# TALE S4b — NPCs confront the player (stage plan)
+
+> Stage S4b of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-540). Depends on S1
+> (the player in the social graph: trust, `player_fact.*`, world actions; done), S2 (hearsay;
+> done) and S4 (groups with aims; done). Owner, 2026-12-06: S4b before S5.
+> **Status:** draft; **review GREEN** (Fable, round 5, 2026-12-06; rounds 1-4 YELLOW, all findings
+> worked in, §10); owner decisions D1-D6 open · **Written:** 2026-12-06 · Line references are from
+> `origin/master` at `306f9567`.
+
+The owner wants NPCs able to engage the player physically (roadmap §8 Q2): today an NPC the
+player hits runs away, and no NPC ever hits back or starts a fight. S4b lets an NPC whose TALE
+state says so - a grudge, a group at odds with the player - walk up to the player and fight, and
+lets the outcome change TALE state. It is **triggered by TALE state, never scripted** (roadmap
+S4b), and it is a gameplay system of its own: approach, strike, animation, damage, what happens
+when the player loses or wins.
+
+## 1. What exists (survey)
+
+**The player's side.**
+- The walking player punches on `<fire>` (mouse button 0, the touch fire button):
+  `WalkController.cs:420-452` plays `Punch_RightHand` and arms the right-hand collider for about
+  23 frames (`_setHandArmed`, `:133-141`, `:333-341`). The hand is a kinematic sphere (r 0.1)
+  that follows the bone `MiddleFinger2_R` (`EntityCreator.cs:296-350`); armed, its solid layer is
+  `PlayerMelee`.
+- Health: `GameState.Health` (`GameState.cs:22`, starts at 1000) is lowered only by vehicle
+  contacts in `DriveCarCollisionsController.cs:36-43,106,151,165`, reset to 1000 by a polytope
+  (`:117`), shown as a number on the OSD (`Scores.cs:77`). **At 0 nothing happens.**
+- `GameState.Cash` exists (`:23`), earned by taxi fares (owner convention).
+
+**The NPC's side.**
+- A TALE NPC hit by the player's weapon: `CitizenCollisionRouter.cs:48-76` sends a Hit with code
+  `player` (`PlayerActionClassifier`, `JoyceCode/engine/tale/PlayerActionClassifier.cs:22`);
+  the code `player` is `CitizenCollisionRouter.PlayerCode`, `:31`);
+  `TaleEntityStrategy._onHitEvent` (`:86-98`) reports the `assault` world action and switches to
+  `flee` (`FleeStrategy`, 2× speed for 10 s, along a fallback two-point route from the NPC's *start*
+  position, `:716,744-775` - not necessarily away from the player). `assault`
+  (`nogame.interactions.json:154-170`): trust −0.25, fear +0.25, anger +0.15, fact `hit_me`,
+  witnesses within 25 m (`saw_assault`); **cooldown 3 game minutes with `repeatScale` 0** - a
+  second punch within that time changes nothing (`PlayerInteractions.Apply`, `:52-61`).
+- Hit events exist only because the NPC's behaviour forwards `OnCollision` to
+  `CitizenCollisionRouter.Dispatch` (`TaleConversationBehavior.cs:115-134`).
+- The strategy is **event-driven only** (`AOneOfStrategy.cs:49-204`, no per-frame method).
+  `_capturePreInterruptStrategy` (`TaleEntityStrategy.cs:128-141`) skips only flee/recover;
+  `GiveUpStrategy` (`:144-187`) and `_onInterruptEvent` (`:102-112`) know the four parts;
+  `OnDetach` triggers `TriggerStrategy(null)` (`AOneOfStrategy.cs:93-96`), so a fragment purge
+  runs the active part's `OnExit`.
+- TaleEntityStrategy's parts: `activity`, `travel`, `flee`, `recover` (`:718-743`), switched by
+  `AOneOfStrategy.TriggerStrategy`; behaviours are set in `OnEnter`, removed in `OnExit`.
+- A TALE NPC body is a kinematic box of ±0.30 × 1.85 × ±0.15 m, detectable, **not tangible**,
+  solid `Npc`, sensitive `NpcCharacterSensitive` (citizen `CharacterModelDescriptionFactory.cs:51-71`,
+  `:68`; physics only within 4 m of the player). Since KAR-536 a kinematic body whose transform
+  stops **rests**, and KAR-538 showed a resting body missing a sensor contact in CI. NPCs have **no hand and no weapon collider**; their
+  models carry no CPU bone frames for one to follow.
+- Collision layers (`CollisionProperties.cs:23-65`): `NpcMelee` (0x40) and `NpcWeapon` (0xC0)
+  exist and are **used by nothing**; the player's `PlayerSensitive` already includes `NpcWeapon`.
+- **Animations:** every model's `locomotion` pack holds idle, run, walk, death
+  (`models/nogame.animations.json`); only `man_casual` has `full` with `Punch_LeftHand`/`_RightHand`
+  - the player. The Polyperfect clip files (`models/models/people/polyperfect/`) are shared by all
+  rigs: `Punch_RightHand.fbx`, `Punch_LeftHand.fbx`, `Kick_LeftFoot.fbx` are on disk. There is no
+  hit-reaction clip.
+- **Nothing chases.** The closest is the lift's `FollowPlayerBehavior` (straight-line steps from
+  `GameState.PlayerPosition`, `PassengerFollow.Step`, walk 8 / run 24 km/h) - which keeps the
+  *player's* height (`PassengerFollow.cs:52-60`). `SegmentNavigator` has no retarget.
+- **Animation playback:** `AnimationDriver.Drive` loops a clip; a punch needs
+  `SetAnimation(..., isOneShot: true)` (`AnimationState.cs:35`), and `AnimationSystem` holds a
+  one-shot on its last frame (`:66-74`) - nothing returns it to idle by itself. Citizen model
+  descriptions have no punch clip name (only the player's, `playerhover/CharacterModelDescriptionFactory.cs:15`).
+- **Hearsay** carries a fixed table: six first-hand `player_fact.*` keys map to four heard facts
+  (`PlayerGossip.cs:24-34`, `HeardFacts`); any other fact never travels.
+
+**TALE's side.**
+- **No storylet, request or precondition can target the player**; selection, encounters and
+  claims run between NPC schedules only. The player appears in TALE as `Trust[-1]`
+  (`PlayerStanding.cs:12-62`; first contact 0.15, written only by `TaleManager.ApplyPlayerTrust`),
+  as `player_fact.*` properties, and as the claimer `-2` of S3 requests.
+- Standing already has a "feared" reading: trust ≤ 0.05 (`PlayerStandingLevel.cs:29,32`).
+- Anger starts at 0-0.1 (`TalePopulationGenerator.cs:359-423`); drifter storylets and
+  `desperation.json` raise it, `universal.json` lowers it; `assault` adds 0.15, `run_over` 0.25.
+- S4 storylets with an edge: `seek_revenge` (anger ≥ 0.8, no target, `escalation.json:198`),
+  `defend_territory` (in group, `group.has_rival`, anger ≥ 0.5, `:310`), `offer_protection` /
+  `threaten_harder` (the racket, `group_aims.json:126`, `escalation.json:56`).
+- The hostile conversation branch (`player_fact.hit_me == 1`) only says "Stay away from me."
+- The DES has no player (`DesSimulation.cs:482-487`); player-only interaction types have
+  `conditionClassName: null`, so neither NPC-NPC selection nor the bake uses them.
+- The live game reports neither storylet starts nor trust changes as events; game scripts
+  (`models/tests/game/`) see narration, quest and hold events, and drive the player through test
+  verbs (`TestVerbs.cs`).
+
+## 2. Approach
+
+### 2.1 Who starts a confrontation (live only)
+
+A **confrontation** is one NPC fighting the player. It starts in the live game only - the DES and
+the bake have no player and do not change (gate: the scenario bake stays byte-identical).
+
+**Why "anger above fear" cannot be the rule.** Anger starts at 0-0.1, fear at 0.05-0.2 (drifter
+and hustler 0.10-0.20, `TalePopulationGenerator.cs:365,417-421`). A punch adds fear +0.25 but anger only +0.15, a
+run-over fear +0.35 and anger +0.25, and a second punch within 3 game minutes adds nothing
+(§1). Every act of the player widens the gap between fear and anger: a victim of the player is
+always more afraid than angry. The first draft's rule could not fire from anything the player
+does (review finding 1). How a victim reacts to violence is not a matter of numbers crossing,
+it is a matter of **temperament** - and TALE knows the NPC's role.
+
+**T1 - hitting back (on the hit).** Each role gets a reaction to violence, `onAssault`, in
+`nogame.roles.json` (`RoleDefinition`): **`fight`** or **`flee`** (default). When the player hits
+an NPC whose role fights - recommended: drifter and hustler (§5 D3) - and whose fear after the hit
+is still **≤ 0.5**, it enters the confrontation instead of fleeing. A worker or merchant flees as
+today. A drifter at fear 0.10-0.20 is at 0.35-0.45 after the punch and fights; a second punch is
+then no `assault` (its 3-minute cooldown adds nothing) but self-defence inside the fight (§2.4,
++0.25), and it flees. Decided in `TaleEntityStrategy._onHitEvent`, where the hit is reported
+anyway.
+
+**T2 - the grudge (on a later meeting).** About once a second, a materialised TALE NPC within
+15 m of the walking player whose role fights confronts the player if it holds a grudge: it has
+`player_fact.hit_me` or `ran_me_over`, its trust in the player is "feared" (≤ 0.05,
+`PlayerStandingLevel.cs:29`), and its fear is ≤ 0.5. The player who punched a hustler and walked
+away meets it again later. A fighting role with a grudge needs no anger threshold: its fear
+already decided - hitting back once more is in character.
+
+**T3 - backup (a gang).** When a confrontation starts, members of the instigator's group within
+25 m join if the player's standing with that group ≤ **−0.3** (S1) and their own fear ≤ 0.5 -
+whatever their role: they back up their own. Note the arithmetic: `Regard(0) = −1` with prior
+weight 1 (`PlayerStanding.cs:79,90-94`) makes the standing −0.5 after the first punch at *any*
+member, whatever the group's size - so for a fighting victim in a group, backup is the rule, not
+the exception. That is intended (a gang backs up its own); the cap of two backups bounds it, and
+B-a reports how often it happens.
+
+**T4 - the racket (WP B-d).** A criminal group whose `offer_protection` the player refused (S3
+trust-gated request) sends `threaten_harder`'s enforcer to the player. That needs the S4 request
+plumbing to name the player as the target; it comes after the first fight works.
+
+**Not now:** never while the player drives (the ship), talks, carries a passenger, or is knocked
+out; never an NPC in a conversation, fleeing or recovering (a held passenger is dematerialised,
+`TaleSpawnOperator.cs:54,64`); at most **one** instigator and **two** backups at a time; an NPC
+that confronted the player does not again for **2 game hours** - **every** confrontation's end
+stamps this cooldown, whatever started it (T1, T2 or T3).
+
+**Measured before fixed (B-a):** how many materialised NPCs of a typical cluster belong to
+fighting roles, how often T2 would fire after one or two punches, how often T3 finds backup. The
+aim is "rare, but it happens"; if T2 never fires, the named fallback is to drop its trust
+condition to "has `hit_me`".
+
+**The driver.** The strategy is event-driven; the once-a-second rule (T2) runs in
+`TaleModule._onSocialFrame` (`TaleModule.cs:530`, the method at `:765`) - it runs every frame
+and throttles itself to the game-minute social tick, so the rule gets **its own one-second
+throttle**, placed after the `_tryGetGameNow()` null return. While the player walks
+(`GameState.PlayerEntity`), it enumerates the materialised TALE NPCs (`TaleNpcId` +
+`Transform3ToWorld`, as `PlayerActionReporter._materialisedTaleNpcs` does, `:50-61`) and pushes an
+event to the chosen NPC's new **`ConfrontEventPath`** (the shape of `EntityStrategy.cs:33-49`),
+which `TaleEntityStrategy` subscribes to and unsubscribes from in `OnEnter`/`OnExit`
+(`:653-673`), like `HitEventPath`. T1 and T3 start from `_onHitEvent` and from the instigator's
+start.
+
+### 2.2 The confrontation - a new strategy part
+
+`TaleEntityStrategy` gets a fifth part, **`confront`**, entered from `activity` or `travel`:
+- `_capturePreInterruptStrategy` excludes `confront` as it excludes flee/recover, so a confront
+  that turns into `flee` resumes the part *before* the confrontation; `GiveUpStrategy` and
+  `_onInterruptEvent` learn the fifth part; `_onHitEvent` branches on `confront` (§2.4).
+- Its behaviour, **`ConfrontBehavior`**, replaces the NPC's behaviour in `OnEnter` (so the
+  "E to Talk" prompt goes away during the fight), forwards `OnCollision` to
+  `CitizenCollisionRouter.Dispatch` like the others, and drives the animation.
+- **`OnExit` always ends it cleanly:** it emits `tale.confront.ended` with its reason - including
+  `purged` when a fragment purge detaches the NPC mid-fight - and disposes its timers.
+
+It runs a small state machine on the logical thread:
+1. **Notice** (0.5 s): turns to the player; a short line above it ("You again." / "Big mistake.")
+   - the player sees it coming.
+2. **Approach:** straight-line steps toward the player at run speed, **on the walking floor**
+   (`Loader.GetWalkingHeightAt` + `HoverSurfaceProbe`, as `WalkController` does - new work, the
+   passenger's steps keep the player's height), while a ray toward the player is free of static
+   geometry. Blocked, or the player more than **30 m** away, it **breaks off**.
+3. **Strike:** within **1.3 m** and facing the player (§2.3), then a 1.2 s cooldown, then approach
+   or strike again.
+4. **Break off** when: the player boards the ship, gets 30 m away, 30 s have passed **without a
+   strike** (counted from the last strike - ten strikes take about 22 s), its fear
+   exceeds the ceiling 0.5 (it flees - **away from the player**, B-c: TALE's flee route today
+   starts from the NPC's start position), or the player is knocked out (§2.5).
+
+A player who runs round a corner gets away - a fair outcome for a straight-line approach.
+
+### 2.3 The strike, the damage
+
+- **Animation:** every NPC pack - the 12 `locomotion` packs and `man_coat_winter`'s
+  `locomotion_hardday` - gains `Punch_RightHand.fbx` (§5 D2), the shared Polyperfect clip;
+  `man_casual`'s `full` has it already. Of the 14 `ac-` collections (one per model and pack,
+  `GameConfig.cs:161-163`) **13 re-bake**; each grows its SSBO by one clip, and `Punch` lands
+  between `Idle` and `Run` in the alphabetical layout - `FrameNos` is global, so no code breaks;
+  Wuka needs its two builds. The citizen model description gets a `PunchRightAnim` (the player's
+  field name); `AnimationSelectionTests` gains "every pack has a strike clip".
+- **Playback:** `SetAnimation(..., isOneShot: true)`, and back to idle explicitly when it ends
+  (a one-shot holds its last frame). The **contact frame** comes from the clip - the player's
+  punch starts at frame 15 and is armed for 23 frames; the NPC uses the same clip and the same
+  window.
+- **A logical hit test, no NPC hand:** at the contact frame the player is hit if within 1.6 m and
+  ±60° in front - deterministic, testable, and independent of contacts (§1, KAR-538). The
+  `NpcMelee` layer stays unused (§8).
+- **Damage:** **100** per hit on the 1000 scale (ten hits knock out a player who does nothing;
+  vehicle contacts do 2-17) - §5 D4. Feedback: the OSD number, a short red flash, an event
+  `player.hit`.
+
+### 2.4 The player fights back
+
+- **The player's punch on an attacker is a logical hit test too** (round 1, finding 2): an
+  attacker stands still while it strikes, its kinematic body at rest, and a resting body can miss
+  the hand's sensor contact (KAR-538). **The hook:** `WalkController` publishes each punch as an
+  event **`player.punch`** (position, facing, a punch number) where it arms the hand
+  (`WalkController.cs:452`); its state is private today. The confrontation tests its attackers
+  against it - within 1.6 m and ±60° in front of the player - once per punch number.
+- **One punch, one count** (round 2, finding 1): a *moving* attacker's body still gets the hand's
+  contact, so the same punch would arrive twice - the router's Hit and the logical test - and with
+  `defend_self`'s cooldown 0 add fear twice. In `confront`, `_onHitEvent` **ignores router Hits
+  carrying `PlayerCode` - and returns before anything else**, in particular before
+  `_reportIfPlayer`, which would otherwise report a fresh `assault` (its cooldown long over):
+  `_onHitEvent` ends a conversation and reports before it looks at the strategy
+  (`TaleEntityStrategy.cs:86-98`). The logical test is the only source in a fight. Everyone else
+  keeps the contact path; vehicles go to `CrashEventPath` and no NPC weapon exists, so nothing
+  else is swallowed.
+- **Self-defence, not an assault:** `_onHitEvent` (or the logical test) reports a new
+  `PlayerAction.DefendSelf` (`PlayerActionClassifier.cs:57-62` maps it to the interaction
+  `defend_self`): fear +0.25, no trust change beyond what the fight cost, no `hit_me`, **cooldown 0
+  and `repeatScale` 1** (so the second and third punch count), and witnesses note `saw_fight`, not
+  `saw_assault` (§5 D5).
+- **Stagger, then fear decides:** a hit attacker stops for 0.4 s and is pushed back 0.5 m (no clip),
+  and fights on while its fear is ≤ 0.5. A provoked drifter (T2) at fear 0.15 takes two punches
+  (0.40, 0.65) and flees at the second; one that the player's first punch started (T1, fear
+  already 0.40) flees at the next one. Part 2 of the CI script (T2) asserts exactly two.
+
+### 2.5 When the player loses
+
+At health 0 the player is **knocked out** (§5 D1, recommended): the screen fades for 3 s
+("You were knocked out."), the attackers break off and walk away, the player gets up where they
+fell with health 300, and the instigator **takes 20 % of the player's cash** (its wealth rises -
+a mugging). Health reaching 0 is detected in **one place**, once per logical frame, for both
+sources (fists and vehicle contacts - `DriveCarCollisionsController._decreaseHealth`, `:36-43`,
+already runs from event handlers on the logical thread, `:101-107`); the damage sites only lower
+the number. No game over, no reload. **In the ship** (a crash brings health to 0): the screen
+fades the same way, the player stays in the ship with health 300, nothing is taken - there is no
+one to take it.
+
+### 2.6 The outcome in TALE
+
+Three new player-only interaction types (`conditionClassName: null` - `InteractionTypeRegistry.
+EvaluateConditions` skips them, `:72-77`, so the DES and the bake never use them), applied through
+the S1 pipeline (`PlayerActionReporter` → `PlayerInteractions`):
+
+| Outcome | NPC (attacker) | Witnesses |
+|---|---|---|
+| **`beat_player`** - the player was knocked out | anger −0.3, reputation +0.1, wealth + the cash taken | `saw_player_beaten` |
+| **`lost_to_player`** - the attacker fled | fear +0.2, reputation −0.1 | `saw_player_win` |
+| **`fight_broken_off`** - distance, ship, time | anger −0.1 | — |
+
+**Who tells the story** (rounds 1 and 3): hearsay travels only from an NPC that knows the player
+and holds a strong opinion - `PlayerGossip._tellingOf` takes first-hand facts only when
+`PlayerTrust.Knows` (`PlayerGossip.cs:47-57`), and a teller needs `|Relay·Regard| ≥ 0.15`
+(`:125`, `PlayerHearsay.cs:127`). A bystander with no trust entry, or one at first contact
+(`Regard(0.15) = 0`), never tells. **The attacker does:** it knows the player at trust "feared"
+(Regard about −1). So the outcomes carry a **fact on the attacker** - `lost_to_player` →
+`player_fact.lost_to_player`, heard as `fights_back`; `beat_player` → `player_fact.beat_him`,
+heard as `got_beaten` - and `PlayerGossip`'s table and `HeardFacts` gain those two mappings. The
+witness facts (`saw_fight`, `saw_player_beaten`, `saw_player_win`) stay local: what a bystander
+says when the player talks to it, not hearsay. The new greetings get their own gates,
+`heard_fights_back == 1` ("Heard you can handle yourself.") and `heard_got_beaten == 1`, each
+still guarded by `met_player == 'false' && heard_weight >= 0.2`, placed **after `at_war` and
+before `group_warm`/`group_cold`** (`tale.generic.json:90-92`, the same in `tale.tag.routine.json`
+and every script with the branch): the attacker tells its close ties first (`TellCloseTies`,
+`PlayerGossip.cs:137-160`), i.e. its groupmates, and after one punch their group's standing is
+−0.5 (§2.1) - they would land in `group_cold` and never hear of it otherwise.
+
+**Bystanders of a fight get no trust entry:** `_applyTrust` with delta 0 would still create
+`Trust[-1]` at first contact (`PlayerInteractions.cs:110`) and make every bystander "know the
+player"; a zero delta skips the write and still counts as applied (`Report` applies witnesses only
+if the victim's result is `Applied`, `:131`). No existing player interaction has a zero trust
+delta, so nothing changes for them. A bystander given a fact is still marked as having met the
+player (`_setFact` → `MarkPlayerContact`, `:256-260`) and is saved - accepted. Trust does not move
+further by the outcome - the fight already put it at "feared".
+
+### 2.7 Test verbs and events (headless, in CI)
+
+- **Reported** (plain events, on in the shipped game): `tale.confront.started` (npc id),
+  `tale.confront.strike` (npc id), **`tale.confront.hit`** (`<npc id>:<punch no>` - a punch of the
+  player's that *landed* on an attacker; `player.punch` fires on every punch thrown, and with the
+  stagger pushing the attacker back some miss), `tale.confront.ended` (`<npc id>:<reason>` -
+  `knockout`, `fled`, `distance`, `ship`, `timeout`, `purged`), `player.hit` (damage),
+  `player.knockedOut`. Their names are constants of a `ConfrontEvents` class linked into the
+  tests, and `TestVerbsTests.NoVerbEventLiesBelowAnother` scans it (the test only sees the
+  constants it is given).
+- **Verbs:** `test.player.punch` presses and releases `<fire>` a few frames apart (released in the
+  same frame, the punch is lost); `test.tale.approach "<selector>"` walks the player up to a ready
+  NPC (moving, not placed - KAR-538); `test.tale.provoke "<selector>"` gives the nearest ready NPC
+  of a fighting role a grudge (trust 0, `hit_me`) for T2 - made-up state like `test.tale.need`,
+  never the confrontation itself. It also **sets fear to 0.15** and skips any NPC in a
+  confrontation cooldown or already part of a fight; `test.tale.approach` does the same for a
+  fighting role (part 1, T1: storylets raise fear before the player arrives - `escalation.json:22,174`,
+  `group_aims.json` - and a hustler above 0.25 would flee from the first punch instead of hitting
+  back), so the number of punches a test asserts does not depend on
+  which NPC is nearest (an earlier attacker or an `saw_assault` witness is already more afraid).
+- **Scripts and the CI budget** (round 2, finding 3): the game-scripts job runs 10 scripts in about
+  4.5 min, most of each script's ~27 s being the game's start. So the fights are **one script,
+  one process**, `models/tests/game/tale-confront.json`: (1) punch a hustler - it hits back (T1),
+  the player does nothing and is knocked out, gets up with 300; (2) a provoked hustler (T2) walks
+  up, the player punches back until it flees (`lost_to_player`); (3) another provoked one walks
+  up, the player boards the ship, it breaks off - about 60-80 s after the start. To stay under
+  the 5 min the owner set for the job (decision D4 of `docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md`),
+  `tests/run-game-scripts-ci.sh` runs its scripts in **two lanes**: a save and its
+  load stay in one lane; each lane runs in the background and the script `wait`s for both and
+  aggregates their exit codes (today `run()` sets a flag in the parent shell); the fight script
+  shares its lane with the short ones; each script may override the 180 s timeout (the fight
+  script gets 300 s - two world generations on the runner's 4 vCPUs contend). Separate rwpaths, no
+  ports, no writes under the repo: two processes do not collide. The measured job time is the
+  gate. The backup script (T3, B-d) runs in CI only if the job stays under 5 min; otherwise
+  locally before each PR.
+
+## 3. Work packages
+
+| WP | Content | Depends on |
+|---|---|---|
+| **B-a** | `onAssault` in the role registry; `ConfrontationRules` (T1, T2, limits, cooldown; xUnit); the `confront` part and `ConfrontBehavior` with notice, approach on the walking floor, break-off, clean `OnExit`; the strategy plumbing of §2.2; the driver in `_onSocialFrame`; the reported events; `test.tale.approach`, `test.tale.provoke`; the measurement of §2.1. | — |
+| **B-b** | The strike: `Punch_RightHand` in every NPC pack (13 `ac-` re-baked, size measured), one-shot playback, the logical hit test, damage, `player.hit`, the knockout at health 0 (on foot and in the ship). | a |
+| **B-c** | Fighting back: `player.punch` from `WalkController`, `PlayerAction` values for `DefendSelf` and the three outcomes, `cashPaid` carried through `PlayerInteractions.Report` and `TaleManager.ReportPlayerAction` (for `beat_player`'s wealth), the logical hit test on attackers (the only source in `confront`), `DefendSelf` / `defend_self`, stagger, fear decides, flee away from the player; the outcomes, their witness facts, the hearsay wiring and greeting gates, no trust write at delta 0; `test.player.punch`; `tale-confront.json` and the two lanes in CI. | b |
+| **B-d** | Backup (T3) and the racket (T4); script 4. | c |
+| **B-e** | Docs (TALE ARCHITECTURE, REFERENCE, the roadmap's S4b, EXPECT_IMPLEMENTATION), acceptance in the windowed game by the owner. | a-d |
+
+## 4. Save and cost
+
+- Nothing new is saved: a confrontation is transient (after a load the NPC is in its ordinary
+  state); its outcome lives in TALE properties, facts and trust, which are saved; health and cash
+  are in `GameState`. The confrontation cooldowns are in memory - after a load an NPC may confront again at
+  once, which is acceptable.
+- The T2 rule runs once a second over materialised NPCs within 15 m - a handful.
+- The model bake grows by one clip per collection (measured in B-b); the scenario bake is
+  unchanged.
+
+## 5. Decisions (owner)
+
+- **D1 - losing.** Recommended: knocked out, get up where you fell with 300 health, the attacker
+  takes 20 % of your cash. Alternatives: wake up at home; reload the last save (game over).
+- **D2 - animation.** Recommended: `Punch_RightHand` for every NPC model (backup fighters can be
+  anyone). Alternative: only the models curated for fighting roles.
+- **D3 - who fights back.** Recommended: drifter and hustler fight (T1, T2), everyone else flees
+  as today; backup (T3) from any member of a group at odds with the player; fear ceiling 0.5; one
+  instigator and two backups; 2 game hours between grudges - tuned with B-a's measurement.
+- **D4 - damage.** Recommended: 100 per hit (ten hits); NPCs cannot hurt the ship.
+- **D5 - self-defence.** Recommended: a punch at an attacker is `defend_self`, not `assault` - no
+  new grudge, witnesses do not hold it against the player.
+- **D6 - order.** Recommended: B-a…c first (one NPC, a fight with an outcome), then B-d (gangs,
+  the racket), then S5.
+
+## 6. Verification
+
+- **xUnit:** `ConfrontationRules` (T1-T3 and each "not now"; the arithmetic of §2.1 as a test: a
+  worker never fights, a drifter flees at the second punch), the hit-test geometry, the knockout
+  rule, the outcome interactions (deltas, cooldowns, witnesses), the hearsay table, "every
+  animation pack has a strike clip", the event names.
+- **Game scripts in CI** (§2.7, `tale-confront.json`), each part mutation-checked: no damage
+  applied → part 1 fails; `defend_self` reported as `assault` (or counted twice) → part 2 fails
+  (it asserts two `tale.confront.hit`, then `tale.confront.ended …:fled`; the script punches at
+  `tale.confront.started` without delay - with 300 health after part 1, three strikes would end it
+  in a knockout first); no break-off on boarding → part 3 fails.
+- **The hearsay is pinned in xUnit, not in the game script** (round 5): its network pass runs at
+  game-hour boundaries (one per 75 real seconds) and passes a fact with chance 0.8, and the
+  groupmate's conversation script must be one with the branch. So: an attacker at trust 0 with
+  `player_fact.lost_to_player` → `PlayerGossip.Tell` gives its close tie `fights_back`; and a JSON
+  scan of `tale.generic.json` and `tale.tag.routine.json` (the two scripts with the branch) checks
+  the new gates sit before `group_warm`/`group_cold`. Talking to a groupmate of a beaten attacker
+  is part of the owner's check. The job's
+  time measured with the two lanes, under 5 min.
+- **Bake:** the scenario bake byte-identical; the model bake's new clip frames measured.
+- **Owner's check in the windowed game:** a hustler hit back; the punch reads as a punch; losing
+  and winning feel fair; the fleeing attacker runs away from you.
+
+## 7. Risks
+
+- **Tuning:** T1 fires reliably by design; T2 and T3 depend on how often the player meets a
+  grudge-holder or a gang - B-a measures before the numbers are fixed.
+- **Walking through walls:** the straight-line approach checks line of sight and breaks off
+  instead of crossing a building.
+- **Resting bodies (KAR-536/538):** both directions of a hit are logical tests; nothing in the
+  fight depends on a resting body's sensor contact.
+- **Two systems in one fight:** flee/recover and `confront` share `TaleEntityStrategy`'s
+  transitions (§2.2); `_onHitEvent` is the one place that decides between them.
+- **Bake churn:** 13 of the 14 animation collections re-bake once (B-b); Android needs its two
+  builds.
+
+## 8. Not in S4b
+
+- NPC weapons beyond fists, kicks, an NPC hand collider (`NpcMelee` stays unused).
+- Authority (police) breaking up fights or arresting the player.
+- NPC health and death from the player's punches (fear decides, as today).
+- Fights between NPCs as a visible scene (the DES resolves them abstractly).
+- A player-facing standing display (roadmap §7).
+
+## 9. Docs to update along the way
+
+- `docs/tale/docs/ARCHITECTURE.md` (the NPC in the game: the `confront` part),
+  `docs/tale/docs/REFERENCE.md` (the new interactions and events),
+  the roadmap's S4b section (as built), `docs/testing/docs/EXPECT_IMPLEMENTATION.md` (verbs,
+  events), CLAUDE.md only if a rule is learned.
+
+## 10. Review record
+
+- **Round 1 (Fable, 2026-12-06): YELLOW.** Worked in:
+  1. *The T1 rule could not fire from player actions* (every act raises fear more than anger;
+     `assault`'s cooldown with `repeatScale` 0) → §2.1 rebuilt on temperament (`onAssault` per
+     role), the arithmetic printed, T2 without an anger threshold, a measurement and a named
+     fallback.
+  2. *The player's punch on a standing attacker depends on a resting body's contact* → a logical
+     hit test in both directions (§2.4).
+  3. *Witness facts do not travel by themselves* → the `PlayerGossip` table, `HeardFacts` and
+     greetings in B-c (§2.6).
+  4. *Nothing ticks a strategy; capture/resume/hit logic know four parts* → the driver in
+     `_onSocialFrame`, `ConfrontEventPath`, the plumbing of §2.2, `DefendSelf` with cooldown 0.
+  5. *One-shot playback, no citizen punch clip name* → §2.3.
+  6. *Bake cost understated* → all 12 `ac-` collections, SSBO, Wuka (§2.3, §7).
+  7. *Behaviour plumbing (collision dispatch, prompt, `OnExit` on purge)* → §2.2.
+  8. *§1 slips (body shape, `PlayerCode`, passenger height)* → corrected.
+  9. *A fleeing attacker may run toward the player* → flee away from the player (B-c).
+  10. *Tests: arrive by moving, the scripts in the CI list* → §2.7.
+- **Round 2 (Fable, 2026-12-06): YELLOW** - rounds-1 responses verified against the code; the
+  role field is bake-safe (Chushi and TestRunner build their `RoleRegistry` in code). Worked in:
+  1. *A punch counted twice* (contact and logical test, cooldown 0) → in `confront` router Hits
+     with `PlayerCode` are ignored (§2.4).
+  2. *"The hand is armed" has no observable* → `WalkController` publishes `player.punch` (§2.4).
+  3. *CI budget* → one script for the fights, two lanes in the CI runner, backup script only if
+     the budget holds; the break-off timer counts from the last strike (§2.2, §2.7).
+  4. *14 collections, not 12* → 13 re-bake, `locomotion_hardday` included (§2.3).
+  5. *Greeting gate and bystander trust* → own gates for the new tags, no trust write at delta 0
+     (§2.6).
+  6. *T3 fires after the first punch for any grouped victim* → stated as intended, capped (§2.1).
+  7. *Knockout in the ship* → §2.5.
+  8. *Driver details* → §2.1.
+  9. *Field name `PunchRightAnim`* → §2.3.
+- **Round 3 (Fable, 2026-12-06): YELLOW** - round-2 responses verified (the hook, the ignore, the
+  lanes are collision-free, 13 of 14, the driver, the ship). Worked in:
+  1. *The new hearsay could never fire* (bystanders without trust never tell) → the attacker
+     carries the facts and tells them; witness facts stay local; gates before `heard_hurt` (§2.6).
+  2. *"Exactly two punches" not pinned* → `test.tale.provoke` sets fear 0.15 and skips earlier
+     attackers; fear range 0.10-0.20 stated (§2.1, §2.7).
+  3. *The ignore must come before the report* → §2.4.
+  4. *The drifter's second punch* is self-defence, not a second assault → §2.1.
+  5. *§7 said 12* → 13 of 14.
+  6. *Lanes: wait and exit codes, timeouts under contention* → §2.7.
+  7. *The driver runs every frame* → its own one-second throttle (§2.1).
+  8. *Zero-delta skip details* → `Applied` stays true; bystanders with a fact are saved (§2.6).
+  9. *Health 0 from the physics callback* → detected on the logical thread, one place (§2.5).
+- **Round 4 (Fable, 2026-12-06): YELLOW** - round-3 responses verified (the attacker tells,
+  facts on the victim of a player-only type, `heard_<tag>` published for every `HeardFacts` entry,
+  0.15 → 0.40 → 0.65, the zero-delta skip, the lanes). Worked in:
+  1. *Groupmates land in `group_cold`* → the new gates before `group_warm`/`group_cold` (§2.6).
+  2. *"Two punches" had no observable* → `tale.confront.hit` for a landed punch; event names in a
+     scanned class (§2.7, §6).
+  3. *Part 1's fear not pinned* → `test.tale.approach` pins it for fighting roles (§2.7).
+  4. *Health is lowered on the logical thread already* → §2.5 corrected.
+  5. *`cashPaid` and `PlayerAction` values* → B-c.
+  6. *Cooldown scope* → every end stamps it (§2.1).
+  7. *Which D4* → the headless plan's (§2.7).
+- **Round 5 (Fable, 2026-12-06): GREEN** - buildable as written; round-4 responses verified
+  (the branch exists in exactly `tale.generic` and `tale.tag.routine`; a groupmate reaches the new
+  gates; `ConfrontEvents` linkable as its own file; no event name is a dot-prefix of another;
+  cashPaid plumbing correctly scoped). Minor notes absorbed: the hearsay pinned in xUnit, the
+  groupmate talk in the owner's check (§6); part 2 punches without delay (§6); "the confrontation
+  cooldowns" (§4); two line references (§1).
