@@ -77,6 +77,7 @@
     },
     {
       "id": "drifter",
+      "onAssault": "fight",
       "displayName": "Drifter",
       "defaultWeight": 0.04,
       "baseWakeHour": 5.0,
@@ -276,6 +277,7 @@
     },
     {
       "id": "hustler",
+      "onAssault": "fight",
       "displayName": "Street Hustler",
       "defaultWeight": 0.07,
       "baseWakeHour": 16.0,

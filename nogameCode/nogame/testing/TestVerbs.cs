@@ -32,6 +32,24 @@ public static class TestVerbs
     public const string Click = "test.tale.click";
     public const float PairMin = 5f, PairMax = 12.5f, PairWaitSeconds = 20f;
 
+    /**
+     * KAR-541 (S4b): walk the player up to an NPC, facing it, within punching reach; a fighting
+     * role's fear is pinned (storylets raise it before the player arrives). Reports Approached.
+     */
+    public const string Approach = "test.tale.approach";
+    public const string Approached = "test.tale.approached";
+    /**
+     * KAR-541 (S4b T2): give the nearest ready NPC of a fighting role a grudge - trust 0, hit_me,
+     * fear pinned - and bring the player within its reach. Made-up state, like Need; the
+     * confrontation itself is the game's. Reports Provoked.
+     */
+    public const string Provoke = "test.tale.provoke";
+    public const string Provoked = "test.tale.provoked";
+    /** The fear a test pins: a fresh drifter or hustler's (0.10-0.20). */
+    public const float PinnedFear = 0.15f;
+    /** Where the player stands to punch (metres in front of the NPC), and to be met over a grudge. */
+    public const float PunchReach = 0.8f, ProvokeDistance = 8f;
+
 
     /**
      * KAR-529: how far beyond A, away from B, the player first stands: B out of the 12 m talking
