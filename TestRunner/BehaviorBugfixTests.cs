@@ -626,7 +626,13 @@ public static class BehaviorBugfixTests
                 return false;
             }
 
-            strategy.GiveUpStrategy(strategy.Strategies["activity"]);
+            /*
+             * The flight's parts end as in the game: whatever part is active gives up (travel,
+             * then the activity). Since KAR-541 a give-up from a part that is not active is
+             * ignored, so giving up "activity" during the travel no longer ends the flight.
+             */
+            for (int i = 0; i < 4 && bystander.CurrentStorylet == "flee_from_threat"; i++)
+                strategy.GiveUpStrategy(strategy.GetActiveStrategy());
             if (bystander.CurrentStorylet != "work_manual" || bystander.ArcStack.PausedArcs.Count != 0)
             {
                 Console.Write($"(after the flight: {bystander.CurrentStorylet}, paused {bystander.ArcStack.PausedArcs.Count}) ");
@@ -698,8 +704,8 @@ public static class BehaviorBugfixTests
         walk.Navigator.Speed = 1.25f;
         var pause = typeof(TaleWalkBehavior).GetMethod("_pauseWalking", _np);
         var resume = typeof(TaleWalkBehavior).GetMethod("_resumeWalking", _np);
-        pause.Invoke(walk, new object[] { "chat_test" });
-        pause.Invoke(walk, new object[] { "chat_test" });
+        pause.Invoke(walk, null);
+        pause.Invoke(walk, null);
         if (walk.Navigator.Speed != 0f)
         {
             Console.Write("(not paused) ");
