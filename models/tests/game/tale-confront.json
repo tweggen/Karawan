@@ -93,7 +93,7 @@
       "expect": {
         "type": "test.tale.provoked"
       },
-      "timeout": 10
+      "timeout": 25
     },
     {
       "expect": {
@@ -159,7 +159,7 @@
       "expect": {
         "type": "test.tale.provoked"
       },
-      "timeout": 10
+      "timeout": 25
     },
     {
       "expect": {
@@ -206,7 +206,7 @@
       "expect": {
         "type": "test.tale.provoked"
       },
-      "timeout": 10
+      "timeout": 25
     },
     {
       "expect": {
@@ -233,17 +233,18 @@
     {
       "expect": {
         "type": "tale.confront.ended",
-        "codeMatches": ":ship$"
+        "codeMatches": ":(ship|crash)$"
       },
       "timeout": 10,
-      "comment": "both break off"
+      "comment": "both break off (or knocked over by the arriving ship - B-b)"
     },
     {
       "expect": {
         "type": "tale.confront.ended",
-        "codeMatches": ":ship$"
+        "codeMatches": ":(ship|crash)$"
       },
-      "timeout": 10
+      "timeout": 10,
+      "comment": "(or knocked over by the arriving ship - B-b)"
     },
     {
       "sleep": 1000

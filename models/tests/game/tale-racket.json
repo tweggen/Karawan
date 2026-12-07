@@ -156,9 +156,10 @@
     {
       "expect": {
         "type": "tale.confront.ended",
-        "codeMatches": ":ship$"
+        "codeMatches": ":(ship|crash)$"
       },
-      "timeout": 10
+      "timeout": 10,
+      "comment": "(or knocked over by the arriving ship - B-b)"
     },
     {
       "sleep": 2000
