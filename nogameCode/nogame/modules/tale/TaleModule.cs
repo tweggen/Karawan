@@ -264,6 +264,9 @@ public class TaleModule : AModule
 
     private void _onAfterLoadGame(object sender, object objGameState)
     {
+        // KAR-548 (plan §2.9): a conversation is not restored on load, but its session survived -
+        // and silenced the grudge, racket and offer drivers until some conversation ended.
+        if (TaleNarrationBindings.Session != null) TaleNarrationBindings.ClearNpcProps();
         if (_taleManager == null) return;
         if (objGameState is not GameState gs) return;
 
@@ -484,6 +487,9 @@ public class TaleModule : AModule
                             gameState.Cash = cash;
                             TaleNarrationBindings.RefreshPlayerProps(schedule);
                             Trace($"TALE: tale.pay {id} {amount} to NPC {session.NpcId}: {(paid ? "paid" : "refused")}, cash now {cash}");
+                            // KAR-548: what a test (and later a UI) can see of a payment.
+                            if (paid) nogame.characters.citizen.ConfrontEvents.Push(
+                                nogame.characters.citizen.ConfrontEvents.Paid, $"{session.NpcId}:{amount}:{cash}");
                         });
                     });
                 }
@@ -778,14 +784,21 @@ public class TaleModule : AModule
 
         var gameState = TaleNarrationBindings.TryGetGameState();
         if (gameState == null || gameState.PlayerEntity != 1) return;
-        if (TaleNarrationBindings.Session != null) return;
+        // Nothing while a conversation or a scene runs (MayConverse stays true in a conversation,
+        // KAR-548), a fight runs, or an NPC walks up.
+        if (TaleNarrationBindings.Session != null || !I.Get<nogame.modules.story.Narration>().MayStartTalking()) return;
         if (_taleManager.Confrontations.ActiveCount >= ConfrontationBook.MaxInstigators) return;
+        if (_taleManager.Racket.WalkingUp >= 0) return;
         var roles = I.TryGet<RoleRegistry>();
         if (roles == null) return;
 
         Vector3 player = gameState.PlayerPosition;
-        DefaultEcs.Entity nearest = default;
-        float nearestSq = ConfrontationRules.GrudgeRange * ConfrontationRules.GrudgeRange;
+        float rangeSq = RacketRules.OfferRange * RacketRules.OfferRange;
+        bool canPay = gameState.Cash >= RacketRules.Fee;
+        // T4 (KAR-548): racket statuses and group types, once per group per tick.
+        var racket = new Dictionary<(int, int), RacketStatus>();
+        var entities = new List<DefaultEcs.Entity>();
+        var candidates = new List<ApproachCandidate>();
         foreach (var e in _engine.GetEcsWorld().GetEntities()
                      .With<engine.tale.components.TaleNpcId>()
                      .With<engine.joyce.components.Transform3ToWorld>().AsEnumerable())
@@ -793,17 +806,46 @@ public class TaleModule : AModule
             float dSq = Vector3.DistanceSquared(
                 e.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation with { Y = 0f },
                 player with { Y = 0f });
-            if (dSq > nearestSq) continue;
+            if (dSq > rangeSq) continue;
             int id = e.Get<engine.tale.components.TaleNpcId>().NpcId;
             var npc = _taleManager.GetSchedule(id);
             if (npc == null || _taleManager.Confrontations.InCooldown(id, gameNow)) continue;
-            if (!ConfrontationRules.HoldsGrudge(npc, roles.Get(npc.Role ?? ""))) continue;
-            nearest = e;
-            nearestSq = dSq;
+            var role = roles.Get(npc.Role ?? "");
+            bool fighter = role?.FightsBack == true;
+            var code = ApproachCode.None;
+            if (ConfrontationRules.HoldsGrudge(npc, role)) code = ApproachCode.Grudge;
+            else if (npc.GroupId >= 0)
+            {
+                var key = (npc.ClusterIndex, npc.GroupId);
+                if (!racket.TryGetValue(key, out var status))
+                {
+                    status = _taleManager.GetGroup(npc.ClusterIndex, npc.GroupId)?.Type == "criminal"
+                        ? _taleManager.GetGroupRacket(npc.ClusterIndex, npc.GroupId, gameNow)
+                        : (RacketStatus)(-1);   // not a gang: no racket
+                    racket[key] = status;
+                }
+                if ((int)status < 0) { }
+                else if (ConfrontationRules.EnforcesRacket(npc, role, status)
+                         && !_taleManager.Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, gameNow))
+                    code = ApproachCode.Racket;
+                else if (canPay && (RacketRules.OfferDue(status) || status == RacketStatus.Refused)
+                         && !_taleManager.Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, gameNow))
+                    code = ApproachCode.Offer;
+            }
+            if (code == ApproachCode.None) continue;
+            candidates.Add(new ApproachCandidate(entities.Count, dSq, code, fighter));
+            entities.Add(e);
         }
-        if (!nearest.IsAlive) return;
+        var (index, chosen) = ApproachChooser.Choose(candidates);
+        if (index < 0) return;
+        string evCode = chosen switch
+        {
+            ApproachCode.Grudge => "grudge",
+            ApproachCode.Racket => nogame.characters.citizen.TaleEntityStrategy.RacketCode,
+            _ => nogame.characters.citizen.TaleEntityStrategy.OfferCode
+        };
         I.Get<engine.news.EventQueue>().Push(new Event(
-            nogame.characters.citizen.EntityStrategy.ConfrontEventPath(nearest), "grudge"));
+            nogame.characters.citizen.EntityStrategy.ConfrontEventPath(entities[index]), evCode));
     }
 
 

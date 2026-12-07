@@ -259,6 +259,16 @@ public static class TaleNarrationBindings
             Props.Set("npc.group_standing", standing.Standing);
             Props.Set("npc.group_known", (float)standing.Known);
 
+            // TALE S4b T4 (KAR-548): the group's racket with the player, now (none when ungrouped).
+            var racket = RacketStatus.None;
+            if (hasGroup)
+            {
+                try { racket = I.Get<TaleManager>().GetGroupRacket(schedule.ClusterIndex, schedule.GroupId, GameNow()); }
+                catch { /* TaleManager unavailable: none */ }
+            }
+            Props.Set("npc.group_racket", racket.ToString().ToLowerInvariant());
+            _injectedKeys.Add("npc.group_racket");
+
             /*
              * TALE S2 (KAR-498): what the NPC has heard of the player, for every NPC - 0 without
              * a record - so a prop never keeps the previous NPC's value or ClearNpcProps' 0.5.
@@ -369,6 +379,10 @@ public static class TaleNarrationBindings
                 else if (key == "npc.group_at_war")
                 {
                     Props.Set(key, "false");
+                }
+                else if (key == "npc.group_racket")
+                {
+                    Props.Set(key, "none");
                 }
                 else if (key == "npc.group_size" || key == "npc.group_id")
                 {

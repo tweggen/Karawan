@@ -13,6 +13,7 @@
     "tale.role.merchant":  { "__include__": "tale/conversations/tale.role.merchant.json" },
     "tale.role.socialite": { "__include__": "tale/conversations/tale.role.socialite.json" },
     "tale.role.worker":    { "__include__": "tale/conversations/tale.role.worker.json" },
+    "tale.racket":         { "__include__": "tale/conversations/tale.racket.json" },
     "tale.tag.eating":     { "__include__": "tale/conversations/tale.tag.eating.json" },
     "tale.tag.economic":   { "__include__": "tale/conversations/tale.tag.economic.json" },
     "tale.tag.rest":       { "__include__": "tale/conversations/tale.tag.rest.json" },

@@ -198,25 +198,11 @@ public class TaleWalkBehavior : ANearbyBehavior
 
         try
         {
-            var taleManager = I.Get<TaleManager>();
-            var narration = I.Get<Narration>();
-            if (taleManager == null || narration == null) return;
+            if (I.TryGet<TaleManager>() == null || I.TryGet<Narration>() == null) return;
 
-            // Stamp NpcSchedule.LastConversationTime. No longer a cooldown gate —
-            // the timestamp is a memory signal for future persistence logic
-            // (deciding which NPCs survive dematerialization vs. become forgettable).
-            // Re-engagement is now bounded only by Narration.MayConverse().
-            taleManager.RecordConversation(_npcId);
-
-            var schedule = taleManager.GetSchedule(_npcId);
-            if (schedule == null) return;
-
-            var currentStorylet = taleManager.GetCurrentStorylet(_npcId);
-            if (currentStorylet == null) return;
-
-            // Inject NPC props and resolve script
-            TaleNarrationBindings.InjectNpcProps(schedule);
-            string scriptName = TaleNarrationBindings.ResolveScript(currentStorylet, schedule.Role);
+            // The shared start (KAR-548): record, props, script.
+            string scriptName = TaleConversationStarter.Prepare(_npcId);
+            if (scriptName == null) return;
 
             // If already paused in a conversation, cancel it first before starting a new one.
             // This prevents the old ConversationTimeout from being orphaned while waiting
@@ -227,16 +213,11 @@ public class TaleWalkBehavior : ANearbyBehavior
                 _conversationTimeout.CancelNow();
             }
 
-            // Stop walking; arm timeout watcher BEFORE triggering so we catch the first NodeReached.
-            _pauseWalking(scriptName);
-
+            // Stop walking; then session, watcher (armed before the trigger) and trigger. Without
+            // the session the end applied nothing for every walking NPC (KAR-476).
+            _pauseWalking();
             Trace(_dc, $"NPC {_npcId} paused for conversation, script '{scriptName}'");
-
-            // TALE S1-c: the session decides what the conversation's end applies. Without
-            // it the end applied nothing - no chat, no trust, the NPC never "met" the
-            // player - for every walking NPC, i.e. most of them (KAR-476).
-            TaleNarrationBindings.BeginSession(_npcId, scriptName);
-            narration.TriggerConversation(scriptName, _npcId.ToString());
+            _conversationTimeout = TaleConversationStarter.Begin(_engine, _npcId, scriptName, _onConversationEnded);
         }
         catch (Exception e)
         {
@@ -274,7 +255,7 @@ public class TaleWalkBehavior : ANearbyBehavior
         }
     }
 
-    private void _pauseWalking(string scriptName)
+    private void _pauseWalking()
     {
         /*
          * KAR-493: only on the first pause. Talking again while paused used to save the
@@ -286,7 +267,6 @@ public class TaleWalkBehavior : ANearbyBehavior
         _previousSpeed = float.MinValue; // force animation update to idle
 
         _disposeConversationTimeout();
-        _conversationTimeout = new ConversationTimeout(_engine, scriptName, _onConversationEnded);
     }
 
     private void _resumeWalking()

@@ -70,6 +70,8 @@ public class TestVerbsModule : AModule
         _on(Approach, _onApproach);
         _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
+        _on(SetCash, _onSetCash);
+        _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
@@ -573,6 +575,110 @@ public class TestVerbsModule : AModule
         away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
         _approached = p.E;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
+    }
+
+
+    private void _onSetCash(string code)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || !int.TryParse(code, out int cash) || cash < 0)
+        {
+            _fail($"{SetCash}: no game state, or '{code}' is no cash amount");
+            return;
+        }
+        gameState.Cash = cash;
+        _push(CashIs, cash.ToString());
+    }
+
+
+    /** For a failing pick: the player's cluster's groups by type, with their members' roles. */
+    private string _groupCensus()
+    {
+        var tm = I.Get<TaleManager>();
+        var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        int cluster = -1;
+        foreach (var (id, e, _) in _readyNpcs()) { cluster = tm.GetSchedule(id)?.ClusterIndex ?? -1; if (cluster >= 0) break; }
+        if (cluster < 0) return "no cluster";
+        var sb = new System.Text.StringBuilder($"cluster {cluster}:");
+        foreach (var g in tm.CopyGroupTable(cluster).Values.OrderBy(g => g.Type))
+        {
+            var members = g.MemberIds.Select(tm.GetSchedule).Where(n => n != null).ToList();
+            float w = members.Count > 0 ? members.Average(n => n.Properties?.GetValueOrDefault("wealth") ?? 0f) : 0f;
+            float m = members.Count > 0 ? members.Average(n => n.Properties?.GetValueOrDefault("morality") ?? 0f) : 0f;
+            sb.Append($" [{g.Type} n={members.Count} w={w:F2} m={m:F2} {string.Join("/", members.GroupBy(n => n.Role).Select(x => $"{x.Key}{x.Count()}"))}]");
+        }
+        return sb.ToString();
+    }
+
+
+    /** KAR-548: a gang member the racket's driver will send - see TestVerbs.NearGang. */
+    private void _onNearGang(bool make, float waited)
+    {
+        var tm = I.Get<TaleManager>();
+        var roles = I.Get<RoleRegistry>();
+        var now = TaleNarrationBindings.GameNow();
+        var ready = _readyNpcs();
+        (int Id, Entity E, NpcSchedule Npc)? pick = null;
+        int fighters = 0, grouped = 0, gangs = 0, free = 0, due = 0, alone = 0;
+        var types = new SortedSet<string>();
+        foreach (var (id, e, _) in ready)
+        {
+            var npc = tm.GetSchedule(id);
+            if (npc == null || roles.Get(npc.Role ?? "")?.FightsBack != true) continue;
+            ++fighters;
+            if (npc.GroupId < 0) continue;
+            ++grouped;
+            string type = tm.GetGroup(npc.ClusterIndex, npc.GroupId)?.Type ?? "(none)";
+            types.Add(type);
+            // "make" (made-up state, like provoke): measured, the start city has no criminal group
+            // at all (KAR-548) - the test makes this fighter's group one.
+            if (type != "criminal" && !make) continue;
+            ++gangs;
+            if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
+            ++free;
+            var status = tm.GetGroupRacket(npc.ClusterIndex, npc.GroupId, now);
+            if (!(RacketRules.OfferDue(status) || status == RacketStatus.Refused)) continue;
+            if (tm.Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, now)) continue;
+            ++due;
+            var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            // No other gang member near it: it is the nearest the driver can send.
+            bool crowded = false;
+            foreach (var (oid, oe) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+            {
+                if (oid == id || !oe.IsAlive || !oe.Has<Transform3ToWorld>()) continue;
+                var o = tm.GetSchedule(oid);
+                if (o == null || o.GroupId < 0) continue;
+                if (Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < NearGangIsolation
+                    && tm.GetGroup(o.ClusterIndex, o.GroupId)?.Type == "criminal") { crowded = true; break; }
+            }
+            if (crowded) continue;
+            ++alone;
+            pick = (id, e, npc);
+            break;
+        }
+        if (pick is { } made && make)
+        {
+            var g = tm.GetGroup(made.Npc.ClusterIndex, made.Npc.GroupId);
+            if (g != null && g.Type != "criminal")
+            {
+                Warning($"TestVerbsModule: {NearGang} make - group {made.Npc.GroupId} ({g.Type}) of NPC {made.Id} made criminal (test state).");
+                g.Type = "criminal";
+            }
+        }
+        if (pick is not { } p)
+        {
+            if (waited < ProvokeWaitSeconds) { _after(1f, () => _onNearGang(make, waited + 1f)); return; }
+            _fail($"{NearGang}: no ready fighting member of a criminal group, alone, with its racket due, after {ProvokeWaitSeconds} s; "
+                  + $"ready {ready.Count}, fighters {fighters}, grouped {grouped} ({string.Join(",", types)}), in gangs {gangs}, not fighting {free}, due {due}; "
+                  + $"the cluster's groups: {_groupCensus()}");
+            return;
+        }
+        _pinFear(p.Npc);
+        var target = p.E.Get<Transform3ToWorld>().Matrix.Translation;
+        var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? target;
+        var away = (player - target) with { Y = 0f };
+        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        _walkTo(target + away * NearGangDistance, target, () => _push(GangNear, p.Id.ToString()));
     }
 
 

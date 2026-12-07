@@ -47,6 +47,8 @@ lane_a() {
     run test-verbs-smoke       tests/game/test-verbs-smoke.json
     run request-food-delivery  tests/game/request-food-delivery.json
     run tale-click-crowd       tests/game/tale-click-crowd.json
+    # S4b T4: the racket - a walk-up, a refusal and its enforcer, a payment.
+    SCRIPT_TIMEOUT=300 run tale-racket tests/game/tale-racket.json
 }
 
 lane_b() {

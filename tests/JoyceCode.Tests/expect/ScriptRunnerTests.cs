@@ -52,10 +52,23 @@ public class ScriptRunnerTests
     [InlineData("""{ "name": "x", "steps": [ { "sleep": 1, "expect": { "type": "a" } } ] }""", "exactly one")]
     [InlineData("""{ "name": "x", "steps": [ { "expect": { "type": "a", "count": 2 } } ] }""", "unknown expect key")]
     [InlineData("""{ "name": "x", "steps": [ { "expect": { "type": "a" }, "count": 0 } ] }""", "at least 1")]
+    [InlineData("""{ "name": "x", "steps": [ { "expectNo": { "type": "a" }, "timeout": 1 } ] }""", "no expect step")]
+    [InlineData("""{ "name": "x", "steps": [ { "expect": { "type": "a" } }, { "expectNo": { "type": "a" } } ] }""", "needs a timeout")]
     public void ScriptsThatCheckNothing_DoNotLoad(string json, string reason)
     {
         var ex = Assert.Throws<InvalidOperationException>(() => _load(json));
         Assert.Contains(reason, ex.Message);
+    }
+
+
+    [Fact]
+    public async Task ExpectNo_FailsOnAMatchInItsWindowOnly()
+    {
+        const string script = """
+        { "name": "x", "steps": [ { "expect": { "type": "go" } }, { "expectNo": { "type": "bad" }, "timeout": 1 } ] }
+        """;
+        Assert.Equal(TestOutcome.Pass, await _run(script, new TestEvent("go"), new TestEvent("fine")));
+        Assert.Equal(TestOutcome.Fail, await _run(script, new TestEvent("go"), new TestEvent("bad")));
     }
 
 

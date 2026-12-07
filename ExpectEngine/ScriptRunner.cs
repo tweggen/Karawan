@@ -55,13 +55,17 @@ public sealed class ScriptRunner
         "phase", "category", "priority", "preconditions", "expectedOutcome"
     };
 
-    private static readonly string[] _stepKinds = { "expect", "inject", "sleep", "action" };
+    /*
+     * "expectNo" (KAR-548): no matching event within "timeout" seconds. It does not count as an
+     * expect - a script must still expect something that happens (KAR-433).
+     */
+    private static readonly string[] _stepKinds = { "expect", "expectNo", "inject", "sleep", "action" };
 
     private static readonly HashSet<string> _knownExpectKeys = new() { "type", "code", "codeMatches" };
 
     private static readonly HashSet<string> _knownStepKeys = new()
     {
-        "expect", "inject", "sleep", "action", "comment", "timeout", "count", "result"
+        "expect", "expectNo", "inject", "sleep", "action", "comment", "timeout", "count", "result"
     };
 
 
@@ -125,6 +129,20 @@ public sealed class ScriptRunner
                 if (stepObj["count"] != null && stepObj["count"].GetValue<int>() < 1)
                     throw new InvalidOperationException($"Step {i}: count must be at least 1.");
             }
+            else if (kinds[0] == "expectNo")
+            {
+                if (stepObj["expectNo"] is not JsonObject noObj)
+                    throw new InvalidOperationException($"Step {i}: expectNo must be an object.");
+                foreach (var (key, _) in noObj)
+                {
+                    if (!_knownExpectKeys.Contains(key))
+                        throw new InvalidOperationException($"Step {i}: unknown expectNo key \"{key}\".");
+                }
+                if (stepObj["timeout"] == null)
+                    throw new InvalidOperationException($"Step {i}: expectNo needs a timeout (its window).");
+                if (stepObj["count"] != null)
+                    throw new InvalidOperationException($"Step {i}: expectNo takes no count.");
+            }
 
             runner._steps.Add(stepObj);
         }
@@ -156,6 +174,8 @@ public sealed class ScriptRunner
             {
                 if (step.ContainsKey("expect"))
                     await _executeExpect(session, step, i);
+                else if (step.ContainsKey("expectNo"))
+                    await _executeExpectNo(session, step, i);
                 else if (step.ContainsKey("inject"))
                     await _executeInject(session, step);
                 else if (step.ContainsKey("sleep"))
@@ -211,6 +231,26 @@ public sealed class ScriptRunner
                 count > 1 ? $"{comment} ({n}/{count})" : comment);
         }
     }
+
+    private async Task _executeExpectNo(TestSession session, JsonObject step, int idx)
+    {
+        var noObj = step["expectNo"].AsObject();
+        string type = noObj["type"]?.GetValue<string>();
+        string code = noObj["code"]?.GetValue<string>();
+        string codeMatches = noObj["codeMatches"]?.GetValue<string>();
+        var codeRegex = codeMatches != null ? new Regex(codeMatches, RegexOptions.CultureInvariant) : null;
+        int windowSec = step["timeout"].GetValue<int>();
+        string comment = step["comment"]?.GetValue<string>() ?? $"step {idx}";
+        Func<TestEvent, bool> predicate = evt =>
+        {
+            if (type != null && evt.Type != type) return false;
+            if (code != null && evt.Code != code) return false;
+            if (codeRegex != null && (evt.Code == null || !codeRegex.IsMatch(evt.Code))) return false;
+            return true;
+        };
+        await session.ExpectNoEvent(predicate, TimeSpan.FromSeconds(windowSec * _timeoutScale), comment);
+    }
+
 
     private async Task _executeInject(TestSession session, JsonObject step)
     {

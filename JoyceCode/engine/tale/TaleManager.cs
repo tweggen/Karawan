@@ -1208,6 +1208,32 @@ public class TaleManager
     /// its cluster's skip mask, so a repopulation cannot regenerate the same
     /// NpcId over it.
     /// </summary>
+    /// <summary>TALE S4b T4: the racket's per-group stamps (KAR-548).</summary>
+    public RacketBook Racket { get; } = new();
+
+
+    /// <summary>
+    /// TALE S4b T4 (KAR-548): write a player fact that is a VALUE (a game day number), not a count -
+    /// marks the contact like every player-fact writer. Never through the clamped property path.
+    /// </summary>
+    public void StampPlayerFact(NpcSchedule schedule, string key, float value)
+    {
+        if (schedule == null) return;
+        schedule.Properties ??= new Dictionary<string, float>();
+        schedule.Properties[key] = value;
+        MarkPlayerContact(schedule);
+    }
+
+
+    /// <summary>TALE S4b T4: the racket status of a group with the player (any member's stamps).</summary>
+    public RacketStatus GetGroupRacket(int clusterIndex, int groupId, DateTime gameNow)
+    {
+        var group = GetGroup(clusterIndex, groupId);
+        if (group == null) return RacketStatus.None;
+        return RacketRules.StatusOf(group.MemberIds.Select(GetSchedule), gameNow);
+    }
+
+
     public void MarkPlayerContact(NpcSchedule schedule)
     {
         if (schedule == null) return;

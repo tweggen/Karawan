@@ -109,6 +109,19 @@ public class Narration : AModule, IInputPart
     }
 
 
+    /**
+     * KAR-548: may an NPC start talking to the player now? Not during a conversation (a new one
+     * would silently replace it - MayConverse stays true then) nor a scripted scene; a narration
+     * may be interrupted, as "E to talk" does - measured: the shipped game keeps one running.
+     */
+    public bool MayStartTalking()
+    {
+        var state = M<NarrationManager>().CurrentState;
+        return state != engine.narration.NarrationManager.State.Conversation
+               && state != engine.narration.NarrationManager.State.ScriptedScene;
+    }
+
+
     public bool MayConverse()
     {
         return M<NarrationManager>().MayConverse;

@@ -337,5 +337,37 @@
         "cooldownMinutes": 0,
         "repeatScale": 1.0
       }
+    },
+    {
+      "id": "protection",
+      "displayName": "Paid a gang for protection (player, S4b racket)",
+      "trustDelta": 0.05,
+      "category": "special",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.05,
+        "targetDayFact": "protection_day",
+        "cooldownMinutes": 0,
+        "repeatScale": 1.0,
+        "wealthPerCash": 0.002
+      }
+    },
+    {
+      "id": "refused_protection",
+      "displayName": "Refused a gang's protection (player, S4b racket)",
+      "trustDelta": -1.0,
+      "category": "conflict",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": -1.0,
+        "targetProperties": { "anger": 0.2 },
+        "targetDayFact": "protection_refused_day",
+        "cooldownMinutes": 0,
+        "repeatScale": 1.0
+      }
     }
   ]

@@ -20,6 +20,12 @@ public class PlayerInteractionSpec
     public string TargetFact { get; set; }
 
     /// <summary>
+    /// TALE S4b T4 (KAR-548): a player fact stamped with the game DAY of the act (player_fact.&lt;name&gt;
+    /// = day number, RacketRules.DayOf) - a value, not a count. The racket reads it.
+    /// </summary>
+    public string TargetDayFact { get; set; }
+
+    /// <summary>
     /// Game minutes after a full application during which repeats are scaled
     /// by RepeatScale^n. Null: no rate limit.
     /// </summary>
