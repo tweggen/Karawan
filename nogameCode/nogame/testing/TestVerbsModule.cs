@@ -732,7 +732,9 @@ public class TestVerbsModule : AModule
         _after(seconds, () =>
         {
             var tm = I.Get<TaleManager>();
-            if (tm.Confrontations.IsActive(npcId)) return;
+            var now = TaleNarrationBindings.GameNow();
+            // Fighting, or fought already (every end stamps the cooldown): nothing to explain.
+            if (tm.Confrontations.IsActive(npcId) || tm.Confrontations.InCooldown(npcId, now)) return;
             var npc = tm.GetSchedule(npcId);
             var gameState = TaleNarrationBindings.TryGetGameState();
             string part = e.IsAlive && e.Has<engine.behave.components.Strategy>()
@@ -740,7 +742,6 @@ public class TestVerbsModule : AModule
                 ? tes.ActivePartName : "(no TALE strategy)";
             float d = e.IsAlive && e.Has<Transform3ToWorld>() && gameState != null
                 ? Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, gameState.PlayerPosition) : -1f;
-            var now = TaleNarrationBindings.GameNow();
             Warning($"TestVerbsModule: NPC {npcId} holds a grudge but has not confronted the player after {seconds} s: "
                     + $"part {part}, distance {d:F1} m, alive {e.IsAlive}, holdsGrudge "
                     + $"{ConfrontationRules.HoldsGrudge(npc, I.Get<RoleRegistry>().Get(npc?.Role ?? ""))}, "
