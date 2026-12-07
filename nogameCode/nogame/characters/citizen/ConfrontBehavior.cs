@@ -32,8 +32,7 @@ public class ConfrontBehavior : ABehavior
     private Vector3 _position;
     private Quaternion _orientation = Quaternion.Identity;
     private float _elapsed;
-    private float _sinceLos;
-    private float _blockedFor;
+    private readonly SightLine _sight = new();
     private bool _noticed;
     private AnimationDriver _driver;
     private string _clip;
@@ -148,7 +147,7 @@ public class ConfrontBehavior : ABehavior
         if (_staggerLeft > 0f)
         {
             _staggerLeft -= dt;
-            _position.Y = _floorAt(_position, entity);
+            _position.Y = PlayerApproach.FloorAt(_position, entity);
             I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
             _animate(entity, _cmd.IdleAnimName);
             return;
@@ -172,9 +171,9 @@ public class ConfrontBehavior : ABehavior
         }
         else if (distance > ConfrontationRules.StrikeRange)
         {
-            if (!_lineOfSight(player, dt))
+            if (!_sight.Check(_position, player, dt))
             {
-                if (_blockedFor >= 1f) { _part.BreakOff(ConfrontEvents.ReasonBlocked); return; }
+                if (_sight.BlockedFor >= 1f) { _part.BreakOff(ConfrontEvents.ReasonBlocked); return; }
             }
             /*
              * Step to 0.1 m INSIDE the strike range: stepping exactly to it converged on
@@ -183,7 +182,7 @@ public class ConfrontBehavior : ABehavior
             float step = MathF.Min(ConfrontationRules.ApproachSpeed * dt,
                 distance - (ConfrontationRules.StrikeRange - 0.1f));
             var next = _position + Vector3.Normalize(toPlayer) * step;
-            next.Y = _floorAt(next, entity);
+            next.Y = PlayerApproach.FloorAt(next, entity);
             _position = next;
             clip = _cmd.RunAnimName;
         }
@@ -251,38 +250,8 @@ public class ConfrontBehavior : ABehavior
     }
 
 
-    /** The walking floor, as the walker finds it: a built surface below, else the terrain. */
-    private static float _floorAt(in Vector3 at, in Entity self)
-    {
-        float terrain = I.Get<engine.world.MetaGen>().Loader.GetWalkingHeightAt(at);
-        float? surface = HoverSurfaceProbe.SurfaceBelow(I.Get<engine.physics.API>(), at, self);
-        return HoverSurfaceProbe.WalkingFloorHeight(terrain, surface);
-    }
 
 
-    /*
-     * A ray at eye height toward the player, four times a second; anything static in between
-     * (a building, the terrain) blocks it. Blocked for a second, the NPC gives up.
-     */
-    private bool _lineOfSight(in Vector3 player, float dt)
-    {
-        _sinceLos += dt;
-        if (_sinceLos < 0.25f) return _blockedFor <= 0f;
-        _sinceLos = 0f;
-
-        var eye = _position + new Vector3(0f, 1.5f, 0f);
-        var target = player + new Vector3(0f, 1.5f, 0f);
-        bool blocked = false;
-        I.Get<engine.physics.API>().RayCastSync(eye, target - eye, 1f, (_, props, t, _) =>
-        {
-            if (t <= 0.02f || t >= 0.98f) return;
-            if (props == null
-                || (props.SolidLayerMask & (CollisionProperties.Layers.StaticEnvironment | CollisionProperties.Layers.Terrain)) != 0)
-                blocked = true;
-        });
-        _blockedFor = blocked ? _blockedFor + 0.25f : 0f;
-        return !blocked;
-    }
 
 
     private void _animate(in Entity entity, string clip)

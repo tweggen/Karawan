@@ -511,6 +511,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\TaleSocialRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerHearsay.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Confrontation.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Racket.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlayerGossip.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\HearsayMetrics.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\RelationshipTracker.cs" />

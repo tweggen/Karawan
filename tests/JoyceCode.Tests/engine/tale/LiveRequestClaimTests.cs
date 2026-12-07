@@ -284,7 +284,9 @@ public class LiveRequestClaimTests
         string body = src.Substring(handler, src.IndexOf("_advanceAndTravel();", handler, StringComparison.Ordinal) - handler);
         Assert.Contains("if (_inPlayerConversation()) return;", body);
         Assert.Contains("if (_isTier2) return;", body);
-        Assert.Contains("Strategies[\"flee\"]", body);
+        // Flee, recover, confront and the walk-up (KAR-548) are the interrupting parts.
+        Assert.Contains("if (_interrupting(active)) return;", body);
+        Assert.Contains("active == Strategies[\"flee\"] || active == Strategies[\"recover\"]", src);
 
         // The flee/recover return path takes a pending interrupt, with the same guards.
         Assert.Contains("if (_hasPendingInterrupt() && !_isTier2 && !_inPlayerConversation())", src);

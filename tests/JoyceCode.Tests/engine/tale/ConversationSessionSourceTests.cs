@@ -20,9 +20,12 @@ public class ConversationSessionSourceTests
     private static string Root => Path.GetFullPath(Path.Combine(global::engine.GameRoot.PathTo("JoyceCode"), ".."));
 
 
+    /*
+     * KAR-548: the start is shared - TaleConversationStarter.Begin begins the session, then
+     * triggers; the stander, the walker and the walk-up start conversations only through it.
+     */
     [Theory]
-    [InlineData("nogameCode/nogame/characters/citizen/TaleWalkBehavior.cs")]
-    [InlineData("nogameCode/nogame/characters/citizen/TaleConversationBehavior.cs")]
+    [InlineData("nogameCode/nogame/characters/citizen/TaleConversationStarter.cs")]
     public void EveryTaleConversationTriggerBeginsASessionFirst(string file)
     {
         string src = File.ReadAllText(Path.Combine(Root, file));
@@ -35,6 +38,18 @@ public class ConversationSessionSourceTests
             Assert.True(session >= 0 && session > previousTrigger,
                 $"{file}: TriggerConversation at {at} is not preceded by its own BeginSession");
         }
+    }
+
+
+    [Theory]
+    [InlineData("nogameCode/nogame/characters/citizen/TaleWalkBehavior.cs")]
+    [InlineData("nogameCode/nogame/characters/citizen/TaleConversationBehavior.cs")]
+    [InlineData("nogameCode/nogame/characters/citizen/WalkUpStrategyPart.cs")]
+    public void EveryTaleConversationStartsThroughTheStarter(string file)
+    {
+        string src = File.ReadAllText(Path.Combine(Root, file));
+        Assert.Contains("TaleConversationStarter.Begin(", src);
+        Assert.DoesNotContain(".TriggerConversation(", src);
     }
 
 

@@ -44,6 +44,17 @@ public static class TestVerbs
      * confrontation itself is the game's. Reports Provoked.
      */
     public const string Provoke = "test.tale.provoke";
+    /** KAR-548: set the player's cash (setup: the game starts at 0). Reports CashIs "&lt;cash&gt;". */
+    public const string SetCash = "test.player.setCash";
+    public const string CashIs = "test.player.cashIs";
+    /**
+     * KAR-548 (S4b T4): walk the player to NearGangDistance of a ready fighting-role member of a
+     * criminal group whose racket is due, with no other gang member within NearGangIsolation of
+     * it (so it is the one the driver sends); its fear pinned. Reports GangNear "&lt;npc&gt;".
+     */
+    public const string NearGang = "test.tale.nearGang";
+    public const string GangNear = "test.tale.gangNear";
+    public const float NearGangDistance = 5f, NearGangIsolation = 12f;
     public const string Provoked = "test.tale.provoked";
     /**
      * KAR-541: the player punches - faces the NPC last approached (or "npc:&lt;id&gt;"), presses
@@ -93,7 +104,7 @@ public static class TestVerbs
             "npc" => int.TryParse(value, out int id) && id == npcId,
             "role" => roleOf(npcId) == value,
             // KAR-547: of this role (any, if empty), with a groupmate near enough to back it up (the verb checks that).
-            "backed" => value.Length == 0 || roleOf(npcId) == value,
+            "backed" => value.Length == 0 || value == "make" || roleOf(npcId) == value,
             "offer" => offerTypeOf(npcId) == value,
             _ => false
         };

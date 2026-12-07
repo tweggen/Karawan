@@ -311,6 +311,198 @@ further by the outcome - the fight already put it at "feared".
   gate. The backup script (T3, B-d) runs in CI only if the job stays under 5 min; otherwise
   locally before each PR.
 
+### 2.8 T4 - the racket, designed (KAR-548, addendum 2026-12-06, revised after review round 6)
+
+§2.1 said the racket needs "the S4 request plumbing to name the player as the target". Measured:
+it does not fit that plumbing. `offer_protection` (`group_aims.json:126`) is a **claim** on a
+merchant's `protection` request, and `threaten_harder` (`escalation.json:56`) posts a `threat`
+request to the pool - both are one NPC's need answered by another, resolved in the DES. The racket
+against the player is the **group's** initiative toward someone who asked for nothing. So T4 is
+the live twin of those storylets, not a use of them: they stay as they are (NPC against NPC).
+
+**Who offers.** Any member of a **criminal** group - typed by means, not role
+(`nogame.group-types.json`: mean wealth ≤ 0.3, morality ≤ 0.4; 8 of 12 baked groups), so
+hustlers and workers as well as drifters. The gate reads `props.npc.group_type == 'criminal'`
+(already injected, `TaleNarrationBindings.cs:289`), not `func.npcGroupType()`.
+
+**Where the offer lives.** `ConversationScriptResolver` picks `tale.tag.{tag}` **before**
+`tale.role.{role}` (`ConversationScriptResolver.cs:24-47`), and every routine storylet carries a
+tag with a script - so a gate only in `tale.role.drifter.json` is almost never reached. The gate
+and the `racket_offer` / `racket_paid` / `racket_refused` nodes go into `tale.generic`,
+`tale.tag.routine`, `tale.tag.economic`, `tale.tag.rest`, `tale.tag.eating` and
+`tale.role.drifter` - after the request offers and `at_war`, before the S4b greetings and
+`group_warm`/`group_cold` (`ConversationOfferTests` extended to these files). The gate: the
+group's racket status is `none` or `lapsed`, and `props.player.cash >= 40`. While it is `paid`, a
+member greets: "You're paid up. Nobody touches you." (`racket_paid_greeting`, same files).
+
+> "Nice ride you've got. Shame if something happened to it. Forty a week, and {group} makes
+> sure nothing does."
+> - "Fine. Forty." → `tale.pay` id `protection`, amount 40 → "Smart. See you next week."
+> - "Get lost." → `tale.interact` `refused_protection` → "Your call. Watch your back."
+
+**Code, not only data:** `PlayerConversation.PaymentInteractions` gains `protection` - today
+`Pay` refuses every id but `pay` and `bribe` (`PlayerConversation.cs:43,99`), and the player would
+hear "Smart." and pay nothing.
+
+**The status** is the group's, read from its members' facts, which live on the NPC who took the
+money or heard the refusal (saved with it - an NPC with a `player_fact` is never forgotten, S0):
+`player_fact.protection_day` / `player_fact.protection_refused_day`, each the **game day number**
+of the act. A new kind of value beside the count facts, so it is written by a new
+`TaleManager.StampPlayerFact(npc, key, value)` that goes through `MarkPlayerContact` (a direct
+write trips `_checkPlayerFlag`, `TaleManager.cs:1322`), never through `_addProperty` (clamps to
+[0,1]). Readers are table-driven (`PlayerGossip`, `PlayerHearsay`, `PlayerStandingLevel`), saves
+write all properties as floats, narration gets the number as a prop (its "== 1" comment updated).
+Status: `paid` if a member's paid day is within 7 game days; else `refused` if a refusal is within
+7 days and newer than the last payment; else `lapsed` if there ever was one, `none` otherwise.
+`TaleManager.GetGroupRacket(clusterIndex, groupId, gameNow)`, cached per (cluster, group) per
+driver tick; `props.npc.group_racket` for the scripts. Regrouping (`RedetectGroups`) moves a
+fact-bearer with its facts - the racket follows the NPC, not the old gang; accepted.
+
+**The interactions** (`nogame.interactions.json`, player blocks):
+- `protection`: trust +0.05, `wealthPerCash` 0.002 (routed by `Apply`, `PlayerInteractions.cs:69`),
+  cooldown 0 - it is weekly by status, not by cooldown; the racket code stamps the day.
+- `refused_protection`: anger +0.2; the refusal sets the refuser's trust to 0 ("feared") through
+  `ApplyPlayerTrust` with −1 (the one writer; clamps). No witness block. Note the standing: with
+  hearsay prejudice and other members who know the player the group's standing lands between
+  −0.31 and −0.43 (`PlayerStanding.cs:36-42,79-82`) - **T3 backup is likely, not certain**.
+- **No hearsay in T4:** other members learn of it only through the group status; the greeting
+  lines are the visible trace.
+
+**The enforcer (T4 driver).** `_lookForGrudges` gains a second rule beside T2: a materialised NPC
+of a **fighting role** within 15 m of the walking player, fear ≤ 0.5, not in cooldown, whose
+group's status is `refused` → `ConfrontEventPath` with code `racket`. `_onConfrontEvent` gets a
+`racket` branch (today every non-`backup` code re-checks `HoldsGrudge`, `TaleEntityStrategy.cs:157`)
+that checks `ConfrontationRules.EnforcesRacket(npc, role, status)` and calls `_mayConfront`. One
+instigator, T3 backups, the 2-hour per-NPC cooldown and the B-c outcomes apply unchanged; the
+driver is silent while a conversation runs (`TaleModule.cs:780`) and resumes a second after it
+ends - so the offerer, if it fights, is usually the first enforcer. **Rate:** at most one racket
+fight per group per game day (a per-group stamp beside the per-NPC cooldown) - else N fighting
+members give N fights per 2 hours for a week (R4). The racket ends when the 7 days pass, or the
+player pays any member (status `paid`).
+
+**Not now:** no proactive approach (S5's "an NPC approaching the player"); no collection by an
+NPC ("next week" = the next offer after the week); one fee for every group.
+
+**Tests.** xUnit: the status from stamped facts (paid, refused, newer of the two, the 7-day lapse,
+any member, cache); `StampPlayerFact` marks contact; `protection` is a payment; the gate order in
+all six scripts. Game script part 5 (new verbs): `test.tale.talkTo gang:` - a member of a
+criminal group of a fighting role, no groupmate within 30 m, whose resolved script carries the
+gate; press "2" ("Get lost.") → `tale.confront.started <npc>` within 15 s. Part 6: another gang,
+press "1" → a new event `tale.paid <npc>:<amount>:<cashAfter>` (in a `TaleEvents` class the
+`NoVerbEventLiesBelowAnother` scan sees) with the cash 40 lower, and no `started` within 15 s
+standing beside it.
+
+**Decided (owner, 2026-12-06): R1 and R4 as recommended; R2 the gang walks up; R3 until paid.**
+The walk-up (R2) and the open-ended refusal (R3) change the design above: the offer is made by a
+gang member who approaches the player (a walk-up, to be designed in §2.9 so S5 can reuse it), and
+the `refused` status has no 7-day lapse - it holds until a payment is newer than the refusal.
+
+**Owner decisions (R1-R4) as asked, recommended first:**
+- **R1 fee:** 40 per 7 game days (a taxi fare is 30 + 1 per 10 m, `TaxiFare.cs:18,21` - a 500 m
+  ride pays 80; half a ride a week). Alternatives: a share of the player's cash; per-group fees.
+- **R2 the offer:** in dialogue only, from any criminal-group member the player talks to.
+  Alternative: the gang walks up and offers (needs S5's approach behaviour first).
+- **R3 refusal lasts:** 7 game days of enforcers, or until paid. Alternative: until paid, forever.
+- **R4 rate:** at most one racket fight per group per game day. Alternative: only the per-NPC
+  2-hour cooldown (a gang of five can then start five fights in two hours).
+
+### 2.9 The walk-up and the racket as decided (KAR-548, owner R1-R4; revised after round 7)
+
+The owner chose the walk-up (R2) and an open-ended refusal (R3). This section replaces §2.8 where
+they differ; the rest of §2.8 (status from stamped facts, `StampPlayerFact`, `PaymentInteractions`,
+the `racket` enforcer branch, one racket fight per group per game day) stands. **§2.8's gate in
+six routine scripts is dropped** - the gang brings its own script (below), and three of the six
+(`tale.tag.economic/rest/eating`) have no branching entry at all (round 7, finding 3).
+
+**The conversation start, factored.** `TaleConversationBehavior.OnAction` and `TaleWalkBehavior`
+carry the same sequence (`RecordConversation` → `InjectNpcProps` → `ResolveScript` → `BeginSession`
+→ `ConversationTimeout` → `TriggerConversation`), but each owns its watcher's end callback.
+`TaleConversationStarter.Start(npcId, Action onEnded, string scriptOverride = null)` does the
+sequence and **returns** the `ConversationTimeout`; each owner stores it and disposes it in
+`OnDetach` as today. With an override it skips `GetCurrentStorylet`/`ResolveScript`.
+
+**May a walk-up start?** Not `Narration.MayConverse()` - it stays true during a conversation, and
+a new conversation silently replaces a running one (`NarrationManager.cs:134,482,506`). The test
+is `TaleNarrationBindings.Session == null && NarrationManager.IsIdle()`, checked when the walk-up
+is dispatched and again right before `Start`.
+
+**The `walkup` part** (a sixth TALE strategy part, `WalkUpStrategyPart` + `WalkUpBehavior`; events
+`tale.walkup.started <npc>`, `tale.walkup.talking <npc>`, `tale.walkup.ended <npc>:<reason>` -
+"approach" is taken by the test verb where the *player* walks up):
+- notices (0.5 s), walks at walking pace on the walking floor with `ConfrontBehavior`'s floor and
+  line-of-sight code (shared), stops at 1.5 m, faces the player, starts the conversation;
+- **breaks off** before talking if: the player boards the ship, is knocked out, is > 30 m away, a
+  conversation or narration starts (the test above), or 30 s pass;
+- **during** the dialogue it keeps the NPC standing facing the player and ends it itself - the
+  stander's 12 m `OutOfRange` does not apply to an `ABehavior`: player > 12 m or in the ship →
+  `CancelConversation`; when the script ends (the watcher's callback) → the part gives up;
+- on `OnExit` (incl. purge) it cancels a conversation whose `Session.NpcId` is its NPC, and does
+  **not** call `Confrontations.End` (that cooldown would block the offerer from enforcing).
+- plumbing as §2.2 did for `confront`: `_capturePreInterruptStrategy` excludes `walkup`,
+  `_onInterruptEvent` and `_triggerUnlessInterrupted` leave it alone, `GiveUpStrategy` resumes the
+  part before it; a punch on a walking-up gang member goes through T1 (`_mayConfront("hit back")`)
+  and its resume target is the part **before** the walk-up (no re-offer after the fight).
+- **one walk-up at a time:** `RacketBook.WalkingUp` (npc id or −1), set in `OnEnter`, cleared in
+  `OnExit`; the drivers return while it is set. `_onConfrontEvent` keeps requiring
+  activity/travel, so a walking-up NPC never becomes a backup.
+- **the purpose** is an interface, so S5 can reuse the part: `IWalkUpPurpose { string Script;
+  void OnStarted(npc); void OnTalking(npc); void OnEnded(npc, reason); }`; the racket's purpose
+  stamps `RacketBook.StampApproach` on **start** - one try per gang per game day; a walk-up that
+  breaks off costs the day (else the driver would send the same NPC again a second later, round 8).
+
+**The drivers, one pass, in priority order** (`_lookForGrudges`, once a second, nothing while a
+conversation/narration runs, a confrontation or a walk-up is active): **grudge** (T2, 15 m) >
+**racket fight** (T4, 15 m, status `refused`, not enforced today) > **offer** (25 m). The offer:
+the nearest materialised member of a criminal group - preferring a fighting role - in its routine,
+whose group's status is `none`, `lapsed` **or `refused`**, not approached today, and the player
+has at least 40 in cash → `ConfrontEventPath` code `offer` → `walkup` with the racket purpose.
+So a player who refused meets, per gang and game day, at most one enforcer and one renewed offer -
+the way to settle without a gate in the routine scripts. **Order:** within 15 m the fight comes
+first (racket > offer); the renewed offer then comes from another member (the enforcer is in its
+2-hour cooldown, and the driver skips cooled-down NPCs) or from 15-25 m. The offerer itself is
+not dispatched while its walk-up runs (`WalkingUp`); after "Get lost." it is usually the first
+enforcer a second later (its `OnExit` stamps no confrontation cooldown).
+
+**`tale.racket`** - registered in `models/nogame.narration.json` `scripts` (an `__include__` of
+`tale/conversations/tale.racket.json`, like the other `tale.*` scripts); an xUnit fact parses it
+with `NarrationScript.FromJson` and checks the choices (`TaleScriptsLoadTests` loads test scripts,
+not narration). `props.npc.group_racket` is injected by `InjectNpcProps` (both start paths run it)
+and listed in `_injectedKeys`, computed with `GetGroupRacket(..., GameNow())` at talking time, not
+the driver's cached status. Its entry branches on it, with an `else` (an NPC regrouped out: `none`):
+
+> (`none`/`lapsed`) "Nice ride you've got. Shame if something happened to it. Forty a week, and
+> {group} makes sure nothing does." / (`refused`) "Changed your mind? Forty, and we forget it."
+> - "Fine. Forty." → `tale.pay` `protection` 40 → "Smart. See you next week."
+> - "Get lost." → `tale.interact` `refused_protection` → "Your call. Watch your back."
+
+Ending the dialogue without a choice is no answer: nothing is stamped.
+
+**The status (R3):** `refused` while a refusal is newer than the last payment - no lapse; `paid`
+within 7 game days of the last payment; `lapsed` after; `none` before.
+
+**Intended, stated:** a walk-up during an on-foot request quest is allowed (the gang does not
+care); a passenger in the car rules it out (`PlayerEntity != 1`).
+
+**Save/load:** a walk-up is transient (like a fight, §4). A conversation is not restored on load
+(`NarrationManager._onAfterLoadGame` is a stub) but `TaleNarrationBindings.Session` survived it -
+a save during any TALE dialogue silenced the drivers after load. Fixed here: `TaleModule`'s
+after-load clears `Session`.
+
+**Test setup.** The player starts with 0 cash (`GameState.cs:23`), so a verb `test.player.cash
+<n>` sets it (setup, like `mode`). A new step kind `expectNo` in `ScriptRunner`
+(`TestSession.ExpectNoEvent`) asserts that something does not happen within a time - in
+`_stepKinds`/`_knownStepKeys` and the dispatch, `timeout` as the window; it does **not** satisfy
+KAR-433's "a script must expect something" (only a positive `expect` does), and it lands in the
+same PR as the first script using it. Script part 5:
+cash 100 → `test.tale.nearGang` (walk to 20 m of a fighting-role member of a criminal group with no
+groupmate within 30 m; its fear pinned at 0.15 like `provoke`, or a member above 0.5 would not
+enforce) → `tale.walkup.started` → `tale.walkup.talking` → press "2" →
+`tale.confront.started <same npc>` within 15 s → board the ship → `ended :ship`. Part 6, another
+gang: press "1" → `tale.paid <npc>:40:<cashAfter>` (a `TaleEvents` constant) → `expectNo`
+`tale.confront.started` for 15 s standing beside it. xUnit: the status with R3, the per-group
+stamps and `WalkingUp`, the starter's override path, the driver priority (a pure chooser),
+`tale.racket` parses and its choices map to `protection`/`refused_protection`.
+
 ## 3. Work packages
 
 | WP | Content | Depends on |
@@ -403,6 +595,39 @@ further by the outcome - the fight already put it at "feared".
   fight of one. 8 of 8 under load; mutation: no call for backup - part 4 fails.
 - **T4 (the racket) is split to KAR-548:** nothing in the data names the player as the target
   of `offer_protection`/`threaten_harder` today; it needs a design addendum first.
+
+### 3.5 As built: T4 - the racket (KAR-548, 2026-12-07)
+
+- **As designed in §2.8/§2.9**, with these measured corrections:
+  - **The "may an NPC start talking" guard** is *no conversation and no scripted scene*
+    (`Narration.MayStartTalking`), not `NarrationManager.IsIdle()`: measured, the shipped game
+    keeps a narration running all the time, and with `IsIdle` no walk-up (nor T2) ever fired. A
+    narration may be interrupted, as "E to talk" does; a conversation may not.
+  - **The start city has no criminal group** (measured: cluster 0's 10 groups are 8 `social`,
+    2 `trade`, mean wealth 0.43-0.73) - so in the shipped start city the racket does not happen.
+    Filed as KAR-549 for the owner. The game script makes one fighter's group criminal as declared
+    test state (`test.tale.nearGang make`, logged as a warning).
+  - **Gang membership is decided at runtime and differs between runs** (measured in CI: the
+    drifter/hustler pair that shares a group locally sat in groups 6 and 3 there, and no fighter
+    had a ready groupmate within 20 m). So `tale-confront` part 4 uses `provoke backed:make`: if
+    no real pair stands near, the nearest ready NPC joins the fighter's group
+    (`TaleManager.MoveNpcToGroup`, declared test state, logged); part 4 then expects two ends of
+    any reason (a backup may lose sight). Forced through that path 3 of 3, normal 5 of 5 under load.
+- **Built:** `RacketRules`/`RacketStatus`/`RacketBook` (`Racket.cs`), `StampPlayerFact`,
+  `GetGroupRacket`, `targetDayFact` on player interactions, `protection` / `refused_protection`,
+  `protection` a payment; `TaleConversationStarter` (shared by the stander, the walker and the
+  walk-up); the `walkup` part (`WalkUpStrategyPart`, `WalkUpBehavior`, `IWalkUpPurpose`,
+  `RacketOfferPurpose`) with its plumbing (`_interrupting`); the driver with `ApproachChooser`
+  (grudge > racket fight > offer); `tale.racket`; `props.npc.group_racket`; `tale.paid`; the
+  stale session cleared after load; `expectNo` in `ScriptRunner`; verbs `test.player.setCash`,
+  `test.tale.nearGang`.
+- **Tests:** `RacketTests` (status with R3, stamps, paying, refusing, the enforcer rule, the
+  book), `RacketDriverAndScriptTests` (priority, the fighter first, the script and its
+  choices), `ScriptRunnerTests` (+`expectNo`), the conversation-start pins moved to the starter;
+  `tale-racket.json` (CI lane A): a walk-up, "Get lost." and the enforcer, then another gang paid
+  and left alone - 6 of 6 under load. Mutation: the refusal without its day stamp - no enforcer,
+  part 1 fails. Part 2's `expectNo` is a smoke check (a gang that never refused would not fight
+  anyway); that a payment protects is pinned in xUnit.
 
 ## 4. Save and cost
 
@@ -545,3 +770,35 @@ further by the outcome - the fight already put it at "feared".
   cashPaid plumbing correctly scoped). Minor notes absorbed: the hearsay pinned in xUnit, the
   groupmate talk in the owner's check (§6); part 2 punches without delay (§6); "the confrontation
   cooldowns" (§4); two line references (§1).
+
+- **Round 6 (Fable, 2026-12-06), on the §2.8 addendum: YELLOW.** Worked in:
+  1. *The offer gate in the drifter role script is almost never reached* (tag scripts win;
+     criminal groups are typed by means, not role) → the gate on `props.npc.group_type` in six
+     scripts.
+  2. *`tale.pay protection` is refused by code* → `PaymentInteractions` gains `protection`.
+  3. *A `racket` event is dropped by the `HoldsGrudge` re-check* → its own branch.
+  4. *Refusal → standing −0.5 is the best case* → trust set to 0, backup "likely, not certain".
+  5. *The test verbs do not exist* → `gang:` selector and a `tale.paid` event.
+  6. *Day stamps must mark contact* → `StampPlayerFact`.
+  7. *Hearsay and greeting* → no hearsay in T4, a paid-up greeting.
+  8. *Enforcement rate over 7 days* → one per group per game day (R4).
+  9. *Regrouping, unmaterialised members* → stated. 10. *Save* → via deviations. 11. *Driver
+     cost* → status cached per tick.
+
+- **Round 7 (Fable, 2026-12-07), on §2.9: YELLOW.** Worked in: 1. *`MayConverse` stays true during
+  a conversation; a new one replaces it* → `Session == null && IsIdle()`, checked twice. 2. *The
+  watcher's end callback is owner-specific* → `Start` returns it. 3. *Three routine scripts have no
+  branching entry* → no gate there; the offer walks up again while refused. 4. *`tale.racket` must
+  be registered* → `nogame.narration.json`. 5. *Nothing marks a running walk-up* →
+  `RacketBook.WalkingUp`. 6. *Strategy plumbing* → listed. 7. *Who ends the dialogue* → the part,
+  12 m / ship / purge; no `Confrontations.End`. 8. *Driver priority* → grudge > racket > offer.
+  9. *`quiet` verb* → `expectNo` step; events renamed `tale.walkup.*`. 10. *Session survives a
+  load* → cleared after load. 11. *Quest, purpose* → stated; `IWalkUpPurpose`.
+
+- **Round 8 (Fable, 2026-12-07), re-review of §2.9: YELLOW** - round 7 verified resolved. Worked
+  in: 1. *A failed walk-up retries every second* → stamped on start. 2. *Order on a refused day* →
+  stated. 3. *`group_racket` injection* → `InjectNpcProps`, `_injectedKeys`, at talking time, an
+  `else`. 4. *Wrong load test* → an xUnit parse of `tale.racket`. 5. *`expectNo` plumbing* →
+  stated, not counted as an expect. 6. *The offerer's fear* → pinned by `nearGang`.
+
+- **Round 9 (Fable, 2026-12-07), final check of §2.9: GREEN** - round 8 verified resolved; nothing new.

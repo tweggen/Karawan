@@ -1,0 +1,77 @@
+{
+  "start": "entry",
+  "nodes": {
+    "entry": {
+      "flow": [
+        {
+          "goto": [
+            { "if": "props.npc.group_racket == 'refused'", "goto": "again" },
+            { "else": "offer" }
+          ]
+        }
+      ]
+    },
+    "offer": {
+      "flow": [
+        {
+          "texts": [
+            "Nice ride you've got. Shame if something happened to it. Forty a week, and {func.npcGroupName()} makes sure nothing does.",
+            "You walk these streets a lot. Forty a week, and {func.npcGroupName()} keeps them friendly for you."
+          ]
+        },
+        {
+          "choices": [
+            { "text": "Fine. Forty.", "goto": "paid" },
+            { "text": "Get lost.", "goto": "refused" }
+          ]
+        }
+      ]
+    },
+    "again": {
+      "flow": [
+        {
+          "texts": [
+            "Changed your mind? Forty, and we forget it.",
+            "Still walking around without friends? Forty, and that's over."
+          ]
+        },
+        {
+          "choices": [
+            { "text": "Fine. Forty.", "goto": "paid" },
+            { "text": "Get lost.", "goto": "refused" }
+          ]
+        }
+      ]
+    },
+    "paid": {
+      "flow": [
+        {
+          "events": [
+            { "type": "tale.pay", "id": "protection", "amount": 40 }
+          ]
+        },
+        {
+          "texts": [
+            "Smart. See you next week.",
+            "Pleasure doing business."
+          ]
+        }
+      ]
+    },
+    "refused": {
+      "flow": [
+        {
+          "events": [
+            { "type": "tale.interact", "id": "refused_protection" }
+          ]
+        },
+        {
+          "texts": [
+            "Your call. Watch your back.",
+            "Wrong answer."
+          ]
+        }
+      ]
+    }
+  }
+}

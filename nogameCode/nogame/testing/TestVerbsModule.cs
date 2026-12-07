@@ -70,6 +70,8 @@ public class TestVerbsModule : AModule
         _on(Approach, _onApproach);
         _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
+        _on(SetCash, _onSetCash);
+        _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
@@ -450,7 +452,11 @@ public class TestVerbsModule : AModule
                     && Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < 2.5f) crowded = true;
             if (crowded && !backed) continue;
             // backed:<role> (KAR-547): a groupmate ready (standing or walking) within backup range.
-            if (backed && _readyMateOf(npc, at) is not { } mate) continue;
+            // backed:make (KAR-548): measured, gang membership differs between runs - in one CI run
+            // no fighter had a ready groupmate within 20 m. Then any ready NPC near it joins its
+            // group (declared test state, in _provoke).
+            if (backed && _readyMateOf(npc, at) == null
+                && !(selector == "backed:make" && npc.GroupId >= 0 && _nearestReadyOther(id, at) >= 0)) continue;
             // A level spot: the punch has no more vertical tolerance than this. Measured: some
             // NPCs stand up to a metre below the walking floor the player stands on (KAR-544),
             // and the player's hand then passes over their collider.
@@ -484,6 +490,23 @@ public class TestVerbsModule : AModule
             sb.Append($" {id}/{n.Role}/g{n.GroupId}/mate{(float.IsInfinity(nearest) ? "-" : nearest.ToString("F0"))}{state}");
         }
         return sb.ToString();
+    }
+
+
+    /** The nearest ready NPC other than <paramref name="self"/> within 15 m, not fighting or cooling down; -1 if none. */
+    private int _nearestReadyOther(int self, Vector3 at)
+    {
+        var tm = I.Get<TaleManager>();
+        var now = TaleNarrationBindings.GameNow();
+        int best = -1;
+        float bestD = 15f;
+        foreach (var (id, e, _) in _readyNpcs())
+        {
+            if (id == self || tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
+            float d = Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, at);
+            if (d < bestD) { bestD = d; best = id; }
+        }
+        return best;
     }
 
 
@@ -576,6 +599,110 @@ public class TestVerbsModule : AModule
     }
 
 
+    private void _onSetCash(string code)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || !int.TryParse(code, out int cash) || cash < 0)
+        {
+            _fail($"{SetCash}: no game state, or '{code}' is no cash amount");
+            return;
+        }
+        gameState.Cash = cash;
+        _push(CashIs, cash.ToString());
+    }
+
+
+    /** For a failing pick: the player's cluster's groups by type, with their members' roles. */
+    private string _groupCensus()
+    {
+        var tm = I.Get<TaleManager>();
+        var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        int cluster = -1;
+        foreach (var (id, e, _) in _readyNpcs()) { cluster = tm.GetSchedule(id)?.ClusterIndex ?? -1; if (cluster >= 0) break; }
+        if (cluster < 0) return "no cluster";
+        var sb = new System.Text.StringBuilder($"cluster {cluster}:");
+        foreach (var g in tm.CopyGroupTable(cluster).Values.OrderBy(g => g.Type))
+        {
+            var members = g.MemberIds.Select(tm.GetSchedule).Where(n => n != null).ToList();
+            float w = members.Count > 0 ? members.Average(n => n.Properties?.GetValueOrDefault("wealth") ?? 0f) : 0f;
+            float m = members.Count > 0 ? members.Average(n => n.Properties?.GetValueOrDefault("morality") ?? 0f) : 0f;
+            sb.Append($" [{g.Type} n={members.Count} w={w:F2} m={m:F2} {string.Join("/", members.GroupBy(n => n.Role).Select(x => $"{x.Key}{x.Count()}"))}]");
+        }
+        return sb.ToString();
+    }
+
+
+    /** KAR-548: a gang member the racket's driver will send - see TestVerbs.NearGang. */
+    private void _onNearGang(bool make, float waited)
+    {
+        var tm = I.Get<TaleManager>();
+        var roles = I.Get<RoleRegistry>();
+        var now = TaleNarrationBindings.GameNow();
+        var ready = _readyNpcs();
+        (int Id, Entity E, NpcSchedule Npc)? pick = null;
+        int fighters = 0, grouped = 0, gangs = 0, free = 0, due = 0, alone = 0;
+        var types = new SortedSet<string>();
+        foreach (var (id, e, _) in ready)
+        {
+            var npc = tm.GetSchedule(id);
+            if (npc == null || roles.Get(npc.Role ?? "")?.FightsBack != true) continue;
+            ++fighters;
+            if (npc.GroupId < 0) continue;
+            ++grouped;
+            string type = tm.GetGroup(npc.ClusterIndex, npc.GroupId)?.Type ?? "(none)";
+            types.Add(type);
+            // "make" (made-up state, like provoke): measured, the start city has no criminal group
+            // at all (KAR-548) - the test makes this fighter's group one.
+            if (type != "criminal" && !make) continue;
+            ++gangs;
+            if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
+            ++free;
+            var status = tm.GetGroupRacket(npc.ClusterIndex, npc.GroupId, now);
+            if (!(RacketRules.OfferDue(status) || status == RacketStatus.Refused)) continue;
+            if (tm.Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, now)) continue;
+            ++due;
+            var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            // No other gang member near it: it is the nearest the driver can send.
+            bool crowded = false;
+            foreach (var (oid, oe) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+            {
+                if (oid == id || !oe.IsAlive || !oe.Has<Transform3ToWorld>()) continue;
+                var o = tm.GetSchedule(oid);
+                if (o == null || o.GroupId < 0) continue;
+                if (Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < NearGangIsolation
+                    && tm.GetGroup(o.ClusterIndex, o.GroupId)?.Type == "criminal") { crowded = true; break; }
+            }
+            if (crowded) continue;
+            ++alone;
+            pick = (id, e, npc);
+            break;
+        }
+        if (pick is { } made && make)
+        {
+            var g = tm.GetGroup(made.Npc.ClusterIndex, made.Npc.GroupId);
+            if (g != null && g.Type != "criminal")
+            {
+                Warning($"TestVerbsModule: {NearGang} make - group {made.Npc.GroupId} ({g.Type}) of NPC {made.Id} made criminal (test state).");
+                g.Type = "criminal";
+            }
+        }
+        if (pick is not { } p)
+        {
+            if (waited < ProvokeWaitSeconds) { _after(1f, () => _onNearGang(make, waited + 1f)); return; }
+            _fail($"{NearGang}: no ready fighting member of a criminal group, alone, with its racket due, after {ProvokeWaitSeconds} s; "
+                  + $"ready {ready.Count}, fighters {fighters}, grouped {grouped} ({string.Join(",", types)}), in gangs {gangs}, not fighting {free}, due {due}; "
+                  + $"the cluster's groups: {_groupCensus()}");
+            return;
+        }
+        _pinFear(p.Npc);
+        var target = p.E.Get<Transform3ToWorld>().Matrix.Translation;
+        var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? target;
+        var away = (player - target) with { Y = 0f };
+        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        _walkTo(target + away * NearGangDistance, target, () => _push(GangNear, p.Id.ToString()));
+    }
+
+
     private void _onProvoke(string selector) => _provoke(selector, 0f);
 
 
@@ -606,11 +733,50 @@ public class TestVerbsModule : AModule
             p.Npc.Properties ??= new Dictionary<string, float>();
             p.Npc.Properties[ConfrontationRules.FactHitMe] = 1f;
             _pinFear(p.Npc);
+            if (selector == "backed:make" && _readyMateOf(p.Npc, at) == null)
+            {
+                int mateId = _nearestReadyOther(p.Id, at);
+                if (mateId >= 0 && tm.MoveNpcToGroup(mateId, p.Npc.GroupId))
+                    Warning($"TestVerbsModule: {Provoke} backed:make - NPC {mateId} joined group {p.Npc.GroupId} of NPC {p.Id} (test state).");
+            }
+            _explainIfNoFight(p.Id, p.E, 5f);
             // backed: the mates' fear too - the test is about the rule, not their mood today.
             if (selector?.StartsWith("backed:") == true)
                 foreach (var mateId in tm.GetGroupmates(p.Id))
                     if (tm.GetSchedule(mateId) is { } mate) _pinFear(mate);
             _push(Provoked, p.Id.ToString());
+        });
+    }
+
+
+    /*
+     * KAR-548: a provoked NPC that has not started its fight after <paramref name="seconds"/>
+     * writes down everything T2 depends on - a CI failure that never reproduces locally then
+     * explains itself.
+     */
+    private void _explainIfNoFight(int npcId, Entity e, float seconds)
+    {
+        _after(seconds, () =>
+        {
+            var tm = I.Get<TaleManager>();
+            var now = TaleNarrationBindings.GameNow();
+            // Fighting, or fought already (every end stamps the cooldown): nothing to explain.
+            if (tm.Confrontations.IsActive(npcId) || tm.Confrontations.InCooldown(npcId, now)) return;
+            var npc = tm.GetSchedule(npcId);
+            var gameState = TaleNarrationBindings.TryGetGameState();
+            string part = e.IsAlive && e.Has<engine.behave.components.Strategy>()
+                && e.Get<engine.behave.components.Strategy>().EntityStrategy is nogame.characters.citizen.TaleEntityStrategy tes
+                ? tes.ActivePartName : "(no TALE strategy)";
+            float d = e.IsAlive && e.Has<Transform3ToWorld>() && gameState != null
+                ? Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, gameState.PlayerPosition) : -1f;
+            Warning($"TestVerbsModule: NPC {npcId} holds a grudge but has not confronted the player after {seconds} s: "
+                    + $"part {part}, distance {d:F1} m, alive {e.IsAlive}, holdsGrudge "
+                    + $"{ConfrontationRules.HoldsGrudge(npc, I.Get<RoleRegistry>().Get(npc?.Role ?? ""))}, "
+                    + $"fear {npc?.Properties?.GetValueOrDefault("fear"):F2}, trust {PlayerTrust.Get(npc):F2}, "
+                    + $"cooldown {tm.Confrontations.InCooldown(npcId, now)}, fights {tm.Confrontations.ActiveCount}, "
+                    + $"walkingUp {tm.Racket.WalkingUp}, session {TaleNarrationBindings.Session?.NpcId}, "
+                    + $"mayStartTalking {I.Get<nogame.modules.story.Narration>().MayStartTalking()}, "
+                    + $"player {gameState?.PlayerEntity}, knockedOut {nogame.modules.fight.KnockoutModule.IsKnockedOut}");
         });
     }
 

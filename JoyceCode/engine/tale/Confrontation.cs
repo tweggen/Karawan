@@ -126,6 +126,12 @@ public static class ConfrontationRules
         npc != null && npc.GroupId >= 0 && groupStanding <= BackupStanding && _fear(npc) <= FearCeiling;
 
 
+    /** T4 (KAR-548): does <paramref name="npc"/> enforce its group's racket - a fighting role, fear low, the player refused? */
+    public static bool EnforcesRacket(NpcSchedule npc, RoleDefinition role, RacketStatus groupStatus) =>
+        npc != null && npc.GroupId >= 0 && role?.FightsBack == true && _fear(npc) <= FearCeiling
+        && groupStatus == RacketStatus.Refused;
+
+
     /** Is <paramref name="npc"/> too afraid to go on? */
     public static bool TooAfraid(NpcSchedule npc) => _fear(npc) > FearCeiling;
 }

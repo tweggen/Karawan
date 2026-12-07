@@ -35,6 +35,19 @@ public static class ConfrontEvents
     public const string ReasonCrash = "crash";
 
 
+    /* KAR-548: the walk-up (plan §2.9) and the racket's payment. */
+    public const string WalkUpStarted = "tale.walkup.started";
+    public const string WalkUpTalking = "tale.walkup.talking";
+    public const string WalkUpEnded = "tale.walkup.ended";
+    /** "&lt;npc&gt;:&lt;amount&gt;:&lt;cashAfter&gt;" when the player pays protection. */
+    public const string Paid = "tale.paid";
+
+    public const string ReasonDone = "done";
+    public const string ReasonBusy = "busy";
+    public const string ReasonWalkedOff = "walked_off";
+    public const string ReasonHit = "hit";
+
+
     public static void Push(string type, string code)
     {
         try { engine.I.Get<engine.news.EventQueue>().Push(new engine.news.Event(type, code)); }

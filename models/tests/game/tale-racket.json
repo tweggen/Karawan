@@ -1,0 +1,314 @@
+{
+  "name": "tale-racket",
+  "description": "KAR-548 (S4b T4, owner R1-R4): (1) a criminal gang member walks up to the player and asks for protection, 40 a week; the player refuses and the gang enforces at once; (2) another gang walks up, the player pays 40 and is left alone (headless, tests/run-game-script.sh)",
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the start"
+    },
+    {
+      "inject": {
+        "type": "test.player.setCash",
+        "code": "100"
+      },
+      "comment": "cash for the fee (the game starts at 0)"
+    },
+    {
+      "expect": {
+        "type": "test.player.cashIs",
+        "code": "100"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.tale.nearGang",
+        "code": "make"
+      },
+      "comment": "walk to a fighting member of a criminal gang, alone, its racket due - made one: the start city has no criminal group (measured, KAR-548)"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.started"
+      },
+      "timeout": 30,
+      "comment": "the driver sends it: it walks up"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.talking"
+      },
+      "timeout": 30,
+      "comment": "it is there and starts the racket dialogue"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer"
+      },
+      "timeout": 15,
+      "comment": "the offer line"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "a select counts only after a release (KAR-511)"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer"
+      },
+      "timeout": 15,
+      "comment": "the choices"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": "2"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": "2"
+      },
+      "comment": "1: \"Get lost.\""
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "refused"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "end the conversation"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.ended",
+        "codeMatches": ":done$"
+      },
+      "timeout": 15,
+      "comment": "the walk-up ends with the dialogue"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.started"
+      },
+      "timeout": 15,
+      "comment": "T4: the gang enforces - the offerer, a second later"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      },
+      "comment": "the player gets away in the ship"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.ended",
+        "codeMatches": ":(ship|crash)$"
+      },
+      "timeout": 10,
+      "comment": "(or knocked over by the arriving ship - B-b)"
+    },
+    {
+      "sleep": 2000
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      },
+      "comment": "2: another gang; this time the player pays"
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.player.setCash",
+        "code": "100"
+      },
+      "comment": "cash for the fee (the game starts at 0)"
+    },
+    {
+      "expect": {
+        "type": "test.player.cashIs",
+        "code": "100"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.tale.nearGang",
+        "code": "make"
+      },
+      "comment": "walk to a fighting member of a criminal gang, alone, its racket due - made one: the start city has no criminal group (measured, KAR-548)"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.started"
+      },
+      "timeout": 30,
+      "comment": "the driver sends it: it walks up"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.talking"
+      },
+      "timeout": 30,
+      "comment": "it is there and starts the racket dialogue"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer"
+      },
+      "timeout": 15,
+      "comment": "the offer line"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "a select counts only after a release (KAR-511)"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer"
+      },
+      "timeout": 15,
+      "comment": "the choices"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": "1"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": "1"
+      },
+      "comment": "2: \"Fine. Forty.\""
+    },
+    {
+      "expect": {
+        "type": "tale.paid",
+        "codeMatches": ":40:60$"
+      },
+      "timeout": 10,
+      "comment": "40 paid, 60 left"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "paid"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "end the conversation"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.ended",
+        "codeMatches": ":done$"
+      },
+      "timeout": 15
+    },
+    {
+      "expectNo": {
+        "type": "tale.confront.started"
+      },
+      "timeout": 15,
+      "comment": "paid: nobody of that gang comes for the player, standing beside it"
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

@@ -36,6 +36,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\StayAtStrategyPart.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\TaleEntityStrategy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\TaleConversationBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\TaleConversationStarter.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\PlayerApproach.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\WalkUpStrategyPart.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\WalkUpBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\TaleEntityBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\TaleWalkBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\TaleSpawnOperator.cs" />

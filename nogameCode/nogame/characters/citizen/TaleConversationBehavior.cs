@@ -183,44 +183,12 @@ public class TaleConversationBehavior : ANearbyBehavior
                 return;
             }
 
-            // Stamp NpcSchedule.LastConversationTime. No longer a cooldown gate —
-            // the timestamp is a memory signal for future persistence logic
-            // (deciding which NPCs survive dematerialization vs. become forgettable).
-            // Re-engagement is now bounded only by Narration.MayConverse().
-            _taleManager.RecordConversation(_npcId);
-
-            var schedule = _taleManager.GetSchedule(_npcId);
-            if (schedule == null)
-            {
-                Trace(_dc, $"NPC {_npcId} schedule not found");
-                return;
-            }
-
-            // Get current storylet to determine conversation script
-            var currentStorylet = _taleManager.GetCurrentStorylet(_npcId);
-            if (currentStorylet == null)
-            {
-                Trace(_dc, $"NPC {_npcId} has no current storylet");
-                return;
-            }
-
-            // Inject TALE properties into narration Props
-            TaleNarrationBindings.InjectNpcProps(schedule);
-
-            // Resolve conversation script using 5-level fallback
-            string scriptName = TaleNarrationBindings.ResolveScript(currentStorylet, schedule.Role);
-
-            Trace(_dc, $"NPC {_npcId} ({schedule.Role}) triggered conversation, using script '{scriptName}'");
-
-            // TALE S1-c: the session decides what the conversation's end applies.
-            TaleNarrationBindings.BeginSession(_npcId, scriptName);
-
-            // Arm timeout watcher BEFORE triggering so we catch the first NodeReached.
+            // The shared start (KAR-548): record, props, script; then session, watcher, trigger.
+            string scriptName = TaleConversationStarter.Prepare(_npcId);
+            if (scriptName == null) return;
+            Trace(_dc, $"NPC {_npcId} triggered conversation, using script '{scriptName}'");
             _disposeConversationTimeout();
-            _conversationTimeout = new ConversationTimeout(_engine, scriptName, _onConversationEnded);
-
-            // Trigger conversation in narration system
-            _narration.TriggerConversation(scriptName, _npcId.ToString());
+            _conversationTimeout = TaleConversationStarter.Begin(_engine, _npcId, scriptName, _onConversationEnded);
         }
         catch (Exception e)
         {

@@ -80,6 +80,8 @@ public class PlayerInteractions
         {
             _addProperties(npc, spec.TargetProperties, scale);
             _setFact(npc, spec.TargetFact);
+            if (!string.IsNullOrEmpty(spec.TargetDayFact))
+                _manager.StampPlayerFact(npc, "player_fact." + spec.TargetDayFact, RacketRules.DayOf(gameNow));
         }
 
         Trace(_dc, $"player {interactionId} on npc={npcId}: trust {result.TrustBefore:F3} -> {result.TrustAfter:F3} "

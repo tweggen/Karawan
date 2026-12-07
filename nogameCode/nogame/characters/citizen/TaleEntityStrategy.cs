@@ -32,6 +32,15 @@ public class TaleEntityStrategy : AOneOfStrategy
     private readonly GoToStrategyPart _goTo;
     private readonly StayAtStrategyPart _stayAt;
     private readonly ConfrontStrategyPart _confront;
+    private readonly WalkUpStrategyPart _walkUp;
+
+
+    /*
+     * The parts that interrupt the routine (flee, recover, confront - and, KAR-548, the walk-up):
+     * what the NPC resumes after them is the part before; an interrupt or an arriving route waits.
+     */
+    private bool _interrupting(IStrategyPart active) =>
+        active == Strategies["flee"] || active == Strategies["recover"] || active == _confront || active == _walkUp;
     private RoutingPreferences _routingPreferences;
 
     private float _positionSyncTimer = 0f;
@@ -82,6 +91,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         // S4b: a vehicle ends a fight - measured: the player's ship, boarded beside the attacker,
         // appears on it and knocks it over.
         if (GetActiveStrategy() == _confront) _confront.NoteEnd(ConfrontEvents.ReasonCrash);
+        if (GetActiveStrategy() == _walkUp) _walkUp.NoteEnd(ConfrontEvents.ReasonCrash);
         _capturePreInterruptStrategy();
         TriggerStrategy("recover");
     }
@@ -104,6 +114,8 @@ public class TaleEntityStrategy : AOneOfStrategy
         // Before the recover check: a punch during recovery still counts.
         _reportIfPlayer(ev, PlayerAction.Assault);
         if (active == Strategies["recover"]) return;
+        // KAR-548: a hit ends a walk-up; what follows (a fight or flight) resumes the part before it.
+        if (active == _walkUp) _walkUp.NoteEnd(ConfrontEvents.ReasonHit);
 
         // TALE S4b T1: a fighting role whose fear (after this punch) is still low hits back.
         if (ev.Code == CitizenCollisionRouter.PlayerCode && active != Strategies["flee"]
@@ -156,6 +168,16 @@ public class TaleEntityStrategy : AOneOfStrategy
             _mayBackUp();
             return;
         }
+        if (ev.Code == RacketCode)
+        {
+            _mayEnforce();
+            return;
+        }
+        if (ev.Code == OfferCode)
+        {
+            _mayWalkUp(new RacketOfferPurpose());
+            return;
+        }
         var npc = _taleManager.GetSchedule(_npcId);
         var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
         if (!ConfrontationRules.HoldsGrudge(npc, role)) return;
@@ -186,7 +208,53 @@ public class TaleEntityStrategy : AOneOfStrategy
     }
 
 
+    /** The active part's name ("activity", "travel", "confront", ...), for diagnostics. */
+    public string ActivePartName
+    {
+        get
+        {
+            var active = GetActiveStrategy();
+            foreach (var kvp in Strategies) if (kvp.Value == active) return kvp.Key;
+            return "(none)";
+        }
+    }
+
+
     public const string BackupCode = "backup";
+    public const string RacketCode = "racket";
+    public const string OfferCode = "offer";
+
+
+    /*
+     * KAR-548 (plan §2.9): walk up to the player and talk, for a purpose - the racket's offer now,
+     * S5's later. Not while anything talks or another walk-up runs; the player on foot.
+     */
+    private bool _mayWalkUp(IWalkUpPurpose purpose)
+    {
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || gameState.PlayerEntity != 1) return false;
+        if (nogame.modules.fight.KnockoutModule.IsKnockedOut) return false;
+        if (!WalkUpStrategyPart.MayTalk() || _taleManager.Racket.WalkingUp >= 0) return false;
+        if (_taleManager.Confrontations.ActiveCount > 0) return false;
+        Trace(_dc, $"NPC {_npcId} walks up to the player: {purpose.Script}.");
+        _capturePreInterruptStrategy();
+        _walkUp.Purpose = purpose;
+        TriggerStrategy("walkup");
+        return true;
+    }
+
+
+    /* T4 (KAR-548): enforce the group's racket - the player refused and has not paid since. R4: one fight per group per game day. */
+    private void _mayEnforce()
+    {
+        var npc = _taleManager.GetSchedule(_npcId);
+        if (npc == null || npc.GroupId < 0) return;
+        var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
+        if (_taleManager.Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, now)) return;
+        var status = _taleManager.GetGroupRacket(npc.ClusterIndex, npc.GroupId, now);
+        if (!ConfrontationRules.EnforcesRacket(npc, I.TryGet<RoleRegistry>()?.Get(npc.Role ?? ""), status)) return;
+        if (_mayConfront("racket")) _taleManager.Racket.StampEnforcement(npc.ClusterIndex, npc.GroupId, now);
+    }
 
 
     /*
@@ -237,7 +305,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (!_hasPendingInterrupt()) return;
         if (_isTier2) return;
         var active = GetActiveStrategy();
-        if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront) return;
+        if (_interrupting(active)) return;
         if (_inPlayerConversation()) return;
         Trace(_dc, $"NPC {_npcId} interrupted, advancing to the interrupt");
         _advanceAndTravel();
@@ -257,7 +325,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         var active = GetActiveStrategy();
         // Don't overwrite if already in flee/recover (e.g., hit again during recovery) - or in a
         // confrontation (S4b): what it resumes afterwards is the part before the fight.
-        if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront) return;
+        if (_interrupting(active)) return;
         foreach (var kvp in Strategies)
         {
             if (kvp.Value == active)
@@ -307,7 +375,7 @@ public class TaleEntityStrategy : AOneOfStrategy
             _fleeFromPlayer();
             TriggerStrategy("flee");
         }
-        else if (strategy == Strategies["flee"] || strategy == Strategies["recover"] || strategy == _confront)
+        else if (_interrupting(strategy))
         {
             string prior = _preInterruptStrategyName;
             _preInterruptStrategyName = null;
@@ -645,7 +713,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         {
             if (!_entity.IsAlive) return;
             var active = GetActiveStrategy();
-            if (active == Strategies["flee"] || active == Strategies["recover"] || active == _confront)
+            if (_interrupting(active))
             {
                 Trace(_dc, $"NPC {_npcId}: {part} arrived during an interruption; resumed afterwards.");
                 _preInterruptStrategyName = part;
@@ -894,6 +962,14 @@ public class TaleEntityStrategy : AOneOfStrategy
             TaleManager = taleManager
         };
 
+        _walkUp = new WalkUpStrategyPart
+        {
+            Controller = this,
+            NpcId = npcId,
+            CharacterModelDescription = cmd,
+            TaleManager = taleManager
+        };
+
         // Reuse citizen flee/recover
         var walkNavigator = _createFallbackNavigator(startPosition);
 
@@ -924,6 +1000,9 @@ public class TaleEntityStrategy : AOneOfStrategy
             },
             {
                 "confront", _confront
+            },
+            {
+                "walkup", _walkUp
             }
         };
     }
