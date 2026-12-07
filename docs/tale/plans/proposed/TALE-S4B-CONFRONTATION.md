@@ -607,6 +607,12 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
     2 `trade`, mean wealth 0.43-0.73) - so in the shipped start city the racket does not happen.
     Filed as KAR-549 for the owner. The game script makes one fighter's group criminal as declared
     test state (`test.tale.nearGang make`, logged as a warning).
+  - **Gang membership is decided at runtime and differs between runs** (measured in CI: the
+    drifter/hustler pair that shares a group locally sat in groups 6 and 3 there, and no fighter
+    had a ready groupmate within 20 m). So `tale-confront` part 4 uses `provoke backed:make`: if
+    no real pair stands near, the nearest ready NPC joins the fighter's group
+    (`TaleManager.MoveNpcToGroup`, declared test state, logged); part 4 then expects two ends of
+    any reason (a backup may lose sight). Forced through that path 3 of 3, normal 5 of 5 under load.
 - **Built:** `RacketRules`/`RacketStatus`/`RacketBook` (`Racket.cs`), `StampPlayerFact`,
   `GetGroupRacket`, `targetDayFact` on player interactions, `protection` / `refused_protection`,
   `protection` a payment; `TaleConversationStarter` (shared by the stander, the walker and the

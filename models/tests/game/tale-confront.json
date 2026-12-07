@@ -198,9 +198,9 @@
     {
       "inject": {
         "type": "test.tale.provoke",
-        "code": "backed:"
+        "code": "backed:make"
       },
-      "comment": "an NPC of a fighting role with a groupmate within backup range holds a grudge"
+      "comment": "a fighter with a groupmate within backup range holds a grudge - a ready NPC beside it joins its group if none does (membership differs between runs, KAR-548)"
     },
     {
       "expect": {
@@ -232,19 +232,11 @@
     },
     {
       "expect": {
-        "type": "tale.confront.ended",
-        "codeMatches": ":(ship|crash)$"
+        "type": "tale.confront.ended"
       },
-      "timeout": 10,
-      "comment": "both break off (or knocked over by the arriving ship - B-b)"
-    },
-    {
-      "expect": {
-        "type": "tale.confront.ended",
-        "codeMatches": ":(ship|crash)$"
-      },
-      "timeout": 10,
-      "comment": "(or knocked over by the arriving ship - B-b)"
+      "count": 2,
+      "timeout": 15,
+      "comment": "the instigator and its backup end - at the ship, or earlier (a backup may lose sight or fall behind); part 4 is about the backup joining"
     },
     {
       "sleep": 1000

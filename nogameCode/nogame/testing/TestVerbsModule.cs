@@ -452,7 +452,11 @@ public class TestVerbsModule : AModule
                     && Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < 2.5f) crowded = true;
             if (crowded && !backed) continue;
             // backed:<role> (KAR-547): a groupmate ready (standing or walking) within backup range.
-            if (backed && _readyMateOf(npc, at) is not { } mate) continue;
+            // backed:make (KAR-548): measured, gang membership differs between runs - in one CI run
+            // no fighter had a ready groupmate within 20 m. Then any ready NPC near it joins its
+            // group (declared test state, in _provoke).
+            if (backed && _readyMateOf(npc, at) == null
+                && !(selector == "backed:make" && npc.GroupId >= 0 && _nearestReadyOther(id, at) >= 0)) continue;
             // A level spot: the punch has no more vertical tolerance than this. Measured: some
             // NPCs stand up to a metre below the walking floor the player stands on (KAR-544),
             // and the player's hand then passes over their collider.
@@ -486,6 +490,23 @@ public class TestVerbsModule : AModule
             sb.Append($" {id}/{n.Role}/g{n.GroupId}/mate{(float.IsInfinity(nearest) ? "-" : nearest.ToString("F0"))}{state}");
         }
         return sb.ToString();
+    }
+
+
+    /** The nearest ready NPC other than <paramref name="self"/> within 15 m, not fighting or cooling down; -1 if none. */
+    private int _nearestReadyOther(int self, Vector3 at)
+    {
+        var tm = I.Get<TaleManager>();
+        var now = TaleNarrationBindings.GameNow();
+        int best = -1;
+        float bestD = 15f;
+        foreach (var (id, e, _) in _readyNpcs())
+        {
+            if (id == self || tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
+            float d = Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, at);
+            if (d < bestD) { bestD = d; best = id; }
+        }
+        return best;
     }
 
 
@@ -712,6 +733,12 @@ public class TestVerbsModule : AModule
             p.Npc.Properties ??= new Dictionary<string, float>();
             p.Npc.Properties[ConfrontationRules.FactHitMe] = 1f;
             _pinFear(p.Npc);
+            if (selector == "backed:make" && _readyMateOf(p.Npc, at) == null)
+            {
+                int mateId = _nearestReadyOther(p.Id, at);
+                if (mateId >= 0 && tm.MoveNpcToGroup(mateId, p.Npc.GroupId))
+                    Warning($"TestVerbsModule: {Provoke} backed:make - NPC {mateId} joined group {p.Npc.GroupId} of NPC {p.Id} (test state).");
+            }
             _explainIfNoFight(p.Id, p.E, 5f);
             // backed: the mates' fear too - the test is about the rule, not their mood today.
             if (selector?.StartsWith("backed:") == true)

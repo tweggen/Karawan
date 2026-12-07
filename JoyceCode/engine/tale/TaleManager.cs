@@ -1029,6 +1029,27 @@ public class TaleManager
 
 
     /// <summary>
+    /// Move an NPC into another group of its cluster (KAR-548: declared test state - a game script
+    /// that needs a gang pair standing together; group membership is decided at runtime and differs
+    /// between runs). False if the NPC or the group is unknown.
+    /// </summary>
+    public bool MoveNpcToGroup(int npcId, int groupId)
+    {
+        var npc = GetSchedule(npcId);
+        if (npc == null) return false;
+        lock (_loSocial)
+        {
+            if (!_socialStates.TryGetValue(npc.ClusterIndex, out var social)) return false;
+            if (!social.Groups.TryGetValue(groupId, out var target)) return false;
+            if (npc.GroupId >= 0 && social.Groups.TryGetValue(npc.GroupId, out var old)) old.MemberIds.Remove(npcId);
+            if (!target.MemberIds.Contains(npcId)) target.MemberIds.Add(npcId);
+            npc.GroupId = groupId;
+        }
+        return true;
+    }
+
+
+    /// <summary>
     /// TALE-SOCIAL Phase E4: execute a storylet group verb for an NPC.
     /// Runs under _loSocial because AdvanceNpc is called concurrently during
     /// spawn catch-up.
