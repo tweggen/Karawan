@@ -712,11 +712,43 @@ public class TestVerbsModule : AModule
             p.Npc.Properties ??= new Dictionary<string, float>();
             p.Npc.Properties[ConfrontationRules.FactHitMe] = 1f;
             _pinFear(p.Npc);
+            _explainIfNoFight(p.Id, p.E, 5f);
             // backed: the mates' fear too - the test is about the rule, not their mood today.
             if (selector?.StartsWith("backed:") == true)
                 foreach (var mateId in tm.GetGroupmates(p.Id))
                     if (tm.GetSchedule(mateId) is { } mate) _pinFear(mate);
             _push(Provoked, p.Id.ToString());
+        });
+    }
+
+
+    /*
+     * KAR-548: a provoked NPC that has not started its fight after <paramref name="seconds"/>
+     * writes down everything T2 depends on - a CI failure that never reproduces locally then
+     * explains itself.
+     */
+    private void _explainIfNoFight(int npcId, Entity e, float seconds)
+    {
+        _after(seconds, () =>
+        {
+            var tm = I.Get<TaleManager>();
+            if (tm.Confrontations.IsActive(npcId)) return;
+            var npc = tm.GetSchedule(npcId);
+            var gameState = TaleNarrationBindings.TryGetGameState();
+            string part = e.IsAlive && e.Has<engine.behave.components.Strategy>()
+                && e.Get<engine.behave.components.Strategy>().EntityStrategy is nogame.characters.citizen.TaleEntityStrategy tes
+                ? tes.ActivePartName : "(no TALE strategy)";
+            float d = e.IsAlive && e.Has<Transform3ToWorld>() && gameState != null
+                ? Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, gameState.PlayerPosition) : -1f;
+            var now = TaleNarrationBindings.GameNow();
+            Warning($"TestVerbsModule: NPC {npcId} holds a grudge but has not confronted the player after {seconds} s: "
+                    + $"part {part}, distance {d:F1} m, alive {e.IsAlive}, holdsGrudge "
+                    + $"{ConfrontationRules.HoldsGrudge(npc, I.Get<RoleRegistry>().Get(npc?.Role ?? ""))}, "
+                    + $"fear {npc?.Properties?.GetValueOrDefault("fear"):F2}, trust {PlayerTrust.Get(npc):F2}, "
+                    + $"cooldown {tm.Confrontations.InCooldown(npcId, now)}, fights {tm.Confrontations.ActiveCount}, "
+                    + $"walkingUp {tm.Racket.WalkingUp}, session {TaleNarrationBindings.Session?.NpcId}, "
+                    + $"mayStartTalking {I.Get<nogame.modules.story.Narration>().MayStartTalking()}, "
+                    + $"player {gameState?.PlayerEntity}, knockedOut {nogame.modules.fight.KnockoutModule.IsKnockedOut}");
         });
     }
 

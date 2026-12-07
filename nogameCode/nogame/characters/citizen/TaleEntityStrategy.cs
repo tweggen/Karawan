@@ -208,6 +208,18 @@ public class TaleEntityStrategy : AOneOfStrategy
     }
 
 
+    /** The active part's name ("activity", "travel", "confront", ...), for diagnostics. */
+    public string ActivePartName
+    {
+        get
+        {
+            var active = GetActiveStrategy();
+            foreach (var kvp in Strategies) if (kvp.Value == active) return kvp.Key;
+            return "(none)";
+        }
+    }
+
+
     public const string BackupCode = "backup";
     public const string RacketCode = "racket";
     public const string OfferCode = "offer";
