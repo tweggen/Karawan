@@ -34,7 +34,9 @@ public class StreetEntryPositionTests
     private static NavJunction Junction(Vector3 position) =>
         new NavJunction
         {
+            // As NavJunction.At builds it: Position at the vehicle height above its ground.
             Position = position,
+            GroundHeight = position.Y - global::engine.world.MetaGen.ClusterNavigationHeight,
             StartingLanes = new(),
             EndingLanes = new()
         };
@@ -187,20 +189,31 @@ public class StreetEntryPositionTests
     }
 
 
+    /**
+     * KAR-544: each corner stands at its own walking height, not at the junction centre's.
+     * The centre's height (deck level included) put corners further out, or ground corners
+     * beside a bridge junction, metres above or below the floor drawn there.
+     */
     [Fact]
-    public void Nav_SnappedEntry_KeepsJunctionHeight()
+    public void Nav_SnappedEntry_StandsAtItsOwnWalkingHeight()
     {
         var junctionCenter = new Vector3(100f, 5f, 100f);
         var sp = DegenerateStreetPoint(new Vector2(100f, 100f));
 
-        // Lane endpoints deliberately at a different Y than the street height.
-        var crossing = Lane(new Vector3(92f, -3.5f, 92f), new Vector3(108f, -3.5f, 92f));
+        // Two corners at different ground heights, both unlike the street height.
+        var crossing = Lane(new Vector3(92f, -3.5f, 92f), new Vector3(108f, -1.5f, 92f));
         var navCluster = NavClusterWith(crossing);
 
         var (candidates, _) = SpatialModel._computeStreetEntryCandidates(
             navCluster, sp, Vector3.Zero, junctionCenter);
 
-        Assert.All(candidates, c => Assert.Equal(junctionCenter.Y, c.Y, 3));
+        Assert.Equal(2, candidates.Count);
+        foreach (var c in candidates)
+        {
+            var own = c.X < 100f ? crossing.Start : crossing.End;
+            Assert.Equal(own.WalkingHeight, c.Y, 3);
+            Assert.NotEqual(junctionCenter.Y, c.Y, 3);
+        }
     }
 
 
