@@ -71,9 +71,43 @@ public class ScenarioCompiler
     /// </summary>
     public Scenario CompileInMemory()
     {
-        var sim = RunSimulation(SimulationDays);
-        return ScenarioExporter.Build(CategoryName, Index, Seed, SimulationDays, sim);
+        /*
+         * Every bake must end with a gang (owner, 2026-12-07, KAR-549): a city whose scenario
+         * has no criminal group has no racket and no criminal group storylets. A run that ends
+         * without one is repeated with the next simulation seed; the scenario keeps its
+         * requested Seed (its identity and file name) and records the seed that made it.
+         */
+        Scenario scenario = null;
+        for (int attempt = 0; attempt < MaxGangAttempts; attempt++)
+        {
+            int simulationSeed = SimulationSeedOf(Seed, attempt);
+            var sim = RunSimulation(SimulationDays, simulationSeed);
+            scenario = ScenarioExporter.Build(CategoryName, Index, Seed, SimulationDays, sim);
+            scenario.SimulationSeed = simulationSeed;
+            if (HasGang(scenario)) return scenario;
+            Trace(_dc, $"ScenarioCompiler: {CategoryName}/{Index} seed {simulationSeed} ended without a criminal group; re-baking.");
+        }
+        Warning(_dc, $"ScenarioCompiler: {CategoryName}/{Index} has no criminal group after {MaxGangAttempts} runs; keeping the last.");
+        return scenario;
     }
+
+
+    /** How many runs a bake may take to end with a criminal group. */
+    public const int MaxGangAttempts = 8;
+
+    /** The group type a bake must end with (models/nogame.group-types.json). */
+    public const string GangType = "criminal";
+
+    /*
+     * Far enough apart that no retry lands on another variant's seed (the categories' base
+     * seeds are 10000, 20000, 30000 with at most a few dozen variants each).
+     */
+    private const int SeedStride = 100_000;
+
+    public static int SimulationSeedOf(int seed, int attempt) => unchecked(seed + attempt * SeedStride);
+
+    public static bool HasGang(Scenario scenario) =>
+        scenario?.Groups != null && scenario.Groups.Exists(g => g.Type == GangType);
 
 
     /// <summary>
@@ -81,16 +115,19 @@ public class ScenarioCompiler
     /// instead of exported: synthetic city, synthetic population, real
     /// storylets. Tests use it to look at a DES run's metrics.
     /// </summary>
-    public DesSimulation RunSimulation(int days)
+    public DesSimulation RunSimulation(int days) => RunSimulation(days, Seed);
+
+
+    private DesSimulation RunSimulation(int days, int seed)
     {
-        var spatial = BuildSyntheticSpatialModel(NpcCount, Seed);
-        var schedules = BuildSyntheticNpcs(NpcCount, spatial, Seed);
+        var spatial = BuildSyntheticSpatialModel(NpcCount, seed);
+        var schedules = BuildSyntheticNpcs(NpcCount, spatial, seed);
 
         var library = LoadStoryletLibrary();
 
         var sim = new DesSimulation();
         var simStart = new DateTime(2024, 1, 1, 0, 0, 0);
-        sim.Initialize(spatial, schedules, library, new NullEventLogger(), simStart, Seed);
+        sim.Initialize(spatial, schedules, library, new NullEventLogger(), simStart, seed);
         sim.RunUntil(simStart.AddDays(days));
         return sim;
     }

@@ -47,8 +47,10 @@ public static class BakeVersions
      * drawn as live, symmetric tie-break in group detection: the bake's groups no longer wither).
      * Version 5: TALE S4-c (group storylets: raids, protection, leaving, peace).
      * Version 6: TALE S4-d (the reconciled group table and its relations are exported).
+     * Version 7: KAR-549 (every scenario ends with a criminal group; a run without one is
+     * repeated with the next simulation seed).
      */
-    public const int Scenario = 6;
+    public const int Scenario = 7;
 }
 
 

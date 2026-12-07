@@ -340,6 +340,12 @@ and otherwise resumes travel, so a schedule cannot advance twice (S0 W5).
   - At build time Chushi runs 365-day DES scenarios (`ScenarioCompiler`) for
     the categories in `models/nogame.scenarios.json` (small, medium; large is
     disabled) and writes `sc-{hash}` files.
+  - Every scenario ends with at least one `criminal` group (owner, KAR-549): a
+    run that ends without one is repeated with the next simulation seed (up to
+    `ScenarioCompiler.MaxGangAttempts`). The scenario keeps its requested `Seed`
+    (its identity and file name) and records the run's `SimulationSeed`.
+    Without this, the variants that ended gang-free left whole cities (the
+    start city among them) without a gang or a racket.
   - At runtime `ScenarioLibrary` loads them, falling back to an in-memory
     compile. `ScenarioSelector` picks one per cluster and `ScenarioApplicator`
     maps its trust, properties and groups onto the real NPCs.
