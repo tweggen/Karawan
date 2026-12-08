@@ -280,9 +280,32 @@ published Chushi the build ran) and one line per file: `baking`/`skipping` and w
 that is about to run loses its stamp before it starts; a failed bake leaves none, so it is
 re-baked next time.
 
-**Do not compare bakes by size or file hash.** The `Lz4BlockArray` output is not
-byte-stable: two consecutive bakes on one machine differ in 17 of 27 files while the
-decoded content is identical (KAR-502).
+### Bakes are byte-stable; compare across machines by content (KAR-502)
+
+**Two bakes by the same baker are byte-identical** (measured: all 27 declared `mo-`/`ac-`
+files, two consecutive bakes). Before KAR-502 they were not: `Lz4BlockArray` compresses each
+segment of MessagePack's output buffer as its own block, a segment is as long as the array
+the buffer pool hands out, and the default pool is process-wide with at most 100 arrays per
+size. Chushi bakes one model per task, so concurrent animation bakes (~120 segments of 32 KiB
+each) drained the 32 KiB bucket and went on with 64 KiB arrays - the same content in other
+blocks, 9 to 17 of 27 files differing in size. `builtin.baking.BakeSerialization.ForOneWrite()`
+now gives every bake write a fresh private pool, so the layout depends on the content alone;
+both writers use it, the file format is unchanged (`BakeVersions` Model/Animation 2 re-bake
+once into the stable layout). `BakeBytesStableTests` writes a bake alone and six at once and
+requires the same bytes.
+
+**Across machines, compare by content.** A Windows bake can still differ from a Linux bake
+for a real reason (the native importer). Compare them with
+
+```bash
+Chushi/bin/Debug/net10.0/linux-x64/publish/Chushi compare-bakes <generated-dir-a> <generated-dir-b>
+# or two single files; exit 0 = same content, 1 = differences (one line per file)
+```
+
+`builtin.baking.BakeComparer` decodes both payloads and walks them side by side; it reports
+the first difference as a path of MessagePack indices (an object's index is its `[Key(n)]`,
+e.g. `ac-…: $[0].Death_FallForwards[0]: 4 vs 5`, or `$[1][1234]…` for `AllBakedMatrices[1234]`),
+numbers equal within 1e-5 (absolute or relative). 40 files take about 9 s.
 
 ---
 

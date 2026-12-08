@@ -23,8 +23,10 @@ namespace builtin.baking;
  * Every baked file now carries a stamp in one manifest next to the outputs; a file whose
  * recorded stamp differs from the running baker's is re-baked.
  *
- * Do NOT compare bakes by file bytes or size: the Lz4BlockArray-compressed output is not
- * byte-stable even when the content is identical (KAR-502).
+ * Since KAR-502 a bake's bytes depend on its content alone (BakeSerialization), so two bakes
+ * by the same baker on one machine are byte-identical. A bake from another machine may still
+ * differ in content for a real reason (the native importer): compare those with BakeComparer
+ * (Chushi compare-bakes), never by size.
  */
 public static class BakeVersions
 {
@@ -32,10 +34,10 @@ public static class BakeVersions
      * Bump when the mo- format or what the model bake writes changes on purpose.
      * Any change of the baker assemblies re-bakes models anyway (see BakerIdentity).
      */
-    public const int Model = 1;
+    public const int Model = 2;   // 2: KAR-502, byte-stable LZ4 block layout
 
     /** As Model, for the ac- animation collections. */
-    public const int Animation = 1;
+    public const int Animation = 2;   // 2: KAR-502, byte-stable LZ4 block layout
 
     /**
      * Scenarios are NOT keyed on the baker assemblies: a full scenario bake takes about an

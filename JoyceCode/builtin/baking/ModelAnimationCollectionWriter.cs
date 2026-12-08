@@ -9,9 +9,8 @@ public class ModelAnimationCollectionWriter
 {
     public static void Write(Stream stream, ModelAnimationCollection modelAnimationCollection)
     {
-        MessagePackSerializerOptions options = MessagePackSerializerOptions.Standard
-            .WithCompression(MessagePackCompression.Lz4BlockArray)
-            ;
+        // KAR-502: a pool of its own, so the bytes depend on the content alone.
+        MessagePackSerializerOptions options = BakeSerialization.ForOneWrite();
         MessagePackSerializer.Serialize(stream, modelAnimationCollection, options);
     }  
 }
