@@ -607,6 +607,8 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
     2 `trade`, mean wealth 0.43-0.73) - so in the shipped start city the racket does not happen.
     Filed as KAR-549 for the owner. The game script makes one fighter's group criminal as declared
     test state (`test.tale.nearGang make`, logged as a warning).
+    *Resolved by KAR-549:* the cause was the scenario draw (cluster 0 always gets `medium/0`, one of
+    3 of 13 bakes that ended gang-free); since then every bake ends with a criminal group.
   - **Gang membership is decided at runtime and differs between runs** (measured in CI: the
     drifter/hustler pair that shares a group locally sat in groups 6 and 3 there, and no fighter
     had a ready groupmate within 20 m). So `tale-confront` part 4 uses `provoke backed:make`: if

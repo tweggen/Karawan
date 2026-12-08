@@ -27,6 +27,12 @@ public class Scenario
     public string Category { get; set; }
     public int Index { get; set; }
     public int Seed { get; set; }
+
+    /**
+     * The seed the simulation ran with: Seed, or a later one when the first runs ended without
+     * a criminal group (KAR-549). 0 in scenarios baked before that.
+     */
+    public int SimulationSeed { get; set; }
     public int NpcCount { get; set; }
     public int SimulationDays { get; set; }
     public List<ScenarioNpc> Npcs { get; set; } = new();
