@@ -26,7 +26,16 @@ namespace JoyceCode.Tests.engine.run;
 ///
 /// All waits here have a generous timeout and assert on it, so a regression
 /// fails the test instead of hanging the test run.
+///
+/// KAR-552: the scheduler's workers are ThreadPool threads, so these timeouts hold only
+/// while the pool has threads to give. Beside other test classes that block pool threads
+/// they did not: measured, with 40 blocking pool items around it, 0 of 8 tasks had even
+/// started after 10 s, and all 8 blocked at 15.8 s once the neighbours let go - the
+/// scheduler was fine, the pool was taken. So this class runs alone (the collection
+/// below); a timeout's message reports the pool's state, to tell that case from a real
+/// starvation.
 /// </summary>
+[Collection("threadpool")]
 public class ManagedBlockerSchedulerTests
 {
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(10);
@@ -484,8 +493,13 @@ public class ManagedBlockerSchedulerTests
             }));
         }
 
-        Assert.True(allBlocked.Wait(Generous),
-            "not every task got to run - blocked workers did not release their slots");
+        var t0 = System.Diagnostics.Stopwatch.StartNew();
+        bool everyoneBlocked = allBlocked.Wait(Generous);
+        Assert.True(everyoneBlocked,
+            $"not every task got to run - blocked workers did not release their slots: "
+            + $"{nTasks - allBlocked.CurrentCount} of {nTasks} blocked after {t0.Elapsed.TotalSeconds:F1} s; "
+            + $"thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} pending work items, "
+            + $"{ThreadPool.CompletedWorkItemCount} completed");
         gate.Set();
         Assert.True(allDone.Wait(Generous));
         Assert.True(Task.WaitAll(tasks.ToArray(), Generous));
@@ -504,4 +518,14 @@ public class ManagedBlockerSchedulerTests
         Assert.True(epilogue.Wait(Generous));
         Assert.True(Task.WaitAll(epilogueTasks.ToArray(), Generous));
     }
+}
+
+
+/// <summary>
+/// KAR-552: tests whose timeouts depend on free ThreadPool threads. DisableParallelization
+/// keeps every other collection from running beside them (as "assimp" and "logtarget").
+/// </summary>
+[CollectionDefinition("threadpool", DisableParallelization = true)]
+public class ThreadPoolCollection
+{
 }
