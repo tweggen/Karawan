@@ -306,9 +306,11 @@ public class DesktopMain
         {
             // Give the queued engine Exit action a moment to drain.
             System.Threading.Thread.Sleep(200);
+            engine.Logger.Flush();
             Environment.Exit(engine.testing.TestDriverModule.ExitCode ?? 1);
         }
 
+        engine.Logger.Flush();
         Console.Error.WriteLine($"Headless run timed out after {timeoutSeconds} s.");
         Environment.Exit(1);
     }

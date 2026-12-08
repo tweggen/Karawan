@@ -84,10 +84,22 @@ public class ConfrontStrategyPart : AEntityStrategyPart
         EndReason = null;
         _entity.Set(new engine.behave.components.Behavior(new ConfrontBehavior(this, NpcId, CharacterModelDescription))
         {
-            MaxDistance = (short)ConfrontationRules.BreakOffDistance
+            /*
+             * KAR-551: never culled. The behaviour ends the fight itself when the player gets
+             * further than BreakOffDistance - but BehaviorSystem stops calling Behave from
+             * MaxDistance on, so with MaxDistance = BreakOffDistance a fighter that ended up 30 m
+             * away (a backup joining from 25 m beside the instigator, the player boarding a
+             * ship that stands elsewhere) was never called again: no end, and invisible.
+             */
+            MaxDistance = short.MaxValue
         });
         // "<npc>" for the instigator, "<npc>:backup" for a groupmate who joined (T3, KAR-547).
         bool backup = TaleManager.Confrontations.Instigator is int i && i >= 0 && i != NpcId;
+        if (engine.DebugFilter.Is(_dc) && _entity.IsAlive && _entity.Has<engine.joyce.components.Transform3ToWorld>()
+            && nogame.modules.tale.TaleNarrationBindings.TryGetGameState() is { } gs)
+            Trace(_dc, $"NPC {NpcId} starts confronting the player{(backup ? " as a backup" : "")} at "
+                       + $"{System.Numerics.Vector3.Distance(_entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation, gs.PlayerPosition):F1} m "
+                       + $"(it at {_entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation}, the player at {(System.Numerics.Vector3)gs.PlayerPosition}).");
         ConfrontEvents.Push(ConfrontEvents.Started, backup ? $"{NpcId}:backup" : NpcId.ToString());
     }
 

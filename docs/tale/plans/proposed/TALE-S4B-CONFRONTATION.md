@@ -531,6 +531,14 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
   now become what the NPC resumes afterwards. `GiveUpStrategy` ignores a give-up from a part that
   is no longer active (a stay timer queued just before the switch). A vehicle hitting the attacker
   ends the fight with the reason `crash` - also the player's ship, boarded beside it.
+  *Corrected by KAR-551:* the deferral held only while the interruption RUNS. Once its part has
+  given up, the route or activity that give-up asked for is taken, not deferred; deferred, it
+  left the NPC in the ended part for good (a backup that had been walking broke off at the ship
+  and never reported its end - part 4 of `tale-confront` failed 6 of 8 runs). And a fight or a
+  walk-up is never culled by distance (`Behavior.MaxDistance`): with `MaxDistance` = the 30 m
+  break-off distance, `BehaviorSystem` stopped calling the behaviour exactly where it would have
+  broken off. And `tale-confront` now starts with `test.world.traffic off`: any vehicle touching an
+  attacker ends its fight (`crash`), and a passing NPC car did so mid-script in 1 of ~25 runs.
 - **Found while building, fixed separately:** the player's punch never hit an NPC - NPC colliders
   were centred on their feet (KAR-542, #257). Some NPCs stand up to a metre below the walking
   floor, where a punch passes over them (KAR-544, open); `test.tale.approach` picks level spots

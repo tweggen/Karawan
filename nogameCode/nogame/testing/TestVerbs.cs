@@ -57,6 +57,14 @@ public static class TestVerbs
     public const float NearGangDistance = 5f, NearGangIsolation = 12f;
     public const string Provoked = "test.tale.provoked";
     /**
+     * KAR-551: "off" - no NPC traffic from now on: the car spawner's densities go to 0 and every
+     * living car is terminated through its spawn operator. A fight in the street ends the moment
+     * any vehicle touches the attacker (crash) - measured, a passing car ended a scripted fight
+     * in 1 of ~25 runs. Reports TrafficStopped "&lt;cars removed&gt;".
+     */
+    public const string Traffic = "test.world.traffic";
+    public const string TrafficStopped = "test.world.trafficStopped";
+    /**
      * KAR-541: the player punches - faces the NPC last approached (or "npc:&lt;id&gt;"), presses
      * &lt;fire&gt; and releases it 0.2 s later (released in the same frame, the punch is lost) - up
      * to PunchTries times, 0.6 s apart, until the NPC reports the hit, as a player tries again.

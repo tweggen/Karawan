@@ -101,6 +101,22 @@ namespace engine
         }
 
 
+        /** Write out everything buffered now, on the caller's thread (before the process exits). */
+        public void Flush()
+        {
+            lock (_flushLo)
+            {
+                while (true)
+                {
+                    lock (_lo) { if (_listBuffer.Count == 0) return; }
+                    _dumpWhatWeHave();
+                }
+            }
+        }
+
+        private readonly object _flushLo = new();
+
+
         private void _loggingThreadFunction()
         {
             while (_engine.IsRunning())

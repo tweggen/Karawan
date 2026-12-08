@@ -334,6 +334,16 @@ public class SpawnController : AController
     }
 
 
+    /** The operator spawning characters of <paramref name="behaviorType"/>, if one is registered. */
+    public bool TryGetSpawnOperator(Type behaviorType, out ISpawnOperator op)
+    {
+        lock (_lo)
+        {
+            return _mapSpawnOperators.TryGetValue(behaviorType, out op);
+        }
+    }
+
+
     public void AddSpawnOperator(ISpawnOperator op)
     {
         Type behaviorType = op.BehaviorType;

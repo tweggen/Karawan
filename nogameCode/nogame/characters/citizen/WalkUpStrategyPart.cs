@@ -122,7 +122,9 @@ public class WalkUpStrategyPart : AEntityStrategyPart
         Purpose?.OnStarted(TaleManager.GetSchedule(NpcId));
         _entity.Set(new engine.behave.components.Behavior(new WalkUpBehavior(this, NpcId, CharacterModelDescription))
         {
-            MaxDistance = (short)WalkUpBehavior.GiveUpDistance
+            // KAR-551: never culled - it gives up past GiveUpDistance itself, which a cull at that
+            // same distance would never let it see (see ConfrontStrategyPart).
+            MaxDistance = short.MaxValue
         });
         ConfrontEvents.Push(ConfrontEvents.WalkUpStarted, NpcId.ToString());
     }

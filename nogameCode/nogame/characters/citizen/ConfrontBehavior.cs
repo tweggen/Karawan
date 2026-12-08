@@ -22,6 +22,8 @@ namespace nogame.characters.citizen;
  */
 public class ConfrontBehavior : ABehavior
 {
+    private static readonly engine.Dc _dc = engine.Dc.TaleEntity;
+
     private static readonly string[] _noticeLines = { "You again.", "Big mistake.", "Remember me?", "That's him." };
 
     private readonly ConfrontStrategyPart _part;
@@ -80,7 +82,14 @@ public class ConfrontBehavior : ABehavior
         if (gameState == null || gameState.PlayerEntity != 1) return;
         Vector3 player = gameState.PlayerPosition;
         var playerForward = Vector3.Transform(-Vector3.UnitZ, (Quaternion)gameState.PlayerOrientation);
-        if (!ConfrontationRules.StrikeLands(player, playerForward, _position)) return;
+        if (!ConfrontationRules.StrikeLands(player, playerForward, _position))
+        {
+            var to = (_position - player) with { Y = 0f };
+            float d = to.Length();
+            float cos = d > 1e-3f ? Vector3.Dot(to / d, Vector3.Normalize(playerForward with { Y = 0f })) : 1f;
+            Trace(_dc, $"NPC {_npcId}: the player's punch {punch} misses - distance {d:F2} m (reach {ConfrontationRules.StrikeReach}), cos {cos:F2}, stagger {_staggerLeft:F2}, striking {_strikeT >= 0f}.");
+            return;
+        }
 
         _lastPunch = punch;
         ConfrontEvents.Push(ConfrontEvents.Hit, $"{_npcId}:{punch}");
@@ -107,6 +116,19 @@ public class ConfrontBehavior : ABehavior
     }
 
 
+    public override void InRange(in Engine engine0, in Entity entity)
+    {
+        base.InRange(engine0, entity);
+        Trace(_dc, $"NPC {_npcId}: confront behaviour in range.");
+    }
+
+    public override void OutOfRange(in Engine engine0, in Entity entity)
+    {
+        base.OutOfRange(engine0, entity);
+        Trace(_dc, $"NPC {_npcId}: confront behaviour OUT of range.");
+    }
+
+
     public override void OnCollision(ContactEvent cev)
     {
         base.OnCollision(cev);
@@ -126,6 +148,7 @@ public class ConfrontBehavior : ABehavior
             if (!entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
             _position = entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
             _placed = true;
+            Trace(_dc, $"NPC {_npcId}: confront behaviour placed, player entity {gameState.PlayerEntity}.");
         }
 
         Vector3 player = gameState.PlayerPosition;

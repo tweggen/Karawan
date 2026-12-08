@@ -70,6 +70,7 @@ public class TestVerbsModule : AModule
         _on(Approach, _onApproach);
         _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
+        _on(Traffic, _onTraffic);
         _on(SetCash, _onSetCash);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
@@ -703,6 +704,34 @@ public class TestVerbsModule : AModule
     }
 
 
+    private void _onTraffic(string code)
+    {
+        if (code != "off")
+        {
+            _fail($"{Traffic}: '{code}' - only 'off' is known");
+            return;
+        }
+        // No new cars: the spawner re-reads these on change (car3.SpawnOperator._onCarsPropertiesChanged).
+        engine.Props.Set("nogame.characters.car3.carsPerStreetPoint", 0f);
+        engine.Props.Set("nogame.characters.car3.minCarsFactor", 0f);
+        engine.Props.Set("nogame.characters.car3.maxCarsFactor", 0f);
+        // The living ones: terminated by their operator, which keeps its spawn counts right.
+        var behaviorType = typeof(nogame.characters.car3.Behavior);
+        int removed = 0;
+        if (I.Get<engine.behave.SpawnController>().TryGetSpawnOperator(behaviorType, out var op))
+        {
+            var kills = new List<(engine.joyce.Index3, Entity)>();
+            foreach (var e in _engine.GetEcsWorld().GetEntities()
+                         .With<engine.behave.components.Behavior>().With<Transform3ToWorld>().AsEnumerable())
+                if (e.IsAlive && e.Get<engine.behave.components.Behavior>().Provider?.GetType() == behaviorType)
+                    kills.Add((engine.world.Fragment.PosToIndex3(e.Get<Transform3ToWorld>().Matrix.Translation), e));
+            if (kills.Count > 0) op.TerminateCharacters(kills);
+            removed = kills.Count;
+        }
+        _push(TrafficStopped, removed.ToString());
+    }
+
+
     private void _onProvoke(string selector) => _provoke(selector, 0f);
 
 
@@ -744,6 +773,16 @@ public class TestVerbsModule : AModule
             if (selector?.StartsWith("backed:") == true)
                 foreach (var mateId in tm.GetGroupmates(p.Id))
                     if (tm.GetSchedule(mateId) is { } mate) _pinFear(mate);
+            {
+                var gsNow = TaleNarrationBindings.TryGetGameState();
+                int same = 0;
+                foreach (var (nid, _) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine)) if (nid == p.Id) ++same;
+                var npcAt = p.E.IsAlive && p.E.Has<Transform3ToWorld>() ? p.E.Get<Transform3ToWorld>().Matrix.Translation : at;
+                var playerAt = _engine.Player.Value.IsAlive && _engine.Player.Value.Has<Transform3ToWorld>()
+                    ? _engine.Player.Value.Get<Transform3ToWorld>().Matrix.Translation : Vector3.Zero;
+                Trace($"TestVerbsModule: {Provoke}: NPC {p.Id} provoked - it stands at {npcAt}, the player at {playerAt} "
+                      + $"(game state {gsNow?.PlayerPosition}, entity {gsNow?.PlayerEntity}), {same} materialised entities carry its id.");
+            }
             _push(Provoked, p.Id.ToString());
         });
     }
