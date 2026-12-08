@@ -100,6 +100,9 @@ public static class BehaviorBugfixTests
         failures += RunTest("KAR-493: talking to a walking NPC twice, it walks on afterwards",
             () => TestKar493_TalkingTwiceKeepsTheWalkingSpeed());
 
+        failures += RunTest("KAR-551: an ended interruption takes the walk it resumes, a running one defers it; fights are never culled",
+            () => TestKar551_AnEndedInterruptionTakesWhatItResumes(engine));
+
         Console.WriteLine($"\n=== Results: {(failures == 0 ? "ALL PASSED" : $"{failures} FAILED")} ===\n");
         return failures;
     }
@@ -476,6 +479,122 @@ public static class BehaviorBugfixTests
             if (entity.IsAlive) entity.Dispose();
         }
     }
+
+    /// <summary>
+    /// KAR-551: a route arriving while flee, recover or a confrontation RUNS becomes what the
+    /// NPC resumes afterwards (KAR-541). A route arriving after that part has ENDED - the one its
+    /// own give-up asked for - must be taken: deferring it too left the NPC in the ended part for
+    /// good (a backup that had been walking broke off at the ship and never reported its end).
+    /// The deferral's decision (_triggerOrDefer) is invoked directly: the logical-thread queue
+    /// is not pumped in this harness.
+    /// </summary>
+    private static bool TestKar551_AnEndedInterruptionTakesWhatItResumes(Engine engine)
+    {
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var capture = typeof(TaleEntityStrategy).GetMethod("_capturePreInterruptStrategy", flags);
+        var triggerOrDefer = typeof(TaleEntityStrategy).GetMethod("_triggerOrDefer", flags);
+        if (capture == null || triggerOrDefer == null)
+        {
+            Console.Write("(TaleEntityStrategy members not found) ");
+            return false;
+        }
+
+        foreach (var interruption in new[] { "recover", "flee" })
+        {
+            var world = engine.GetEcsWorldAnyThread();
+            var entity = world.CreateEntity();
+            try
+            {
+                var taleManager = new TaleManager();
+                taleManager.Initialize(new StoryletLibrary(), 42);
+                var schedule = _createTestSchedule(400);
+                taleManager.RegisterNpc(schedule);
+                var pod = new PositionDescription { Position = new Vector3(20, 2, 20) };
+                if (!TaleEntityStrategy.TryCreate(schedule, taleManager, pod, _createTestCmd(), out var strategy))
+                    return false;
+                strategy.OnAttach(engine, entity);
+                strategy.OnEnter();
+
+                // Walking somewhere, then interrupted.
+                strategy.TriggerStrategy("travel");
+                capture.Invoke(strategy, null);
+                strategy.TriggerStrategy(interruption);
+                var part = strategy.Strategies[interruption];
+
+                // While it runs, an arriving walk is deferred.
+                triggerOrDefer.Invoke(strategy, new object[] { "travel" });
+                if (strategy.GetActiveStrategy() != part)
+                {
+                    Console.Write($"({interruption}: a walk arriving while it runs cut it short) ");
+                    return false;
+                }
+
+                // It ends; what it resumes arrives asynchronously, and the part is still active.
+                strategy.GiveUpStrategy(part);
+                if (strategy.GetActiveStrategy() == part)
+                {
+                    triggerOrDefer.Invoke(strategy, new object[] { "activity" });
+                    if (strategy.GetActiveStrategy() != strategy.Strategies["activity"])
+                    {
+                        Console.Write($"({interruption}: ended, but what it resumes was deferred - it stays in the ended part) ");
+                        return false;
+                    }
+                }
+
+                // A new interruption runs again: arriving walks are deferred once more.
+                capture.Invoke(strategy, null);
+                strategy.TriggerStrategy(interruption);
+                triggerOrDefer.Invoke(strategy, new object[] { "travel" });
+                if (strategy.GetActiveStrategy() != part)
+                {
+                    Console.Write($"({interruption}: the next interruption was cut short by an arriving walk) ");
+                    return false;
+                }
+            }
+            finally
+            {
+                if (entity.IsAlive) entity.Dispose();
+            }
+        }
+
+        // The parts that end themselves on distance must never be culled before they can see it:
+        // BehaviorSystem stops calling Behave from MaxDistance on.
+        foreach (var (name, endsAt) in new[] { ("confront", ConfrontationRules.BreakOffDistance + ConfrontationRules.BackupRange),
+                                              ("walkup", WalkUpBehavior.GiveUpDistance) })
+        {
+            var world = engine.GetEcsWorldAnyThread();
+            var entity = world.CreateEntity();
+            try
+            {
+                var taleManager = new TaleManager();
+                taleManager.Initialize(new StoryletLibrary(), 42);
+                var schedule = _createTestSchedule(401);
+                taleManager.RegisterNpc(schedule);
+                var pod = new PositionDescription { Position = new Vector3(20, 2, 20) };
+                if (!TaleEntityStrategy.TryCreate(schedule, taleManager, pod, _createTestCmd(), out var strategy))
+                    return false;
+                strategy.OnAttach(engine, entity);
+                strategy.OnEnter();
+                strategy.TriggerStrategy(name);
+                if (!entity.Has<Behavior>())
+                {
+                    Console.Write($"({name}: no behaviour) ");
+                    return false;
+                }
+                if (entity.Get<Behavior>().MaxDistance <= endsAt * 2f)
+                {
+                    Console.Write($"({name}: culled from {entity.Get<Behavior>().MaxDistance} m, but it ends itself only past {endsAt} m) ");
+                    return false;
+                }
+            }
+            finally
+            {
+                if (entity.IsAlive) entity.Dispose();
+            }
+        }
+        return true;
+    }
+
 
     /// <summary>
     /// TALE S2b-d (KAR-489): an interrupt reaches a materialised NPC as an event on its

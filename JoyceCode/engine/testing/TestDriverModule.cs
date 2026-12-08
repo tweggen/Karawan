@@ -166,6 +166,7 @@ public sealed class TestDriverModule : AModule
          */
         Task.Delay(2000).ContinueWith(_ =>
         {
+            Logger.Flush();
             Environment.Exit(result.ExitCode);
         });
     }

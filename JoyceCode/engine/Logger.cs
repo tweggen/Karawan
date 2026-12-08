@@ -219,6 +219,19 @@ namespace engine
         }
         
 
+        /**
+         * Write out whatever the log target still buffers (KAR-551): the console logger drains on a
+         * low-priority thread, 30 lines per 100 ms, and a process that exits drops the rest - a
+         * headless test run lost its last minute of log, the part that says why it failed.
+         */
+        public static void Flush()
+        {
+            ILogTarget logTarget;
+            lock (_lo) { logTarget = _logTarget; }
+            (logTarget as ConsoleLogger)?.Flush();
+        }
+
+
         public static void SetLogTarget( ILogTarget logTarget )
         {
             lock(_lo)

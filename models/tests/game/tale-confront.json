@@ -23,6 +23,19 @@
       "timeout": 30
     },
     {
+      "inject": {
+        "type": "test.world.traffic",
+        "code": "off"
+      },
+      "comment": "KAR-551: no NPC cars - any vehicle touching an attacker ends its fight (crash); measured, a passing car did in 1 of ~25 runs"
+    },
+    {
+      "expect": {
+        "type": "test.world.trafficStopped"
+      },
+      "timeout": 10
+    },
+    {
       "sleep": 15000,
       "comment": "let TALE NPCs materialise around the start"
     },

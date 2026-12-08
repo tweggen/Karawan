@@ -56,6 +56,8 @@ public class TaleEntityStrategy : AOneOfStrategy
     /// Used to resume the right state when flee/recover finishes.
     /// </summary>
     private string _preInterruptStrategyName = null;
+    /** KAR-551: the interruption that gave up and is waiting for what it resumes; null while one runs. */
+    private IStrategyPart _endedInterruption = null;
 
     /** Incremented per travel; a route that comes back for an older travel is dropped (S2b-d). */
     private int _travelGeneration;
@@ -90,6 +92,8 @@ public class TaleEntityStrategy : AOneOfStrategy
         _reportIfPlayer(ev, PlayerAction.RunOver);
         // S4b: a vehicle ends a fight - measured: the player's ship, boarded beside the attacker,
         // appears on it and knocks it over.
+        if (GetActiveStrategy() == _confront || GetActiveStrategy() == _walkUp)
+            Trace(_dc, $"NPC {_npcId}: a vehicle hit it ({(ev.Code == CitizenCollisionRouter.PlayerCode ? "the player's" : "not the player's")}) - its {ActivePartName} ends as a crash.");
         if (GetActiveStrategy() == _confront) _confront.NoteEnd(ConfrontEvents.ReasonCrash);
         if (GetActiveStrategy() == _walkUp) _walkUp.NoteEnd(ConfrontEvents.ReasonCrash);
         _capturePreInterruptStrategy();
@@ -124,6 +128,8 @@ public class TaleEntityStrategy : AOneOfStrategy
             return;
         }
 
+        if (active == _confront)
+            Trace(_dc, $"NPC {_npcId}: a weapon that is not the player's hit it mid-fight - it flees.");
         if (active == _confront) _confront.NoteEnd(ConfrontEvents.ReasonFled);
         _capturePreInterruptStrategy();
         if (ev.Code == CitizenCollisionRouter.PlayerCode) _fleeFromPlayer();
@@ -322,6 +328,7 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     private void _capturePreInterruptStrategy()
     {
+        _endedInterruption = null;   // a new interruption runs from now on
         var active = GetActiveStrategy();
         // Don't overwrite if already in flee/recover (e.g., hit again during recovery) - or in a
         // confrontation (S4b): what it resumes afterwards is the part before the fight.
@@ -379,6 +386,8 @@ public class TaleEntityStrategy : AOneOfStrategy
         {
             string prior = _preInterruptStrategyName;
             _preInterruptStrategyName = null;
+            // It stays the active part until what follows arrives - often asynchronously (a route).
+            _endedInterruption = strategy;
 
             if (_hasPendingInterrupt() && !_isTier2 && !_inPlayerConversation())
             {
@@ -709,18 +718,28 @@ public class TaleEntityStrategy : AOneOfStrategy
     {
         var engine = _engine;
         if (engine == null) return;
-        engine.RunMainThread(() =>
+        engine.RunMainThread(() => _triggerOrDefer(part));
+    }
+
+
+    /*
+     * KAR-551: defer only while the interruption still RUNS. Once it has ended (GiveUpStrategy),
+     * the route or activity arriving now is what it resumes - deferring that left the NPC in the
+     * ended part for good: measured, a backup that had been walking somewhere broke off at the
+     * ship, its resumed route came back, was deferred, and the fight never reported its end.
+     */
+    private void _triggerOrDefer(string part)
+    {
+        if (!_entity.IsAlive) return;
+        var active = GetActiveStrategy();
+        if (_interrupting(active) && !ReferenceEquals(active, _endedInterruption))
         {
-            if (!_entity.IsAlive) return;
-            var active = GetActiveStrategy();
-            if (_interrupting(active))
-            {
-                Trace(_dc, $"NPC {_npcId}: {part} arrived during an interruption; resumed afterwards.");
-                _preInterruptStrategyName = part;
-                return;
-            }
-            TriggerStrategy(part);
-        });
+            Trace(_dc, $"NPC {_npcId}: {part} arrived during an interruption; resumed afterwards.");
+            _preInterruptStrategyName = part;
+            return;
+        }
+        _endedInterruption = null;
+        TriggerStrategy(part);
     }
 
 
