@@ -11,6 +11,22 @@ public class ConsoleMain
     public static void Main(string[] args)
     {
         Trace($"Called with args: { string.Join(",", args) }");
+
+        // KAR-502: compare two bakes (files or generated/ directories) by decoded content.
+        if (args.Length >= 1 && args[0] == "compare-bakes")
+        {
+            if (args.Length != 3)
+            {
+                Console.Error.WriteLine("usage: Chushi compare-bakes <file-or-directory> <file-or-directory>");
+                System.Environment.Exit(2);
+                return;
+            }
+            var report = builtin.baking.BakeComparer.Compare(args[1], args[2]);
+            foreach (var line in report) Console.WriteLine(line);
+            Console.WriteLine(report.Count == 0 ? "The bakes hold the same content." : $"{report.Count} bake(s) differ.");
+            System.Environment.Exit(report.Count == 0 ? 0 : 1);
+            return;
+        }
         // System.Environment.SetEnvironmentVariable("ALSOFT_LOGLEVEL", "3");
 
         var cwd = System.IO.Directory.GetCurrentDirectory();
