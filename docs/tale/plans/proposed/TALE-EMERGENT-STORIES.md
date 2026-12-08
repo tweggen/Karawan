@@ -320,6 +320,9 @@ with S5.
 
 ## S5 — Surfacing what matters
 
+> Stage plan: [TALE-S5-SURFACING.md](TALE-S5-SURFACING.md) (KAR-444, review GREEN 2026-12-08). Measured
+> there: the 4-5 target is already met in numbers, so S5 chooses what to show.
+
 TALE still authors no story; S5 decides **which** of the society's
 situations are worth showing the player and how.
 
