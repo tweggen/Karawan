@@ -625,15 +625,16 @@ public class SpatialModel
 
         if (haveNav)
         {
+            /*
+             * Each corner stands at its OWN walking height (KAR-544). They all used to get the
+             * junction centre's, deck level included: a corner up to CornerSpreadTolerance
+             * further out, or a ground corner beside a bridge junction, then stood metres
+             * above or below the floor drawn there (measured on Yelukhdidru/3000: 101 of 3391
+             * corners more than 0.3 m below it, worst -29.7 m; 128 above, worst +56 m).
+             */
             var corners = _pedestrianCornersNear(navCluster, junctionCenter, snapRadius);
             if (corners.Count > 0)
             {
-                for (int i = 0; i < corners.Count; i++)
-                {
-                    var c = corners[i];
-                    c.Y = junctionCenter.Y;
-                    corners[i] = c;
-                }
                 return (corners, true);
             }
 
@@ -667,8 +668,10 @@ public class SpatialModel
         var seen = new HashSet<(int, int)>();
         var corners = new List<(Vector3 pos, float dist)>();
 
-        void addEndpoint(Vector3 p)
+        void addEndpoint(builtin.modules.satnav.desc.NavJunction j)
         {
+            // A lane endpoint's Position is at the vehicle height; a walker stands at WalkingHeight.
+            var p = j.Position with { Y = j.WalkingHeight };
             float dist = Vector3.Distance(position, p);
             if (dist > snapRadius) return;
             var key = ((int)MathF.Round(p.X * 2f), (int)MathF.Round(p.Z * 2f));
@@ -680,8 +683,8 @@ public class SpatialModel
         {
             if (!lane.AllowedTypes.HasFlag(engine.navigation.TransportationType.Pedestrian))
                 continue;
-            addEndpoint(lane.Start.Position);
-            addEndpoint(lane.End.Position);
+            addEndpoint(lane.Start);
+            addEndpoint(lane.End);
         }
 
         if (corners.Count == 0)

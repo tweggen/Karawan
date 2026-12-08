@@ -2016,6 +2016,17 @@ overwrites Y with `junctionCenter.Y` (`SpatialModel.cs:443-448`), which is the c
 walking height and has been since the original commit `b62c5f2f`. **Street entry
 candidates are correct.**
 
+> ⚠️ **Corrected 2026-12-07 (KAR-544): they were not, in the terrain-following city.**
+> `junctionCenter.Y` is the centre's relaxed street height **plus its deck level**. Each
+> corner's floor carries the height of its own delimiter's junction. A corner up to
+> `CornerSpreadTolerance` further out, or a ground corner beside a bridge junction, therefore
+> stood off the drawn floor. Measured over reachable street locations on Yelukhdidru/3000:
+> 66 of 3330 corners more than 0.3 m below the floor (worst −11.7 m) and 103 above it (worst
+> +29.7 m). Each corner now stands at its own `NavJunction.WalkingHeight`, and every corner
+> sits on the drawn floor in all four test cities
+> (`TaleStandHeightTests.AStreetStandCornerIsOnTheDrawnFloor`). In the flat city nothing
+> moves: there, both heights are the same.
+
 The real site is **`_snapToPedestrianLane` (`SpatialModel.cs:357-402`)**, which returns a
 point on the lane in full 3-D and feeds **building and shop `EntryPosition`** (lines 197,
 245) — shop and home doors, not street corners. Those carry `NavJunction.Position` =
