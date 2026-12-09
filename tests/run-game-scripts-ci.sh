@@ -19,6 +19,9 @@ LOG_DIR="${1:-$PROJECT_DIR/game-script-logs}"
 mkdir -p "$LOG_DIR"
 # The plan's budget: 3 min per script; world generation alone takes tens of seconds.
 export JOYCE_TEST_TIMEOUT="${JOYCE_TEST_TIMEOUT:-180}"
+# KAR-559: the TALE NPC traces on, so a failing script's log says why an NPC did not do what the
+# script waited for (CI's logs had only the timeout). Read by DebugFilter after the properties.
+export JOYCE_DEBUG_CATEGORIES="${JOYCE_DEBUG_CATEGORIES:-taleentity}"
 
 # Two lanes in parallel (KAR-541, S4b plan §2.7): the set outgrew the five minutes the owner set
 # for the job (decision D4 of docs/roadmap/done/HEADLESS-GAME-SCRIPTS.md). Separate rwpaths, no

@@ -45,6 +45,7 @@ public class TaleModule : AModule
     private DateTime _lastSocialTickGameTime = DateTime.MinValue;
     private DateTime _lastMetricsDate = DateTime.MinValue;
     private static readonly engine.Dc _dcMetrics = engine.Dc.TaleMetrics;
+    private static readonly engine.Dc _dcEntity = engine.Dc.TaleEntity;
     private static readonly engine.Dc _dcTaleManager = engine.Dc.TaleManager;
     private readonly Dictionary<int, DateTime> _lastRedetectGameTime = new();
     private int _socialTickRoundRobin;
@@ -86,8 +87,13 @@ public class TaleModule : AModule
 
     private DateTime? _tryGetGameNow()
     {
-        try { return M<modules.daynite.Controller>().GameNow; }
+        DateTime now;
+        try { now = M<modules.daynite.Controller>().GameNow; }
         catch { return null; }
+        // KAR-559: a clock that has not started yet reads default(DateTime); warming NPCs up at
+        // DateTime.MinValue overflowed and failed TALE's whole initialisation. No time is better.
+        if (now.Year < nogame.GameState.GameT0.Year) return null;
+        return now;
     }
 
 
@@ -769,6 +775,19 @@ public class TaleModule : AModule
 
 
     private float _sinceGrudgeCheck;
+    private string _driverLast;
+
+
+    /*
+     * KAR-559: why the approach driver sends nobody, traced when it changes (once a second it
+     * would flood) - a walk-up that never starts is otherwise silent.
+     */
+    private void _driverState(string why)
+    {
+        if (why == _driverLast) return;
+        _driverLast = why;
+        if (why != null) Trace(_dcEntity, $"Approach driver: {why}.");
+    }
 
     /*
      * TALE S4b T2 (KAR-541, plan §2.1): once a second, a materialised NPC within reach of the
@@ -783,12 +802,13 @@ public class TaleModule : AModule
         _sinceGrudgeCheck = 0f;
 
         var gameState = TaleNarrationBindings.TryGetGameState();
-        if (gameState == null || gameState.PlayerEntity != 1) return;
+        if (gameState == null || gameState.PlayerEntity != 1) { _driverState("the player is not on foot"); return; }
         // Nothing while a conversation or a scene runs (MayConverse stays true in a conversation,
         // KAR-548), a fight runs, or an NPC walks up.
-        if (TaleNarrationBindings.Session != null || !I.Get<nogame.modules.story.Narration>().MayStartTalking()) return;
-        if (_taleManager.Confrontations.ActiveCount >= ConfrontationBook.MaxInstigators) return;
-        if (_taleManager.Racket.WalkingUp >= 0) return;
+        if (TaleNarrationBindings.Session != null) { _driverState($"NPC {TaleNarrationBindings.Session.NpcId} talks"); return; }
+        if (!I.Get<nogame.modules.story.Narration>().MayStartTalking()) { _driverState("a narration runs"); return; }
+        if (_taleManager.Confrontations.ActiveCount >= ConfrontationBook.MaxInstigators) { _driverState("a fight runs"); return; }
+        if (_taleManager.Racket.WalkingUp >= 0) { _driverState($"NPC {_taleManager.Racket.WalkingUp} walks up"); return; }
         var roles = I.TryGet<RoleRegistry>();
         if (roles == null) return;
 
@@ -837,13 +857,19 @@ public class TaleModule : AModule
             entities.Add(e);
         }
         var (index, chosen) = ApproachChooser.Choose(candidates);
-        if (index < 0) return;
+        if (index < 0)
+        {
+            _driverState($"nobody to send ({candidates.Count} candidates within {RacketRules.OfferRange} m, cash {gameState.Cash})");
+            return;
+        }
+        _driverState(null);
         string evCode = chosen switch
         {
             ApproachCode.Grudge => "grudge",
             ApproachCode.Racket => nogame.characters.citizen.TaleEntityStrategy.RacketCode,
             _ => nogame.characters.citizen.TaleEntityStrategy.OfferCode
         };
+        Trace(_dcEntity, $"Approach driver: sends NPC {entities[index].Get<engine.tale.components.TaleNpcId>().NpcId} ({evCode}).");
         I.Get<engine.news.EventQueue>().Push(new Event(
             nogame.characters.citizen.EntityStrategy.ConfrontEventPath(entities[index]), evCode));
     }

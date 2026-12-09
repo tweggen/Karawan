@@ -18,6 +18,8 @@ namespace nogame.characters.citizen;
  */
 public class WalkUpBehavior : ABehavior
 {
+    private static readonly engine.Dc _dc = engine.Dc.TaleEntity;
+
     public const float NoticeSeconds = 0.5f;
     public const float TalkDistance = 1.5f;
     public const float GiveUpDistance = 30f;
@@ -75,6 +77,9 @@ public class WalkUpBehavior : ABehavior
             if (!entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
             _position = entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
             _placed = true;
+            Vector3 from = gameState.PlayerPosition;
+            float startDistance = ((from - _position) with { Y = 0f }).Length();
+            Trace(_dc, $"NPC {_npcId} walk-up starts {startDistance:F1} m from the player, at {_position}.");
         }
 
         Vector3 player = gameState.PlayerPosition;
@@ -93,7 +98,12 @@ public class WalkUpBehavior : ABehavior
         else
         {
             if (distance > GiveUpDistance) { _part.BreakOff(ConfrontEvents.ReasonDistance); return; }
-            if (_elapsed > TimeoutSeconds) { _part.BreakOff(ConfrontEvents.ReasonTimeout); return; }
+            if (_elapsed > TimeoutSeconds)
+            {
+                Trace(_dc, $"NPC {_npcId} walk-up times out {distance:F1} m from the player, at {_position}.");
+                _part.BreakOff(ConfrontEvents.ReasonTimeout);
+                return;
+            }
             if (!WalkUpStrategyPart.MayTalk()) { _part.BreakOff(ConfrontEvents.ReasonBusy); return; }
             if (_elapsed >= NoticeSeconds)
             {

@@ -641,7 +641,7 @@ public class TestVerbsModule : AModule
         var now = TaleNarrationBindings.GameNow();
         var ready = _readyNpcs();
         (int Id, Entity E, NpcSchedule Npc)? pick = null;
-        int fighters = 0, grouped = 0, gangs = 0, free = 0, due = 0, alone = 0;
+        int fighters = 0, grouped = 0, gangs = 0, free = 0, due = 0, alone = 0, grudged = 0;
         var types = new SortedSet<string>();
         foreach (var (id, e, _) in ready)
         {
@@ -663,14 +663,25 @@ public class TestVerbsModule : AModule
             if (tm.Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, now)) continue;
             ++due;
             var at = e.Get<Transform3ToWorld>().Matrix.Translation;
-            // No other gang member near it: it is the nearest the driver can send.
+            // No other gang member near it: it is the nearest the driver can send. And nobody
+            // near it holds a grudge against the player (KAR-559): the driver sends a grudge
+            // before a racket offer - an NPC the ship knocked over in part 1 did, fought the
+            // player and took a fifth of the cash before the offer came.
             bool crowded = false;
             foreach (var (oid, oe) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
             {
                 if (oid == id || !oe.IsAlive || !oe.Has<Transform3ToWorld>()) continue;
                 var o = tm.GetSchedule(oid);
-                if (o == null || o.GroupId < 0) continue;
-                if (Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at) < NearGangIsolation
+                if (o == null) continue;
+                float d = Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at);
+                if (d < NearGangGrudgeFree && ConfrontationRules.HoldsGrudge(o, roles.Get(o.Role ?? "")))
+                {
+                    ++grudged;
+                    crowded = true;
+                    break;
+                }
+                if (o.GroupId < 0) continue;
+                if (d < NearGangIsolation
                     && tm.GetGroup(o.ClusterIndex, o.GroupId)?.Type == "criminal") { crowded = true; break; }
             }
             if (crowded) continue;
@@ -691,7 +702,7 @@ public class TestVerbsModule : AModule
         {
             if (waited < ProvokeWaitSeconds) { _after(1f, () => _onNearGang(make, waited + 1f)); return; }
             _fail($"{NearGang}: no ready fighting member of a criminal group, alone, with its racket due, after {ProvokeWaitSeconds} s; "
-                  + $"ready {ready.Count}, fighters {fighters}, grouped {grouped} ({string.Join(",", types)}), in gangs {gangs}, not fighting {free}, due {due}; "
+                  + $"ready {ready.Count}, fighters {fighters}, grouped {grouped} ({string.Join(",", types)}), in gangs {gangs}, not fighting {free}, due {due}, near a grudge {grudged}; "
                   + $"the cluster's groups: {_groupCensus()}");
             return;
         }

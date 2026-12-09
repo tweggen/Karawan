@@ -65,12 +65,23 @@ public class Controller : AModule
                 {
                     ErrorThrow<InvalidOperationException>("Unable to read time if module (daynite.Module) is not started.");
                 }
-                var sinceStartGameMilliSeconds = (value - GameStart).TotalMilliseconds;
-                
-                var sinceStartRealMilliSeconds = sinceStartGameMilliSeconds * RealSecondsPerGameDay / (24 * 60 * 60);
-                _realWorldStart = DateTime.UtcNow - TimeSpan.FromMilliseconds(sinceStartRealMilliSeconds);
+                _setClockTo(value);
             }
         }
+    }
+
+
+    /*
+     * Under _lo. Let the clock show this game time now: the real-world start moves so that the
+     * running clock reaches it, and the time read until the next frame is this one (KAR-559 - it
+     * used to stay default(DateTime) until the first frame).
+     */
+    private void _setClockTo(DateTime value)
+    {
+        var sinceStartGameMilliSeconds = (value - GameStart).TotalMilliseconds;
+        var sinceStartRealMilliSeconds = sinceStartGameMilliSeconds * RealSecondsPerGameDay / (24 * 60 * 60);
+        _realWorldStart = DateTime.UtcNow - TimeSpan.FromMilliseconds(sinceStartRealMilliSeconds);
+        _gameNow = value;
     }
 
 
@@ -127,7 +138,17 @@ public class Controller : AModule
          * might not be correct. Anyway, this represents the game starting in this very second.
          */
         _realWorldStart = DateTime.UtcNow;
-        
+
+        /*
+         * KAR-559: a valid time from now on, not only after the first frame. Modules activated
+         * before that frame (TaleModule populates its clusters at activation) read GameNow and
+         * got default(DateTime) - DateTime.MinValue: TALE's warm-up then overflowed, its
+         * initialisation failed, and no NPC ever walked up or confronted the player. The saved
+         * time if there is one, else the game's start.
+         */
+        var saved = M<AutoSave>().GameState?.GameNow ?? GameStart;
+        lock (_lo) _setClockTo(saved.Year < GameStart.Year ? GameStart : saved);
+
         _engine.QueueMainThreadAction(() =>
         {
             _eClockDisplay = _engine.CreateEntity("OsdClockDisplay");
