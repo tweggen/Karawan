@@ -4,7 +4,7 @@
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
 > **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D5 open (§5) · **Written:** 2026-12-08 · Line references are from
+> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 open · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,
@@ -286,12 +286,41 @@ requests, `favour_refused`).
 **c) Rumour lines.** When a conversation opens, the speaker may carry one hook it would know about:
 its subject is in the speaker's group, or the speaker trusts the subject ≥ 0.5. New props
 `npc.rumour.kind / subject / place / group`, and new nodes in `tale.generic.json` (and the role
-scripts that override `entry`): "rumour_unclaimed", "rumour_pressure", "rumour_war". Neither NPCs
-nor places have names (§1). A rumour names its subject by role, place and group. The place is a
-new `PlacePhrase(location, speakerPosition)` built from the location's Type/ShopType, a compass
-direction and a coarse distance: "the worker from the bar a few streets north, one of the Rusted
-Syndicate's" (owner D4). The phrase table (shop types to words, distance bands) is S5-d content. It ranks after an offer of the
+scripts that override `entry`): "rumour_unclaimed", "rumour_pressure", "rumour_war". A rumour
+names its subject by **name** (owner D4, §3.5d) and a place. Places have no names (§1), so the
+place is a new `PlacePhrase(location, speakerPosition)` built from the location's Type/ShopType, a
+compass direction and a coarse distance: "Mara Okafor, down at the bar a few streets north". The
+phrase table (shop types to words, distance bands) is S5-d content. It ranks after an offer of the
 speaker's own, and before hearsay about the player.
+
+**d) NPC names (owner D4, 2026-12-09).** TALE NPCs get generated names:
+- **Derived, never saved.** The name comes from the NPC's seed like its model does
+  (`TaleSpawnOperator.ModelFor`, `RandomSource.Mixed(cluster key + "-npc-" + NpcIndex + "-model")`),
+  with its own stream (`… + "-name"`). It is the same in every session and needs no save field.
+- **It fits the model.** The first-name list follows the model file's `man_`/`woman_` prefix (all
+  pooled models carry one: the default pool in `CharacterModelDescriptionFactory.cs:14-27`, every
+  `models` list in `nogame.roles.json`), so a woman's model never gets a man's name.
+- **One pick of the model.** The model pick (`rnd.GetFloat() * pool.Count`,
+  `CharacterModelDescriptionFactory.cs:33-37`) moves into a JoyceCode helper (`NpcLooks.ModelFile(seed
+  stream, pool)`), and `CreateCitizen` calls it. The name generator (`NpcNames`, JoyceCode) takes the
+  same model file and its own `-name` stream. So the ImGui pane (JoyceCode, which cannot see
+  `nogame`) and the game reach the same model and name, and the look-alike guarantee of the lift
+  passenger (KAR-526) still rests on one pick. The lift passenger's stand-in
+  (`LiftPassenger.ModelOf`) uses the same name, and in its fallback (no cluster or unknown role) the
+  name comes from the same fallback stream.
+- **Content in code, as for groups** (`GroupNameGenerator`): first-name lists per gender and a
+  surname list. No new include under `models/nogame.json` (Chushi's scenario check reads those
+  timestamps, rule 7af358ca).
+- **Where it shows.** A prop `npc.name` at conversation open. On first contact the NPC introduces
+  itself ("I'm Mara."). `met_player` is still false throughout the first conversation, because the
+  chat's trust is applied when it ends (`PlayerConversation.cs:49-56`), so no new prop is needed.
+  The introduction is a line spoken **before** the `entry` chain, not a new `goto` target, so it
+  does not displace offers or hearsay. It goes into `tale.generic.json` and the role scripts that
+  define their own `entry`. The racket's walk-up (`tale.racket`) does not introduce itself. The
+  player learns the names of people they meet. Rumour lines use it, and so do the overlay and the debug pane (both dev only). There
+  is no name tag over NPCs in play.
+- **Rumours name only people the player knows**, since hooks are about known people (§3.4), so
+  the player has met everyone a rumour names.
 
 ### 3.6 Debug views and test verbs
 
@@ -330,26 +359,24 @@ hidden indoors. Two consequences:
 | **S5-a** measure (KAR-554) | `OpportunityScan` (request, approach, situation; hook as a stub), the `PressureBook` and its stamps, the debug-pane line and node, overlay tag, `test.tale.opportunities`, `OpportunityDensityPerfTests` on every baked medium scenario, ticking a game day before sampling as §2 did (the book starts empty) | the Perf test prints, per hour, offers, situations and the pressure records near street points; the pane shows the same in game; xUnit for the book's stamps |
 | **S5-b** budget (KAR-555) | the budget and choice (§3.2), the standing mix (§3.3), markers on the surfaced set only, `test.player.standing` | xUnit: never a new surfacing while ≥ N; the choice order; a player standing still sees no surfacing change for at least 10 game minutes unless an opportunity ends. Perf: ≥ 1 surfaced within 100 m at ≥ 75 % of street points 10-20 h (S3 D7's gate kept) and the latent share printed |
 | **S5-c** walk-up (KAR-556) | `RequestOfferPurpose`, the `Ask` candidate and chooser branch, the rate book, `test.tale.know`; a game script: `test.player.standing recognised`, then `test.tale.know` and `test.tale.need` on one NPC, the player arrives on foot (KAR-538), the NPC walks up with its request, the player accepts | game script green in CI |
-| **S5-d** hooks and rumours (KAR-557) | H1-H3, `PlacePhrase` and its table, rumour props and lines, the `hook` kind in the scan, `test.tale.pressure` | xUnit per hook (H3 with declared groups) and for `PlacePhrase`; a game script: `test.tale.know` on a subject, `test.tale.pressure <subject> tell <speaker>`, `test.tale.talkTo npc:<speaker>`, the rumour line is heard |
+| **S5-d** hooks and rumours (KAR-557) | `NpcNames` and `npc.name` with the introduction line (§3.5d), H1-H3, `PlacePhrase` and its table, rumour props and lines, the `hook` kind in the scan, `test.tale.pressure` | xUnit: names deterministic per seed and fitting the model's prefix, per hook (H3 with declared groups), `PlacePhrase`; a game script: `test.tale.know` on a subject, `test.tale.pressure <subject> tell <speaker>`, `test.tale.talkTo npc:<speaker>`, the rumour line is heard |
 | **S5-e** (D5, KAR-558) | a "take sides" request when two groups the player has standing with are at war | after owner D5 |
 
 S5-a first. Its numbers on the baked city may move N (D1) before S5-b starts.
 
-## 5. Decisions for the owner
+## 5. Decisions (owner)
 
-- **D1 target.** The measured view holds about five people within 100 m. *Recommended:* surface
-  at most **3** at once and at least 1 where anyone offers. That means 4-5 opportunities in a
-  busy street, 1-2 in a quiet one. Alternative: keep 4-5 and accept that nearly everyone in view
-  has a marker in the evening.
-- **D2 latent offers.** *Recommended:* an NPC not surfaced still asks when the player talks to it,
-  under S3's unchanged gate. Alternative: only surfaced NPCs ask (fewer offers, but talking becomes
-  less worth it).
-- **D3 walk-up rate.** *Recommended:* one unsolicited approach per 2 game hours (2.5 real
-  minutes), the same NPC once a game day, only from NPCs who know the player.
-- **D4 how a rumour names someone.** Neither NPCs nor places have names. *Recommended:* role,
-  a place phrase and the group ("the worker from the bar a few streets north, one of the Rusted
-  Syndicate's"). Alternative: give TALE NPCs generated names (new content, shown in dialogue and
-  the overlay); the place phrase is needed either way.
+Taken on 2026-12-09:
+- **D1 target: at most 3** surfaced within 100 m at once, at least 1 where anyone offers. That
+  is 2-3 markers in a busy street and 1-2 in a quiet one.
+- **D2 latent offers: still ask.** An NPC that is not surfaced still asks when the player talks to
+  it, under S3's unchanged gate.
+- **D3 walk-up rate:** one unsolicited approach per 2 game hours (2.5 real minutes), the same NPC
+  once a game day, only from NPCs who know the player.
+- **D4 naming: TALE NPCs get generated names**, not the recommended role/place/group description.
+  See §3.5d. The place phrase is still needed.
+
+Open:
 - **D5 taking sides.** S4 deferred "the player is asked to take sides" to S5. *Recommended:* after
   S5-a…d, as S5-e, once rumours and approaches are playable.
 
@@ -408,6 +435,11 @@ per WP.
   §4); H1 excludes S3 request types by rule (§3.4); `test.tale.know` sets a value, and
   `test.player.standing` is one override read by publisher and scan (§3.6); S5-c's script setup
   (§4); the Perf test ticks a day first (§4); refilling one slot per scan (§3.2).
+- **Owner decisions (2026-12-09):** D1-D3 as recommended; D4 the alternative, generated names
+  (§3.5d added, in S5-d). D5 open; S5-e stays in triage.
+- **Round 4 (Fable, 2026-12-09, §3.5d only): GREEN.** Seed path, prefixes and `met_player`
+  verified. Worked in: one model pick in a JoyceCode helper, so the pane and the game agree
+  (§3.5d); the introduction is a line before `entry`, not a branch, and the racket skips it.
 - **Round 3 (Fable, 2026-12-08): GREEN.** All round-2 fixes verified. Two notes worked in: the book
   is an optional sink set only on the live rules, since the DES and the orphan rules call the same
   method (§3.1); `test.tale.know` counts from first contact for a stranger (§3.6).
