@@ -167,8 +167,16 @@ public class TaleEntityStrategy : AOneOfStrategy
     private void _onConfrontEvent(Event ev)
     {
         var active = GetActiveStrategy();
-        if (active != Strategies["activity"] && active != Strategies["travel"]) return;
-        if (_isTier2 || _inPlayerConversation()) return;
+        if (active != Strategies["activity"] && active != Strategies["travel"])
+        {
+            Trace(_dc, $"NPC {_npcId} ignores '{ev.Code}': busy in {ActivePartName}.");
+            return;
+        }
+        if (_isTier2 || _inPlayerConversation())
+        {
+            Trace(_dc, $"NPC {_npcId} ignores '{ev.Code}': {(_isTier2 ? "tier 2" : "talking to the player")}.");
+            return;
+        }
         if (ev.Code == BackupCode)
         {
             _mayBackUp();
@@ -238,10 +246,17 @@ public class TaleEntityStrategy : AOneOfStrategy
     private bool _mayWalkUp(IWalkUpPurpose purpose)
     {
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
-        if (gameState == null || gameState.PlayerEntity != 1) return false;
-        if (nogame.modules.fight.KnockoutModule.IsKnockedOut) return false;
-        if (!WalkUpStrategyPart.MayTalk() || _taleManager.Racket.WalkingUp >= 0) return false;
-        if (_taleManager.Confrontations.ActiveCount > 0) return false;
+        string no = gameState == null || gameState.PlayerEntity != 1 ? "the player is not on foot"
+            : nogame.modules.fight.KnockoutModule.IsKnockedOut ? "the player is knocked out"
+            : !WalkUpStrategyPart.MayTalk() ? "someone talks"
+            : _taleManager.Racket.WalkingUp >= 0 ? $"NPC {_taleManager.Racket.WalkingUp} walks up"
+            : _taleManager.Confrontations.ActiveCount > 0 ? "a fight runs"
+            : null;
+        if (no != null)
+        {
+            Trace(_dc, $"NPC {_npcId} does not walk up: {no}.");
+            return false;
+        }
         Trace(_dc, $"NPC {_npcId} walks up to the player: {purpose.Script}.");
         _capturePreInterruptStrategy();
         _walkUp.Purpose = purpose;

@@ -55,6 +55,8 @@ public static class TestVerbs
     public const string NearGang = "test.tale.nearGang";
     public const string GangNear = "test.tale.gangNear";
     public const float NearGangDistance = 5f, NearGangIsolation = 12f;
+    /** KAR-559: no NPC holding a grudge within this of the gang member - the driver would send it first (grudge before racket). The driver's reach plus the stand-off. */
+    public const float NearGangGrudgeFree = 30f;
     public const string Provoked = "test.tale.provoked";
     /**
      * KAR-551: "off" - no NPC traffic from now on: the car spawner's densities go to 0 and every

@@ -72,5 +72,35 @@ public static class DebugFilter
                 }
             }
         }
+
+        ApplyOverrides(Environment.GetEnvironmentVariable(OverrideVariable));
+    }
+
+
+    /// <summary>
+    /// KAR-559: categories a run turns on (or, prefixed with '-', off) without editing
+    /// nogame.properties.json - the headless game scripts in CI set it, so a failure there comes
+    /// with the TALE traces that explain it. Applied after the properties, so it wins.
+    /// </summary>
+    public const string OverrideVariable = "JOYCE_DEBUG_CATEGORIES";
+
+
+    /// <summary>
+    /// Apply a comma-separated list of category names (case-insensitive; "-name" turns one off).
+    /// Unknown names are ignored. Returns how many were applied.
+    /// </summary>
+    public static int ApplyOverrides(string list)
+    {
+        if (string.IsNullOrWhiteSpace(list)) return 0;
+        int applied = 0;
+        foreach (var raw in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            bool on = !raw.StartsWith('-');
+            string name = on ? raw : raw.Substring(1);
+            if (name == "_Count" || !Enum.TryParse<Dc>(name, ignoreCase: true, out var dc)) continue;
+            Volatile.Write(ref _enabled[(int)dc], on);
+            ++applied;
+        }
+        return applied;
     }
 }
