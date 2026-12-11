@@ -32,6 +32,13 @@ floor probe (it looks 2 m up) nor the terrain height can say 138, so the cause s
 controller's ray adjustments or the jump impulse. Not found; `WalkController` now warns when a
 walker rises more than 5 m in one frame, with its inputs: KAR-561.
 
+**4. CI's `tale-racket` walk-up failure (KAR-559's unexplained cause 3) is now named: "blocked".**
+CI's first run of this PR hit it, with the KAR-559 traces on. Part 3's walk-up started 5.0 m from
+the player and broke off about a second later because its sight line to the player was blocked.
+No other NPC was sent, and the step waiting for the dialogue timed out. What blocked it is not in
+that log. `SightLine` now records its blocker (named body, or a body without properties, and how
+far along), and the walk-up and the fight trace it when they break off as blocked.
+
 Measured, `tale-confront` paired with `tale-racket` (24 pairs each):
 - before the fix: 24/24 passed, but 45 of the 48 crashes on NPCs came from a parked or creeping
   ship;

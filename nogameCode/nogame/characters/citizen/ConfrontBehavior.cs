@@ -196,7 +196,12 @@ public class ConfrontBehavior : ABehavior
         {
             if (!_sight.Check(_position, player, dt))
             {
-                if (_sight.BlockedFor >= 1f) { _part.BreakOff(ConfrontEvents.ReasonBlocked); return; }
+                if (_sight.BlockedFor >= 1f)
+                {
+                    Trace(engine.Dc.TaleEntity, $"NPC {_npcId} loses sight of the player {distance:F1} m away: {_sight.Blocker}.");
+                    _part.BreakOff(ConfrontEvents.ReasonBlocked);
+                    return;
+                }
             }
             /*
              * Step to 0.1 m INSIDE the strike range: stepping exactly to it converged on
