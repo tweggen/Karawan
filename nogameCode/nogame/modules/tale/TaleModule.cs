@@ -274,6 +274,9 @@ public class TaleModule : AModule
         // and silenced the grudge, racket and offer drivers until some conversation ended.
         if (TaleNarrationBindings.Session != null) TaleNarrationBindings.ClearNpcProps();
         if (_taleManager == null) return;
+        // S5-b: a test's standing override is never saved, and the surfaced set is chosen again.
+        _taleManager.StandingOverride = null;
+        _taleManager.Surfacing.Clear();
         if (objGameState is not GameState gs) return;
 
         if (!string.IsNullOrEmpty(gs.TaleDeviations))
@@ -668,7 +671,8 @@ public class TaleModule : AModule
         // S5-a (KAR-554, plan §7): the opportunities, both ways, beside the density they sit on.
         Trace(_dcMetrics, $"Opportunities near the player at {gameNow:HH:mm}: entities " +
                           $"{OpportunityProbe.NearPlayer(_engine, false).ToLogLine()}; schedules " +
-                          $"{OpportunityProbe.NearPlayer(_engine, true).ToLogLine()}.");
+                          $"{OpportunityProbe.NearPlayer(_engine, true).ToLogLine()}; " +
+                          $"{_taleManager.Surfacing.Current.ToLogLine()}.");
     }
 
 
@@ -726,6 +730,22 @@ public class TaleModule : AModule
 
         TaleNarrationBindings.PublishStanding(_taleManager.GetPlayerStanding(_standingClusterIndex,
             _tryGetGameNow() ?? default));
+    }
+
+
+    /*
+     * S5-b (KAR-555): once a real second, the surfacing budget chooses what is shown around the
+     * player - at most three within 100 m, one new one per update. Right after the standing publish,
+     * so it reads the player's cluster found there.
+     */
+    private DateTime _lastSurfacing;
+
+    private void _updateSurfacing()
+    {
+        var now = DateTime.UtcNow;
+        if ((now - _lastSurfacing).TotalSeconds < 1.0) return;
+        _lastSurfacing = now;
+        OpportunityProbe.UpdateSurfacing(_engine, _standingClusterIndex);
     }
 
 
@@ -877,6 +897,7 @@ public class TaleModule : AModule
         _lookForGrudges(dt, gameNow);
         _rollSocialMetricsDay(gameNow);
         _publishPlayerStanding();
+        _updateSurfacing();
         _buildDebugSnapshot(gameNow);
 
         if (_lastSocialTickGameTime == DateTime.MinValue)

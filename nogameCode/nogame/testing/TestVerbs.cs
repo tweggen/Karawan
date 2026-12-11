@@ -94,10 +94,40 @@ public static class TestVerbs
      * KAR-554 (TALE S5-a, plan §3.6): the opportunity scan around the player as an event - over the
      * materialised NPCs, or with code "schedule" over the NPCs their schedules put on the street.
      * Reports Opportunities "&lt;total&gt; request &lt;a&gt; approach &lt;b&gt; situation &lt;c&gt; hook &lt;d&gt;";
-     * each item and its source is traced under debug.category.taleentity.
+     * each item and its source is traced under debug.category.taleentity. With code "surfaced"
+     * (S5-b, KAR-555) it reports the surfacing budget's last choice instead:
+     * "surfaced &lt;s&gt; latent &lt;l&gt; at &lt;level&gt;".
      */
     public const string Opportunities = "test.tale.opportunities";
     public const string OpportunitiesFound = "test.tale.opportunitiesFound";
+
+    /** The code OpportunitiesFound carries for the budget's choice ("surfaced"). */
+    public static string SurfacingCode(engine.tale.SurfacingReading r) =>
+        $"surfaced {r.Surfaced.Count} latent {r.Latent.Count} at {engine.tale.PlayerStandingLevel.Name(r.Level)}";
+
+    /**
+     * KAR-555 (TALE S5-b, plan §3.6): set the player's standing level for every reader (dialogue props,
+     * the surfacing mix, the pane) - "anonymous", "recognised", "connected", "entangled" - or with
+     * "measured" go back to the measured level. A test override, never saved, cleared on load.
+     * Reports StandingIs with the level now in force ("measured" when cleared).
+     */
+    public const string Standing = "test.player.standing";
+    public const string StandingIs = "test.player.standingIs";
+
+    /** The level a Standing code names; null for "measured"; false when unknown. */
+    public static bool TryParseStanding(string code, out engine.tale.StandingLevel? level)
+    {
+        level = null;
+        switch ((code ?? "").Trim().ToLowerInvariant())
+        {
+            case "measured": return true;
+            case "anonymous": level = engine.tale.StandingLevel.Anonymous; return true;
+            case "recognised": level = engine.tale.StandingLevel.Recognised; return true;
+            case "connected": level = engine.tale.StandingLevel.Connected; return true;
+            case "entangled": level = engine.tale.StandingLevel.Entangled; return true;
+            default: return false;
+        }
+    }
 
     /** The code OpportunitiesFound carries for a reading. */
     public static string OpportunityCode(engine.tale.OpportunityReading r) =>

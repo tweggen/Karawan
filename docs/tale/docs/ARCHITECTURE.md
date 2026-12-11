@@ -563,6 +563,26 @@ materialised entities or over the NPCs their schedules put on the street
 (`TaleManager.StreetNpcsBySchedule`). The TALE pane, the overlay, the hourly `talemetrics` line
 and the `test.tale.opportunities` verb all read it there.
 
+**The surfacing budget** (S5-b, KAR-555). `SurfacingBudget` (pure, `TaleManager.Surfacing`) chooses
+what is shown: at most 3 surfaced within 100 m (owner D1), the rest latent. A latent NPC still asks
+when talked to (D2); it just gets no marker.
+- **Never a new surfacing while 3 are surfaced within 100 m.** A surfaced opportunity stays until it
+  ends (it leaves the scan: done, accepted, declined) or the player is beyond 120 m. It is never
+  swapped for a better one. One slot is filled per update, so markers appear one after another.
+- **Nothing is surfaced while a request quest runs.**
+- **The choice:** NPCs the player knows first (`TaleManager.TraitsOf`: a `Trust[-1]` entry, a favour,
+  or the group's standing at the connected threshold), then the standing level's mix
+  (`SurfacingBudget.Allowed`, `MixRank`), then variety (no second request of one type while another
+  type waits), then distance.
+- **The mix:** below Connected a trust-gated request or a hook stays latent; from Connected on they
+  are chosen first.
+- `TaleModule` updates it once a real second through `OpportunityProbe.UpdateSurfacing`, with a scan
+  of the materialised NPCs out to 120 m at the player's standing level. `RequestMarkerModule` marks
+  only surfaced requests; the overlay prints `S:` or `L:`; the pane lists both sets.
+- `TaleManager.StandingOverride` (verb `test.player.standing <level|measured>`) replaces the level
+  every standing reading reports, for the dialogue props, the mix and the pane alike. It is never
+  saved, and a load clears it and the surfaced set.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,
@@ -653,6 +673,7 @@ TALE `Location`s: homes, workplaces, shops, venues and street junctions.
 | `TaleModule`, `TaleNarrationBindings`, `GroupNameGenerator` | `nogameCode/nogame/modules/tale/` | Game wiring, persistence, narration props. |
 | `TaleSpawnOperator`, `TaleEntityStrategy`, `NavMeshRouteGenerator`, `TaleConversationBehavior` | `nogameCode/nogame/characters/citizen/` | Materialisation and in-game behaviour. |
 | `OpportunityScan`, `PressureBook`, `ApproachRules` | same-named files, `Racket.cs` | S5: what the player could act on near a point, whom the society presses, why an NPC walks up. |
+| `SurfacingBudget` | `SurfacingBudget.cs` | S5-b: which of those opportunities are shown (at most 3 within 100 m), and in what order. |
 | `TaleOverlayText`, `TaleOverlayModule` | `TaleOverlayText.cs`, `nogameCode/nogame/modules/debugger/` | Per-NPC debug overlay (§13). |
 | `TaleDebugSnapshot`, `TaleDebugSnapshotBuilder`, `TaleDebugState`; `joyce.ui.Tale` | `TaleDebugSnapshot*.cs`; `JoyceCode/ui/Tale.cs` | ImGui TALE panel and its snapshot (§13). |
 

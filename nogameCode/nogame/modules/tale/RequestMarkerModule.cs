@@ -6,9 +6,11 @@ using engine.tale;
 namespace nogame.modules.tale;
 
 /**
- * KAR-515: a small marker over every materialised NPC who would ask the player for something
- * right now - the same TaleManager.FindPlayerOffer the conversation asks when it opens (TALE
- * S3), so a marked NPC is one that asks. Amber for a low-stakes request (food, a lift home),
+ * KAR-515: a small marker over a materialised NPC who would ask the player for something right
+ * now - the same TaleManager.FindPlayerOffer the conversation asks when it opens (TALE S3), so a
+ * marked NPC is one that asks. Since S5-b (KAR-555) only the requests the surfacing budget chose
+ * (TaleManager.Surfacing, at most three within 100 m) are marked; the others are latent and still
+ * ask when talked to (owner D2). Amber for a low-stakes request (food, a lift home),
  * red for someone in trouble (the trust-gated lift). Hidden while a request quest runs, since
  * then nobody asks (S3 D4).
  *
@@ -55,10 +57,12 @@ public class RequestMarkerModule : AModule
         }
 
         var now = TaleNarrationBindings.GameNow();
+        var surfacing = taleManager.Surfacing.Current;
         var wanted = new Dictionary<int, (Entity, string, uint)>();
         foreach (var (npcId, eNpc) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
             if (!eNpc.IsAlive || wanted.ContainsKey(npcId)) continue;
+            if (!surfacing.IsSurfaced(npcId, OpportunityKind.Request)) continue;
             var offer = taleManager.FindPlayerOffer(npcId, now);
             if (offer == null) continue;
             wanted[npcId] = (eNpc, Marker, ColorOf(taleManager.PlayerRequests.Registry.Get(offer.Type)));

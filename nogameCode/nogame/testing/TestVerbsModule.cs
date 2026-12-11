@@ -75,6 +75,7 @@ public class TestVerbsModule : AModule
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
         _on(Opportunities, _onOpportunities);
+        _on(Standing, _onStanding);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -185,6 +186,13 @@ public class TestVerbsModule : AModule
     /** KAR-554: the scan around the player, reported; the sources go to the trace. */
     private void _onOpportunities(string code)
     {
+        if (code == "surfaced")
+        {
+            var surfacing = I.TryGet<TaleManager>()?.Surfacing.Current ?? engine.tale.SurfacingReading.Empty;
+            Trace(_dcVerbs, $"{Opportunities} (surfaced): {surfacing.ToLogLine()}");
+            _push(OpportunitiesFound, SurfacingCode(surfacing));
+            return;
+        }
         bool bySchedule = code == "schedule";
         var reading = OpportunityProbe.NearPlayer(_engine, bySchedule);
         Trace(_dcVerbs, $"{Opportunities}{(bySchedule ? " (schedule)" : "")}: {reading.ToLogLine()}");
@@ -610,6 +618,21 @@ public class TestVerbsModule : AModule
         away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
         _approached = p.E;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
+    }
+
+
+    /** KAR-555: the standing override (test.player.standing). */
+    private void _onStanding(string code)
+    {
+        var tm = I.TryGet<TaleManager>();
+        if (tm == null || !TryParseStanding(code, out var level))
+        {
+            _fail($"{Standing}: no TaleManager, or '{code}' is no standing level");
+            return;
+        }
+        tm.StandingOverride = level;
+        Trace(_dcVerbs, $"{Standing}: {(level is { } l ? engine.tale.PlayerStandingLevel.Name(l) : "measured")}");
+        _push(StandingIs, level is { } v ? engine.tale.PlayerStandingLevel.Name(v) : "measured");
     }
 
 

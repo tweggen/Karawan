@@ -76,8 +76,8 @@ public class Tale : APart
 
 
     /*
-     * TALE S5-a (KAR-554, plan §3.6): what the player could act on within 100 m, around the
-     * entities and by schedule. Everything counts as surfaced until S5-b's budget chooses.
+     * TALE S5-a/b (KAR-554, KAR-555; plan §3.6): what the player could act on within 100 m, what the
+     * budget surfaced of it and what stays latent, around the entities and by schedule.
      */
     private void _renderOpportunities(TaleDebugSnapshot snap)
     {
@@ -87,12 +87,17 @@ public class Tale : APart
             ImGui.Text("Opportunities near the player: (no scan)");
             return;
         }
-        ImGui.Text($"Opportunities within {seen.Radius:F0} m: surfaced {seen.Items.Count} / latent 0 - {_counts(seen)}");
+        var surfacing = snap.Surfacing ?? SurfacingReading.Empty;
+        ImGui.Text($"Opportunities within {seen.Radius:F0} m: surfaced {surfacing.Surfaced.Count} / latent " +
+                   $"{surfacing.Latent.Count} at {PlayerStandingLevel.Name(surfacing.Level)} - {_counts(seen)}");
         if (snap.OpportunitiesBySchedule is { } bySchedule)
             ImGui.Text($"  by schedule (street NPCs): {_counts(bySchedule)}");
-        if (seen.Items.Count == 0 || !ImGui.TreeNode($"Opportunities ({seen.Items.Count})###opportunities")) return;
-        foreach (var o in seen.Items)
-            ImGui.Text($"{o.Kind.ToString().ToLowerInvariant()} @ {o.Distance:F0} m: {o.Source}");
+        int n = surfacing.Surfaced.Count + surfacing.Latent.Count;
+        if (n == 0 || !ImGui.TreeNode($"Opportunities ({n})###opportunities")) return;
+        foreach (var o in surfacing.Surfaced)
+            ImGui.Text($"S {o.Kind.ToString().ToLowerInvariant()} @ {o.Distance:F0} m: {o.Source}");
+        foreach (var o in surfacing.Latent)
+            ImGui.Text($"L {o.Kind.ToString().ToLowerInvariant()} @ {o.Distance:F0} m: {o.Source}");
         ImGui.TreePop();
     }
 
