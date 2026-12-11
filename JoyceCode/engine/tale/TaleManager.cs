@@ -450,7 +450,9 @@ public class TaleManager
             Groups = _groupAggregates,
             NpcLookup = id => _schedules.GetValueOrDefault(id),
             RelationsOf = _relationsOf,
-            TensionFactor = GroupRelationRules.RegistryTensionFactor()
+            TensionFactor = GroupRelationRules.RegistryTensionFactor(),
+            // S5-a: only the live rules record whom the society presses (plan §3.1).
+            Pressure = Pressure
         };
         _liveSocial[clusterIndex] = live;
         RefreshGroupAggregates(clusterIndex);
@@ -1233,6 +1235,10 @@ public class TaleManager
     public RacketBook Racket { get; } = new();
 
 
+    /// <summary>TALE S5-a (KAR-554): whom the society presses, stamped by the live rules only.</summary>
+    public PressureBook Pressure { get; } = new();
+
+
     /// <summary>
     /// TALE S4b T4 (KAR-548): write a player fact that is a VALUE (a game day number), not a count -
     /// marks the contact like every player-fact writer. Never through the clamped property path.
@@ -1252,6 +1258,34 @@ public class TaleManager
         var group = GetGroup(clusterIndex, groupId);
         if (group == null) return RacketStatus.None;
         return RacketRules.StatusOf(group.MemberIds.Select(GetSchedule), gameNow);
+    }
+
+
+    /// <summary>
+    /// Why the approach driver would send <paramref name="npc"/> to the player now (<see cref="ApproachRules"/>
+    /// over this manager's groups, books and cooldowns). <paramref name="racketCache"/> keeps the group
+    /// statuses of one pass. Logical thread.
+    /// </summary>
+    public ApproachCode ApproachCodeOf(NpcSchedule npc, RoleDefinition role, DateTime gameNow, bool canPay,
+        Dictionary<(int, int), RacketStatus?> racketCache = null)
+    {
+        if (npc == null || Confrontations.InCooldown(npc.NpcId, gameNow)) return ApproachCode.None;
+        RacketStatus? status = null;
+        if (npc.GroupId >= 0)
+        {
+            var key = (npc.ClusterIndex, npc.GroupId);
+            if (racketCache == null || !racketCache.TryGetValue(key, out status))
+            {
+                status = GetGroup(npc.ClusterIndex, npc.GroupId)?.Type == "criminal"
+                    ? GetGroupRacket(npc.ClusterIndex, npc.GroupId, gameNow)
+                    : null;
+                if (racketCache != null) racketCache[key] = status;
+            }
+        }
+        return ApproachRules.CodeOf(npc, role, status,
+            npc.GroupId >= 0 && Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, gameNow),
+            npc.GroupId >= 0 && Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, gameNow),
+            canPay);
     }
 
 
@@ -1320,6 +1354,55 @@ public class TaleManager
 
     /// <summary>TALE S3-a: what the NPC would ask the player now, or null (logical thread).</summary>
     public PlayerOffer FindPlayerOffer(int npcId, DateTime gameNow) => PlayerRequests.FindOffer(npcId, gameNow);
+
+    /// <summary>
+    /// TALE S5-a (KAR-554): the opportunities around <paramref name="centre"/> among <paramref name="npcs"/>
+    /// (<see cref="OpportunityScan"/>) - offers, the approach driver's offer walk-ups (the same
+    /// <see cref="ApproachCodeOf"/>), and this manager's pressure records. Logical thread.
+    /// </summary>
+    public OpportunityReading ScanOpportunities(Vector3 centre, DateTime gameNow, IReadOnlyList<OpportunityNpc> npcs,
+        bool canPay, bool requestQuestRunning, float radius = OpportunityScan.Radius)
+    {
+        var racket = new Dictionary<(int, int), RacketStatus?>();
+        return OpportunityScan.Scan(centre, radius, npcs,
+            id => FindPlayerOffer(id, gameNow)?.Type,
+            id =>
+            {
+                var npc = GetSchedule(id);
+                if (npc == null || npc.GroupId < 0) return null;
+                return ApproachCodeOf(npc, RoleOf(npc.Role), gameNow, canPay, racket) == ApproachCode.Offer
+                    ? $"the racket's offer (g{npc.GroupId})" : null;
+            },
+            Pressure.Active(gameNow), requestQuestRunning);
+    }
+
+
+    /// <summary>
+    /// TALE S5-a: the NPCs of a cluster its schedules put on the street at <paramref name="gameNow"/>
+    /// (in transit or at a street segment, <see cref="NpcDensityCounter"/>'s "street"), where they are.
+    /// The by-schedule side of the scan; everyone else is indoors.
+    /// </summary>
+    public List<OpportunityNpc> StreetNpcsBySchedule(int clusterIndex, DateTime gameNow)
+    {
+        var result = new List<OpportunityNpc>();
+        var model = GetSpatialModel(clusterIndex);
+        var npcs = GetNpcsInCluster(clusterIndex);
+        var located = NpcDensityCounter.Locate(npcs, model, gameNow);
+        for (int i = 0; i < npcs.Count; i++)
+            if (located[i].Where == NpcWhereabouts.Street) result.Add(new OpportunityNpc(npcs[i].NpcId, located[i].Position));
+        return result;
+    }
+
+
+    /** A role's definition, or null: the RoleRegistry's by default, settable by tests. */
+    public Func<string, RoleDefinition> RoleOf = _roleOf;
+
+    private static RoleDefinition _roleOf(string roleId)
+    {
+        try { return I.Get<RoleRegistry>().Get(roleId ?? ""); }
+        catch (Exception) { return null; }   // no registry (bare tests), or no such role
+    }
+
 
     /// <summary>TALE S3-a: the player accepted; null if the offer no longer holds (logical thread).</summary>
     public PlayerRequest AcceptPlayerOffer(int npcId, string type, DateTime gameNow) =>

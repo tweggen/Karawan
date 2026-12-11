@@ -74,6 +74,7 @@ public class TestVerbsModule : AModule
         _on(SetCash, _onSetCash);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
+        _on(Opportunities, _onOpportunities);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -178,6 +179,18 @@ public class TestVerbsModule : AModule
         }
         _settled = null;   // switching from now on; the next Activated event settles it again
         _push(_wantedMode == "walk" ? MainPlayModule.EventTypeGetOutOfHover : MainPlayModule.EventTypeGetIntoHover, "");
+    }
+
+
+    /** KAR-554: the scan around the player, reported; the sources go to the trace. */
+    private void _onOpportunities(string code)
+    {
+        bool bySchedule = code == "schedule";
+        var reading = OpportunityProbe.NearPlayer(_engine, bySchedule);
+        Trace(_dcVerbs, $"{Opportunities}{(bySchedule ? " (schedule)" : "")}: {reading.ToLogLine()}");
+        foreach (var o in reading.Items)
+            Trace(_dcVerbs, $"  {o.Kind} @ {o.Distance:F1} m: {o.Source}");
+        _push(OpportunitiesFound, OpportunityCode(reading));
     }
 
 

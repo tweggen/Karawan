@@ -19,7 +19,9 @@ public static class TaleDebugSnapshotBuilder
         DateTime gameNow,
         Vector3 playerPos,
         int selectedNpcId,
-        bool isPlayersCluster = false)
+        bool isPlayersCluster = false,
+        OpportunityReading opportunities = null,
+        OpportunityReading opportunitiesBySchedule = null)
     {
         var npcs = manager.GetNpcsInCluster(clusterIndex);
         var model = manager.GetSpatialModel(clusterIndex);
@@ -75,7 +77,10 @@ public static class TaleDebugSnapshotBuilder
             // KAR-494: most first, then by name.
             RoleCounts: roles.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal).ToList(),
             Hearsay: HearsayMetrics.Measure(npcs, gameNow),
-            Relations: manager.CopyGroupRelations(clusterIndex, gameNow));
+            Relations: manager.CopyGroupRelations(clusterIndex, gameNow),
+            // S5-a (KAR-554): the scan around the player, which only the game can run (entities).
+            Opportunities: opportunities,
+            OpportunitiesBySchedule: opportunitiesBySchedule);
     }
 
 

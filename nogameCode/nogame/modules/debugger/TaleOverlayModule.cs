@@ -57,6 +57,8 @@ public class TaleOverlayModule : AModule
             return;
         }
 
+        // S5-a (KAR-554): the scan around the player, for each NPC's opportunity line.
+        var opportunities = nogame.modules.tale.OpportunityProbe.NearPlayer(_engine, bySchedule: false);
         var wanted = new Dictionary<int, (Entity, string, uint)>();
         foreach (var (npcId, eNpc) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
@@ -69,7 +71,8 @@ public class TaleOverlayModule : AModule
                 var rival = own != null && own.TopRivalId >= 0 ? taleManager.GetGroup(schedule.ClusterIndex, own.TopRivalId) : null;
                 wanted[npcId] = (eNpc, TaleOverlayText.Format(schedule,
                     taleManager.GetGroup(schedule.ClusterIndex, schedule.GroupId),
-                    taleManager.IsTier2(npcId), rival, own?.TensionMax ?? 0f), TextColor);
+                    taleManager.IsTier2(npcId), rival, own?.TensionMax ?? 0f,
+                    opportunities.KindsOf(npcId)), TextColor);
             }
             catch (System.InvalidOperationException)
             {

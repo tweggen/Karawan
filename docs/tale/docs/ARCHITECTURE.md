@@ -536,6 +536,33 @@ the NPC quiet for 120 game minutes. Favours owed, by distinct groups, are the st
 Reachability (Ufyo): a visible NPC with a request within 100 m of 80 % of street points from
 10:00 to 20:00.
 
+**Opportunities near the player** (S5-a, KAR-554; plan `../plans/proposed/TALE-S5-SURFACING.md`).
+An opportunity is something the player can act on now, traceable to TALE state.
+`OpportunityScan.Scan` (pure) takes the NPCs that can be met around a point (visible ones) and
+returns those within 100 m, nearest first, each with its source:
+- a `request`: `FindPlayerOffer`'s type;
+- an `approach`: the approach driver would send the NPC with the racket's offer. The rule is
+  `ApproachRules.CodeOf`, through `TaleManager.ApproachCodeOf`, and `TaleModule`'s driver uses it
+  too;
+- a `situation`: a `PressureRecord` with either side in reach;
+- a `hook`: none yet (S5-d).
+
+No request is returned while a request quest runs.
+
+The `PressureBook` (`TaleManager.Pressure`) records whom the society presses, which TALE otherwise
+keeps nowhere: aggressor, target, both groups, storylet, time. A record is dropped a game day after
+its last stamp and is not saved.
+- **Where it is stamped:** `TaleSocialRules.ApplyEncounterConditionals`, when the matched branch of
+  `demand_protection`, `offer_protection`, `answer_protection`, `raid_rival` or `contest_territory`
+  acts on the partner (a `target_*` key or `target_group`).
+- **Who stamps:** only the live rules of a populated cluster get the book. The DES, the orphan
+  rules and so the bake record nothing.
+
+In the game, `nogame.modules.tale.OpportunityProbe` runs the scan around the player, over the
+materialised entities or over the NPCs their schedules put on the street
+(`TaleManager.StreetNpcsBySchedule`). The TALE pane, the overlay, the hourly `talemetrics` line
+and the `test.tale.opportunities` verb all read it there.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,
@@ -625,6 +652,7 @@ TALE `Location`s: homes, workplaces, shops, venues and street junctions.
 | `Scenario*` | `bake/` | Phase D bake and apply. |
 | `TaleModule`, `TaleNarrationBindings`, `GroupNameGenerator` | `nogameCode/nogame/modules/tale/` | Game wiring, persistence, narration props. |
 | `TaleSpawnOperator`, `TaleEntityStrategy`, `NavMeshRouteGenerator`, `TaleConversationBehavior` | `nogameCode/nogame/characters/citizen/` | Materialisation and in-game behaviour. |
+| `OpportunityScan`, `PressureBook`, `ApproachRules` | same-named files, `Racket.cs` | S5: what the player could act on near a point, whom the society presses, why an NPC walks up. |
 | `TaleOverlayText`, `TaleOverlayModule` | `TaleOverlayText.cs`, `nogameCode/nogame/modules/debugger/` | Per-NPC debug overlay (§13). |
 | `TaleDebugSnapshot`, `TaleDebugSnapshotBuilder`, `TaleDebugState`; `joyce.ui.Tale` | `TaleDebugSnapshot*.cs`; `JoyceCode/ui/Tale.cs` | ImGui TALE panel and its snapshot (§13). |
 
