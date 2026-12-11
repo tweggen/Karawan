@@ -151,6 +151,9 @@ public class WalkController : AController, IInputPart
     private bool _isRunPressed = false;
     private bool _isFireTriggered = false;
 
+    /** KAR-560: a rise above this in one logical frame (metres) is reported - a jump starts at 0.1 m. */
+    private const float MaxRisePerFrame = 5f;
+
     private bool _traceWalking = true;
 
 
@@ -859,6 +862,19 @@ public class WalkController : AController, IInputPart
 
 
         // TXWTODO: Integrate acceleration to velocity to position only at this point.
+
+        /*
+         * KAR-560: once in 24 paired game-script runs the walker rose 107 m in one frame - from
+         * the pavement to y 138 - and a fight broke off because its NPC could not see the player.
+         * Nothing here should lift a walker more than a step or a jump in a frame; say what did.
+         */
+        if (vNewTargetPos.Y - vOrgTargetPos.Y > MaxRisePerFrame)
+        {
+            Warning($"WalkController: the walker rose {vNewTargetPos.Y - vOrgTargetPos.Y:F1} m in one frame, "
+                    + $"{vOrgTargetPos} -> {vNewTargetPos}: floor {heightAtTarget:F2} (terrain {terrainWalkingHeight:F2}, "
+                    + $"surface below {(surfaceBelow is { } sb ? sb.ToString("F2") : "none")}), jump {_jumpState}, "
+                    + $"vertical impulse {_verticalImpulse:F2}, attack {_attackState}.");
+        }
 
         var qFinalWalkFront = Quaternion.Slerp(qOrgTargetOrientation, qWalkFront, 0.2f);
         I.Get<TransformApi>().SetTransforms(_eTarget, true, CameraMask, qFinalWalkFront, vNewTargetPos);

@@ -58,6 +58,21 @@ public static class PlayerActionClassifier
     }
 
 
+    /// <summary>
+    /// KAR-560: whether a vehicle contact knocks the NPC over (a crash). An NPC car does; the
+    /// player's ship only at <see cref="RunOverMinSpeed"/> or faster. A parked or creeping ship
+    /// only touches (S1-d), and the NPC steps aside as from the player's body: measured, 45 of 47
+    /// ship contacts in paired game scripts came at 1.2 m/s or less - NPCs walking into the parked
+    /// ship, falling as if run over, and a fight ending on it.
+    /// </summary>
+    public static bool KnocksOver(CollisionProperties.Layers otherLayers, float playerVehicleSpeed)
+    {
+        if ((otherLayers & CollisionProperties.Layers.NpcVehicle) != 0) return true;
+        return (otherLayers & CollisionProperties.Layers.PlayerVehicle) != 0
+               && playerVehicleSpeed >= RunOverMinSpeed;
+    }
+
+
     /// <summary>The interaction type id that applies the action, or null for None.</summary>
     public static string InteractionId(PlayerAction action) => action switch
     {

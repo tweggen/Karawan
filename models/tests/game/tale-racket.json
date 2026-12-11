@@ -172,7 +172,7 @@
         "codeMatches": ":(ship|crash)$"
       },
       "timeout": 10,
-      "comment": "(or knocked over by the arriving ship - B-b)"
+      "comment": "(or knocked over by the ship arriving at run-over speed - B-b, KAR-560)"
     },
     {
       "sleep": 2000

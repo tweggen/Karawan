@@ -193,7 +193,7 @@
         "codeMatches": ":(ship|crash)$"
       },
       "timeout": 30,
-      "comment": "boarded beside it, the ship can appear on it and knock it over (crash)"
+      "comment": "boarded beside it; the ship knocks it over (crash) only if it arrives at run-over speed - parked or creeping it only touches (KAR-560)"
     },
     {
       "inject": {
