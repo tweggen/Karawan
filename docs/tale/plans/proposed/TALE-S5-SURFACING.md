@@ -4,7 +4,7 @@
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
 > **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 open; **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment) · **Written:** 2026-12-08 · Line references are from
+> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 open; **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`) · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,

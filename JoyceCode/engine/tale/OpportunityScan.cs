@@ -24,9 +24,18 @@ public enum OpportunityKind
 /// <summary>
 /// One thing the player could act on now, with its source in TALE state: there is no opportunity
 /// without one. <paramref name="NpcId"/> is the NPC it is about (for a situation the one nearer the
-/// centre); <paramref name="Source"/> says why, for the debug views and the logs.
+/// centre, <paramref name="OtherNpcId"/> the other side); <paramref name="Source"/> says why, for the
+/// debug views and the logs. <paramref name="Type"/> is the request type of a request, the storylet of
+/// a situation. <see cref="Id"/> names the opportunity across scans (S5-b's budget keeps it by that).
 /// </summary>
-public sealed record Opportunity(OpportunityKind Kind, int NpcId, float Distance, string Source);
+public sealed record Opportunity(OpportunityKind Kind, int NpcId, float Distance, string Source,
+    string Type = null, int OtherNpcId = -1)
+{
+    /// <summary>Stable across scans: the kind and its NPC; a situation by both sides and its storylet.</summary>
+    public string Id => Kind == OpportunityKind.Situation
+        ? $"situation:{System.Math.Min(NpcId, OtherNpcId)}:{System.Math.Max(NpcId, OtherNpcId)}:{Type}"
+        : $"{Kind.ToString().ToLowerInvariant()}:{NpcId}";
+}
 
 
 /// <summary>An NPC the scan may consider, where it is (seen, or where its schedule puts it).</summary>
@@ -90,7 +99,7 @@ public static class OpportunityScan
         foreach (var (id, d) in near)
         {
             if (!requestQuestRunning && offerTypeOf?.Invoke(id) is { } type)
-                items.Add(new Opportunity(OpportunityKind.Request, id, d, $"NPC {id} offers {type}"));
+                items.Add(new Opportunity(OpportunityKind.Request, id, d, $"NPC {id} offers {type}", type));
             if (walksUpWith?.Invoke(id) is { } why)
                 items.Add(new Opportunity(OpportunityKind.Approach, id, d, $"NPC {id} would walk up: {why}"));
         }
@@ -106,7 +115,8 @@ public static class OpportunityScan
                 items.Add(new Opportunity(OpportunityKind.Situation,
                     aggressorNearer ? p.AggressorNpcId : p.TargetNpcId, aggressorNearer ? da : dt,
                     $"{p.Storylet}: NPC {p.AggressorNpcId}{_group(p.AggressorGroupId)} on NPC {p.TargetNpcId}" +
-                    $"{_group(p.TargetGroupId)} at {p.At:HH:mm}"));
+                    $"{_group(p.TargetGroupId)} at {p.At:HH:mm}", p.Storylet,
+                    aggressorNearer ? p.TargetNpcId : p.AggressorNpcId));
             }
         }
 

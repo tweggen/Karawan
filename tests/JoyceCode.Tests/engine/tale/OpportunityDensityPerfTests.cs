@@ -22,6 +22,11 @@ namespace JoyceCode.Tests.engine.tale;
  * because the PressureBook starts empty and only the live rules stamp it. The samples are taken on
  * the second day, 08:00-20:00, over the NPCs their schedules put on the street; the player can pay
  * and runs no request quest. The numbers go into the status fragment and decide S5-b's N (D1).
+ *
+ * KAR-555 (S5-b): at each point a fresh surfacing budget is filled as the game would by a player
+ * stopping there (one slot a second, at the anonymous level, the worst case for the mix), and the
+ * share of points with at least one surfaced and the latent share are printed - the plan's gate is
+ * at least one surfaced at 75 % of the street points between 10:00 and 20:00.
  */
 public class OpportunityDensityPerfTests : IClassFixture<ScenarioCompilerTests.RegistryFixture>
 {
@@ -78,6 +83,7 @@ public class OpportunityDensityPerfTests : IClassFixture<ScenarioCompilerTests.R
             var rnd = new Random(4711);
             DateTime lastSocial = T0;
             var stamped = new HashSet<PressureRecord>();
+            int gatePoints = 0, gateSurfaced = 0;
             for (var now = T0.AddMinutes(1); now <= T0.AddHours(38); now = now.AddMinutes(1))
             {
                 tm.AdvanceAbstractSchedules(now, int.MaxValue, int.MaxValue);
@@ -97,10 +103,19 @@ public class OpportunityDensityPerfTests : IClassFixture<ScenarioCompilerTests.R
                 var street = tm.StreetNpcsBySchedule(cd.Index, now);
                 var active = tm.Pressure.Active(now);
                 List<int> visible = new(), offers = new(), approaches = new(), situations = new(), total = new();
-                int withAny = 0;
+                int withAny = 0, withSurfaced = 0, surfacedSum = 0, latentSum = 0;
                 for (int i = 0; i < PointsPerHour; i++)
                 {
                     var p = streets[rnd.Next(streets.Count)].EntryPosition;
+                    var wide = tm.ScanOpportunities(p, now, street, canPay: true, requestQuestRunning: false,
+                        SurfacingBudget.KeepRadius);
+                    var budget = new SurfacingBudget();
+                    SurfacingReading chosen = SurfacingReading.Empty;
+                    for (int k = 0; k < budget.Capacity; k++)
+                        chosen = budget.Update(wide, StandingLevel.Anonymous, tm.TraitsOf, false);
+                    if (chosen.Surfaced.Count > 0) withSurfaced++;
+                    surfacedSum += chosen.Surfaced.Count;
+                    latentSum += chosen.Latent.Count;
                     var r = tm.ScanOpportunities(p, now, street, canPay: true, requestQuestRunning: false);
                     visible.Add(r.NpcsNear);
                     offers.Add(r.Count(OpportunityKind.Request));
@@ -109,13 +124,22 @@ public class OpportunityDensityPerfTests : IClassFixture<ScenarioCompilerTests.R
                     total.Add(r.Items.Count);
                     if (r.Items.Count > 0) withAny++;
                 }
+                if (now.Hour >= 10 && now.Hour <= 20)
+                {
+                    gatePoints += PointsPerHour;
+                    gateSurfaced += withSurfaced;
+                }
                 var storylets = active.GroupBy(r => r.Storylet).OrderBy(g => g.Key, StringComparer.Ordinal)
                     .Select(g => $"{g.Key} {g.Count()}");
                 _out.WriteLine($"  {now:HH:mm} (mean / median / p90 within {OpportunityScan.Radius:F0} m): " +
                                $"visible NPCs {_stats(visible)}; offers {_stats(offers)}; walk-ups {_stats(approaches)}; " +
                                $"situations {_stats(situations)}; all {_stats(total)}; points with any {withAny}/{PointsPerHour}; " +
+                               $"with one surfaced {withSurfaced}/{PointsPerHour}, latent share " +
+                               $"{(surfacedSum + latentSum == 0 ? 0f : (float)latentSum / (surfacedSum + latentSum)):F2}; " +
                                $"pressure records in the city {active.Count} ({string.Join(", ", storylets)})");
             }
+            _out.WriteLine($"  10:00-20:00: at least one surfaced at {gateSurfaced}/{gatePoints} street points " +
+                           $"({(gatePoints == 0 ? 0f : 100f * gateSurfaced / gatePoints):F0} %, the gate is 75 %)");
             _out.WriteLine($"  pressure records stamped over the run: {stamped.Select(r => (r.AggressorNpcId, r.TargetNpcId, r.Storylet)).Distinct().Count()}");
             sampledScenarios++;
         }

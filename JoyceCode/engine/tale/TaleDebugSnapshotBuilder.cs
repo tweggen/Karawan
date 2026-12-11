@@ -80,7 +80,8 @@ public static class TaleDebugSnapshotBuilder
             Relations: manager.CopyGroupRelations(clusterIndex, gameNow),
             // S5-a (KAR-554): the scan around the player, which only the game can run (entities).
             Opportunities: opportunities,
-            OpportunitiesBySchedule: opportunitiesBySchedule);
+            OpportunitiesBySchedule: opportunitiesBySchedule,
+            Surfacing: manager.Surfacing.Current);
     }
 
 

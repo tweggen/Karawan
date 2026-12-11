@@ -67,8 +67,8 @@ public static class TaleOverlayText
 
     /**
      * TALE S5-a (KAR-554): with the NPC's opportunities as a third line, "S: request+situation" -
-     * S surfaced, L latent (S5-b's budget; until it exists everything is surfaced, as the marker
-     * shows every offer). Null or empty kinds: no third line.
+     * S surfaced, L latent (S5-b's budget, KAR-555: only the surfaced get a marker). Null or empty
+     * kinds: no third line.
      */
     public static string Format(NpcSchedule schedule, RuntimeGroup group, bool isTier2, RuntimeGroup rival, float tension,
         string opportunityKinds, bool surfaced = true)

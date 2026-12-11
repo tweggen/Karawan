@@ -1118,6 +1118,21 @@ public class TaleManager
     /// </summary>
     public StandingReading GetPlayerStanding(int clusterIndex, DateTime gameNow = default)
     {
+        var reading = _measurePlayerStanding(clusterIndex, gameNow);
+        return StandingOverride is { } level ? reading with { Level = level } : reading;
+    }
+
+
+    /// <summary>
+    /// TALE S5-b (test.player.standing): a level every standing reading reports instead of the measured
+    /// one - the dialogue props, the surfacing mix, the debug pane. A test override: never saved, and
+    /// cleared on game load. The measured level's hysteresis is kept underneath.
+    /// </summary>
+    public StandingLevel? StandingOverride { get; set; }
+
+
+    private StandingReading _measurePlayerStanding(int clusterIndex, DateTime gameNow)
+    {
         int trustVersion = PlayerTrustVersion;
         /*
          * S2: hearsay changes without a trust write (gossip) and fades with time, so a reading
@@ -1375,6 +1390,41 @@ public class TaleManager
             },
             Pressure.Active(gameNow), requestQuestRunning);
     }
+
+
+    /// <summary>TALE S5-b (KAR-555): what is surfaced around the player; in memory, chosen again after a load.</summary>
+    public SurfacingBudget Surfacing { get; } = new();
+
+
+    /// <summary>
+    /// TALE S5-b: what the budget needs beyond the scan - whether the player knows the NPC (a
+    /// Trust[-1] entry, a favour either way, or its group's standing at the connected threshold; for a
+    /// situation either side), whether a request is trust-gated, and its variety. Logical thread.
+    /// </summary>
+    public OpportunityTraits TraitsOf(Opportunity o)
+    {
+        if (o == null) return default;
+        bool known = _knowsPlayer(o.NpcId) || (o.OtherNpcId >= 0 && _knowsPlayer(o.OtherNpcId));
+        bool gated = o.Kind == OpportunityKind.Request && o.Type != null
+                     && PlayerRequests.Registry.Get(o.Type) is { IsTrustGated: true };
+        string variety = o.Kind == OpportunityKind.Request ? $"request:{o.Type}" : o.Kind.ToString();
+        return new OpportunityTraits(known, gated, variety);
+    }
+
+
+    private bool _knowsPlayer(int npcId)
+    {
+        var npc = GetSchedule(npcId);
+        if (npc == null) return false;
+        if (PlayerTrust.Knows(npc) || PlayerFavours.HasOwed(npc)) return true;
+        return npc.GroupId >= 0
+               && GetGroupStanding(npc.ClusterIndex, npc.GroupId).Standing >= StandingThresholds.ConnectedStanding;
+    }
+
+
+    /// <summary>TALE S5-b: update the budget with a scan around the player (radius ≥ SurfacingBudget.KeepRadius).</summary>
+    public SurfacingReading UpdateSurfacing(OpportunityReading scan, StandingLevel level, bool requestQuestRunning) =>
+        Surfacing.Update(scan, level, TraitsOf, requestQuestRunning);
 
 
     /// <summary>
