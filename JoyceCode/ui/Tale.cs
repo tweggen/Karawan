@@ -59,7 +59,7 @@ public class Tale : APart
                            : ""));
         if (snap.RoleCounts is { Count: > 0 } roles)
             ImGui.TextWrapped("Roles: " + string.Join(", ", roles.Select(kv => $"{kv.Key} {kv.Value}")));
-        ImGui.Text("Density near the player: (W9's counter, not there yet)");
+        _renderOpportunities(snap);
 
         bool overlay = (bool)Props.Get(OverlayProp, false);
         if (ImGui.Checkbox("Overlay above NPCs (debug.tale.overlay)", ref overlay))
@@ -67,6 +67,33 @@ public class Tale : APart
             bool value = overlay;
             _engine.QueueMainThreadAction(() => Props.Set(OverlayProp, value));
         }
+    }
+
+
+    private static string _counts(OpportunityReading r) =>
+        $"{r.Items.Count} (request {r.Count(OpportunityKind.Request)}, approach {r.Count(OpportunityKind.Approach)}, " +
+        $"situation {r.Count(OpportunityKind.Situation)}, hook {r.Count(OpportunityKind.Hook)}) on {r.NpcsNear} NPCs";
+
+
+    /*
+     * TALE S5-a (KAR-554, plan §3.6): what the player could act on within 100 m, around the
+     * entities and by schedule. Everything counts as surfaced until S5-b's budget chooses.
+     */
+    private void _renderOpportunities(TaleDebugSnapshot snap)
+    {
+        var seen = snap.Opportunities;
+        if (seen == null)
+        {
+            ImGui.Text("Opportunities near the player: (no scan)");
+            return;
+        }
+        ImGui.Text($"Opportunities within {seen.Radius:F0} m: surfaced {seen.Items.Count} / latent 0 - {_counts(seen)}");
+        if (snap.OpportunitiesBySchedule is { } bySchedule)
+            ImGui.Text($"  by schedule (street NPCs): {_counts(bySchedule)}");
+        if (seen.Items.Count == 0 || !ImGui.TreeNode($"Opportunities ({seen.Items.Count})###opportunities")) return;
+        foreach (var o in seen.Items)
+            ImGui.Text($"{o.Kind.ToString().ToLowerInvariant()} @ {o.Distance:F0} m: {o.Source}");
+        ImGui.TreePop();
     }
 
 

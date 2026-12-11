@@ -37,7 +37,7 @@ public class PlayerOfferReachPerfTests : IClassFixture<ScenarioCompilerTests.Reg
     private const int GateFromHour = 10;
 
 
-    private static PlayerRequestRegistry _shippedRequests()
+    internal static PlayerRequestRegistry _shippedRequests()
     {
         string path = Path.GetFullPath(Path.Combine(global::engine.GameRoot.PathTo("JoyceCode"), "..", "models",
             "nogame.player-requests.json"));

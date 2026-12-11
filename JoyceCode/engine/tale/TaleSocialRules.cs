@@ -340,6 +340,22 @@ public sealed class TaleSocialRules
     }
 
 
+    /// <summary>
+    /// TALE S5-a (KAR-554): where whom the society presses is recorded. Null - the default, and
+    /// always so in the DES, the orphan rules and the bake - records nothing; only the live rules
+    /// of a populated cluster get the manager's book. Written under the caller's lock (_loSocial).
+    /// </summary>
+    public PressureBook Pressure { get; set; }
+
+
+    private void _stampPressure(string storylet, ConditionalBranch? branch, NpcSchedule self, NpcSchedule other,
+        DateTime time)
+    {
+        if (Pressure == null || !PressureBook.Presses(storylet, branch)) return;
+        Pressure.Stamp(self, other, storylet, time);
+    }
+
+
     public static InterruptScope ClaimScopeOf(InteractionClaimTrigger trigger) =>
         (trigger?.InterruptScope ?? "").ToLowerInvariant() switch
         {
@@ -368,6 +384,7 @@ public sealed class TaleSocialRules
         {
             string? nextA = StoryletSelector.ApplyConditionalPostconditions(defA, schedA, schedB, Groups, out var branchA);
             _applyBranchToGroups(branchA, schedA, schedB, encounterTime);
+            _stampPressure(defA.Id, branchA, schedA, schedB, encounterTime);
             if (nextA != null)
             {
                 schedA.NextForcedStorylet = nextA;
@@ -396,6 +413,7 @@ public sealed class TaleSocialRules
         {
             string? nextB = StoryletSelector.ApplyConditionalPostconditions(defB2, schedB, schedA, Groups, out var branchB);
             _applyBranchToGroups(branchB, schedB, schedA, encounterTime);
+            _stampPressure(defB2.Id, branchB, schedB, schedA, encounterTime);
             if (nextB != null)
             {
                 schedB.NextForcedStorylet = nextB;

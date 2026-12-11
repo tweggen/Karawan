@@ -111,7 +111,9 @@ public sealed record TaleDebugSnapshot(
     IReadOnlyList<TaleDebugInterruption> Interruptions = null,
     IReadOnlyList<KeyValuePair<string, int>> RoleCounts = null,
     HearsayReading Hearsay = null,
-    IReadOnlyList<TaleDebugRelation> Relations = null)
+    IReadOnlyList<TaleDebugRelation> Relations = null,
+    OpportunityReading Opportunities = null,
+    OpportunityReading OpportunitiesBySchedule = null)
 {
     /// <summary>The inter-group matrix shows at most this many groups, the largest.</summary>
     public const int MatrixSize = 12;

@@ -90,6 +90,20 @@ public static class TestVerbs
      */
     public static float PairFirstOffset(float distanceAB) => Math.Clamp(13f - distanceAB, 1.5f, 8f);
     public const string Needs = "test.tale.needs";
+    /**
+     * KAR-554 (TALE S5-a, plan §3.6): the opportunity scan around the player as an event - over the
+     * materialised NPCs, or with code "schedule" over the NPCs their schedules put on the street.
+     * Reports Opportunities "&lt;total&gt; request &lt;a&gt; approach &lt;b&gt; situation &lt;c&gt; hook &lt;d&gt;";
+     * each item and its source is traced under debug.category.taleentity.
+     */
+    public const string Opportunities = "test.tale.opportunities";
+    public const string OpportunitiesFound = "test.tale.opportunitiesFound";
+
+    /** The code OpportunitiesFound carries for a reading. */
+    public static string OpportunityCode(engine.tale.OpportunityReading r) =>
+        $"{r.Items.Count} request {r.Count(engine.tale.OpportunityKind.Request)} " +
+        $"approach {r.Count(engine.tale.OpportunityKind.Approach)} " +
+        $"situation {r.Count(engine.tale.OpportunityKind.Situation)} hook {r.Count(engine.tale.OpportunityKind.Hook)}";
 
     /** "x,y,z" with invariant decimals; null when malformed. */
     public static Vector3? ParseVector(string code)

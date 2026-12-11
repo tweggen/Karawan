@@ -665,6 +665,10 @@ public class TaleModule : AModule
 
         Trace(_dcMetrics, $"Density within {radius:F0} m of the player at {gameNow:HH:mm}: " +
                           $"schedules {bySchedule}, entities {byEntity}.");
+        // S5-a (KAR-554, plan §7): the opportunities, both ways, beside the density they sit on.
+        Trace(_dcMetrics, $"Opportunities near the player at {gameNow:HH:mm}: entities " +
+                          $"{OpportunityProbe.NearPlayer(_engine, false).ToLogLine()}; schedules " +
+                          $"{OpportunityProbe.NearPlayer(_engine, true).ToLogLine()}.");
     }
 
 
@@ -764,7 +768,9 @@ public class TaleModule : AModule
         try
         {
             _debugState.Latest = TaleDebugSnapshotBuilder.Build(
-                _taleManager, clusterIndex, gameNow, playerPos, npcId, clusterIndex == playersCluster);
+                _taleManager, clusterIndex, gameNow, playerPos, npcId, clusterIndex == playersCluster,
+                OpportunityProbe.NearPlayer(_engine, bySchedule: false),
+                OpportunityProbe.NearPlayer(_engine, bySchedule: true));
         }
         catch (InvalidOperationException)
         {
@@ -816,7 +822,7 @@ public class TaleModule : AModule
         float rangeSq = RacketRules.OfferRange * RacketRules.OfferRange;
         bool canPay = gameState.Cash >= RacketRules.Fee;
         // T4 (KAR-548): racket statuses and group types, once per group per tick.
-        var racket = new Dictionary<(int, int), RacketStatus>();
+        var racket = new Dictionary<(int, int), RacketStatus?>();
         var entities = new List<DefaultEcs.Entity>();
         var candidates = new List<ApproachCandidate>();
         foreach (var e in _engine.GetEcsWorld().GetEntities()
@@ -829,29 +835,11 @@ public class TaleModule : AModule
             if (dSq > rangeSq) continue;
             int id = e.Get<engine.tale.components.TaleNpcId>().NpcId;
             var npc = _taleManager.GetSchedule(id);
-            if (npc == null || _taleManager.Confrontations.InCooldown(id, gameNow)) continue;
+            if (npc == null) continue;
             var role = roles.Get(npc.Role ?? "");
             bool fighter = role?.FightsBack == true;
-            var code = ApproachCode.None;
-            if (ConfrontationRules.HoldsGrudge(npc, role)) code = ApproachCode.Grudge;
-            else if (npc.GroupId >= 0)
-            {
-                var key = (npc.ClusterIndex, npc.GroupId);
-                if (!racket.TryGetValue(key, out var status))
-                {
-                    status = _taleManager.GetGroup(npc.ClusterIndex, npc.GroupId)?.Type == "criminal"
-                        ? _taleManager.GetGroupRacket(npc.ClusterIndex, npc.GroupId, gameNow)
-                        : (RacketStatus)(-1);   // not a gang: no racket
-                    racket[key] = status;
-                }
-                if ((int)status < 0) { }
-                else if (ConfrontationRules.EnforcesRacket(npc, role, status)
-                         && !_taleManager.Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, gameNow))
-                    code = ApproachCode.Racket;
-                else if (canPay && (RacketRules.OfferDue(status) || status == RacketStatus.Refused)
-                         && !_taleManager.Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, gameNow))
-                    code = ApproachCode.Offer;
-            }
+            // The rule is shared with S5-a's opportunity scan (KAR-554).
+            var code = _taleManager.ApproachCodeOf(npc, role, gameNow, canPay, racket);
             if (code == ApproachCode.None) continue;
             candidates.Add(new ApproachCandidate(entities.Count, dSq, code, fighter));
             entities.Add(e);

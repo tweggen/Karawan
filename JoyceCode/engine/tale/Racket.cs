@@ -99,6 +99,28 @@ public sealed class RacketBook
 public enum ApproachCode { None = 0, Grudge = 1, Racket = 2, Offer = 3 }
 
 
+/// <summary>
+/// Why the approach driver would send one NPC to the player, pure (KAR-548's driver, pulled out for
+/// S5-a's scan, KAR-554, so the driver and the scan cannot disagree). Distance, the cooldown and the
+/// driver's own gates (on foot, no conversation, fight or walk-up) are the caller's.
+/// </summary>
+public static class ApproachRules
+{
+    /// <param name="groupRacket">The racket status of the NPC's group; null when it is in no criminal group.</param>
+    public static ApproachCode CodeOf(NpcSchedule npc, RoleDefinition role, RacketStatus? groupRacket,
+        bool enforcedToday, bool approachedToday, bool canPay)
+    {
+        if (npc == null) return ApproachCode.None;
+        if (ConfrontationRules.HoldsGrudge(npc, role)) return ApproachCode.Grudge;
+        if (npc.GroupId < 0 || groupRacket is not { } status) return ApproachCode.None;
+        if (ConfrontationRules.EnforcesRacket(npc, role, status) && !enforcedToday) return ApproachCode.Racket;
+        if (canPay && (RacketRules.OfferDue(status) || status == RacketStatus.Refused) && !approachedToday)
+            return ApproachCode.Offer;
+        return ApproachCode.None;
+    }
+}
+
+
 /// <summary>One NPC the driver could send: how far, why, and whether its role fights.</summary>
 public readonly record struct ApproachCandidate(int Index, float DistanceSq, ApproachCode Code, bool Fighter);
 
