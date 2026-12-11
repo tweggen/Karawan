@@ -111,6 +111,7 @@ public class WalkUpBehavior : ABehavior
                 {
                     if (!_sight.Check(_position, player, dt) && _sight.BlockedFor >= 1f)
                     {
+                        Trace(_dc, $"NPC {_npcId} walk-up loses sight of the player {distance:F1} m away: {_sight.Blocker}.");
                         _part.BreakOff(ConfrontEvents.ReasonBlocked);
                         return;
                     }

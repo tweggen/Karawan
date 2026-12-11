@@ -127,7 +127,7 @@ public class TaleConversationBehavior : ANearbyBehavior
              */
             if (CitizenCollisionRouter.IsWeapon(other))
                 _cancelIfConversing(PlayerAction.None, "hit");
-            else if (CitizenCollisionRouter.IsVehicle(other))
+            else if (CitizenCollisionRouter.KnocksOver(other))
                 _cancelIfConversing(PlayerAction.None, "crash");
         }
 

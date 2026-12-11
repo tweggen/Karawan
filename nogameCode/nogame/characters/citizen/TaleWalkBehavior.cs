@@ -175,7 +175,7 @@ public class TaleWalkBehavior : ANearbyBehavior
             {
                 if (!TaleNarrationBindings.EndByViolence(_npcId, PlayerAction.None, "hit")) _cancelConversation("hit");
             }
-            else if (CitizenCollisionRouter.IsVehicle(other))
+            else if (CitizenCollisionRouter.KnocksOver(other))
             {
                 if (!TaleNarrationBindings.EndByViolence(_npcId, PlayerAction.None, "crash")) _cancelConversation("crash");
             }

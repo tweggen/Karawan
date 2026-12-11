@@ -129,6 +129,30 @@ public class PlayerActionPipelineTests
     }
 
 
+    /*
+     * KAR-560: only what is a run-over by speed knocks an NPC over; the parked or creeping ship
+     * (measured at about 1 m/s) touches, and an NPC car always crashes into it, at any speed of
+     * the player's ship.
+     */
+    [Theory]
+    [InlineData(CollisionProperties.Layers.PlayerVehicle, 12f, true)]
+    [InlineData(CollisionProperties.Layers.PlayerVehicle, 4f, true)]
+    [InlineData(CollisionProperties.Layers.PlayerVehicle, 3.9f, false)]
+    [InlineData(CollisionProperties.Layers.PlayerVehicle, 1f, false)]
+    [InlineData(CollisionProperties.Layers.PlayerVehicle, 0f, false)]
+    [InlineData(CollisionProperties.Layers.NpcVehicle, 0f, true)]
+    [InlineData(CollisionProperties.Layers.NpcVehicle, 30f, true)]
+    [InlineData(CollisionProperties.Layers.PlayerMelee, 30f, false)]
+    [InlineData(CollisionProperties.Layers.PlayerCharacter, 30f, false)]
+    public void KnocksOver_OnlyACarOrAShipAtRunOverSpeed(CollisionProperties.Layers layers, float speed, bool expected)
+    {
+        Assert.Equal(expected, PlayerActionClassifier.KnocksOver(layers, speed));
+        // A knock-over by the player's ship is always a run-over the NPC reports, and the other way round.
+        if ((layers & CollisionProperties.Layers.PlayerVehicle) != 0)
+            Assert.Equal(expected, PlayerActionClassifier.Attribute(layers, speed) == PlayerAction.RunOver);
+    }
+
+
     [Fact]
     public void NoneAction_ReportsNothing()
     {

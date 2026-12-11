@@ -833,6 +833,8 @@ public class TestVerbsModule : AModule
 
     private Entity _approached;
 
+    private static readonly Dc _dcVerbs = Dc.TaleEntity;
+
     private void _onPunch(string code)
     {
         Entity target = _approached;
@@ -862,7 +864,9 @@ public class TestVerbsModule : AModule
         Action<engine.news.Event> onLogicalHit = ev => { if (npcPrefix != null && ev.Code?.StartsWith(npcPrefix) == true) ++hits; };
         I.Get<engine.news.SubscriptionManager>().Subscribe(nogame.characters.citizen.ConfrontEvents.Hit, onLogicalHit);
         if (hitPath != null) I.Get<engine.news.SubscriptionManager>().Subscribe(hitPath, onHit);
-        int tries = 0;
+        int tries = 0, thrown = 0;
+        Action<engine.news.Event> onThrown = _ => ++thrown;
+        I.Get<engine.news.SubscriptionManager>().Subscribe(nogame.characters.citizen.ConfrontEvents.PlayerPunch, onThrown);
         void punchOnce()
         {
             ++tries;
@@ -876,9 +880,26 @@ public class TestVerbsModule : AModule
                     // was reported (under load it can come after this window).
                     bool fightStarted = !fightingBefore && targetId >= 0
                         && I.TryGet<TaleManager>()?.Confrontations.IsActive(targetId) == true;
+                    // KAR-560: a punch that registers nothing says why - not thrown, out of reach, or turned away.
+                    if (DebugFilter.Is(_dcVerbs))
+                    {
+                        var p = _engine.Player.Value;
+                        string geo = "no target";
+                        if (p.IsAlive && target.IsAlive && p.Has<Transform3ToWorld>() && target.Has<Transform3ToWorld>())
+                        {
+                            var pm = p.Get<Transform3ToWorld>().Matrix;
+                            var d = (target.Get<Transform3ToWorld>().Matrix.Translation - pm.Translation) with { Y = 0f };
+                            var fwd = -new Vector3(pm.M31, 0f, pm.M33);
+                            float cos = d.LengthSquared() > 1e-6f && fwd.LengthSquared() > 1e-6f
+                                ? Vector3.Dot(Vector3.Normalize(d), Vector3.Normalize(fwd)) : float.NaN;
+                            geo = $"distance {d.Length():F2} m, facing cos {cos:F2}";
+                        }
+                        Trace(_dcVerbs, $"TestVerbsModule: {Punch} try {tries}: {thrown} punch(es) thrown, {hits} hit(s), fight started {fightStarted}; {geo}.");
+                    }
                     if (hits == 0 && !fightStarted && tries < PunchTries && hitPath != null) { punchOnce(); return; }
                     if (hitPath != null) I.Get<engine.news.SubscriptionManager>().Unsubscribe(hitPath, onHit);
                     I.Get<engine.news.SubscriptionManager>().Unsubscribe(nogame.characters.citizen.ConfrontEvents.Hit, onLogicalHit);
+                    I.Get<engine.news.SubscriptionManager>().Unsubscribe(nogame.characters.citizen.ConfrontEvents.PlayerPunch, onThrown);
                     _push(Punched, hits.ToString());
                 });
             });
