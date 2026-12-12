@@ -187,7 +187,7 @@ the rival's group; "some people" when an aggressor has none). All are reset to e
 | `need.desperation` | `{ "min": … }` on the computed desperation (hunger, wealth, anger, health) |
 | `gate.trust_min`, `gate.group_standing_min` | (`trust_gated`) the NPC asks only if it trusts the player that much, or its group's standing is that high |
 | `quest` | the quest kind (`delivery`, `lift`) |
-| `pickup.location` | a SpatialModel location type searched from the requester's home (food shops are `social_venue`), `requester` (where it stands), or (`take_sides`) `rival_hangout` |
+| `pickup.location` | a SpatialModel location type searched from the requester's home (food shops are `social_venue`), `requester` (where it stands), or (`take_sides`) `rival_hangout` or `rival_member` (a fight's target, followed) |
 | `pickup.shop_type`, `pickup.phrase` | shop type filter; how the NPC names the place |
 | `deliver_to` | `home`, or `hangout_or_bar`: the group's hangout, else the nearest "Drink" social venue, at least `deliver_min_distance` (150 m) from the pickup; (`take_sides`) `rival_hangout` or `own_hangout`, as far |
 | `deadline_game_minutes` | after acceptance |
@@ -203,7 +203,9 @@ S5-e: `side_pay` (take-sides, trust ≥ 0.3 or group standing ≥ 0.15, 60 cash 
 game day). S5-e2: `side_drive` (drifters: a lift to the rival's hangout, 90 min, `help`, the same war effects,
 then the raider raids - `raid_rival`; seen at the drop-off, the deed is out) and `side_inform` (any
 role: a look at the rival's hangout, then the own group's, 120 min, `help`, war effects, a raid if
-the role has it). S5-e1b: paying (or any take-sides favour) leaves a secret with the group (`player_fact.sided_day` on the asker);
+the role has it). S5-e3: `side_fight` (any role: teach a named rival member a lesson - a punch or a
+fight won - within 180 min; `help`, the rival fear +0.05; props `npc.offer.target_name`,
+`npc.offer.target_place`; a target that is gone lapses the quest without outcome). S5-e1b: paying (or any take-sides favour) leaves a secret with the group (`player_fact.sided_day` on the asker);
 it leaks to the rival when members of the two meet at war (`LeakChance` 0.5, within 7 days), and
 then every rival member who knows the player gets `sided_against_us` (−0.25, anger +0.1, fact
 `sided_against_us`, 1440 min; heard as `takes_sides`; a grudge while trust < 0.30). New

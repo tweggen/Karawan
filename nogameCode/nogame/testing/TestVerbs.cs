@@ -177,6 +177,8 @@ public static class TestVerbs
     /** KAR-564: the rival's hangout is at least this far from the asker (metres; a drive needs 150). */
     public const float WarHangoutDistance = 200f;
     public const string LastRivalSelector = "rival";
+    /** KAR-565: the selector for the NPC the running request quest follows (a fight's target). test.player.punch takes it too. */
+    public const string FightTargetSelector = "target";
     /** KAR-563: "&lt;selector&gt; &lt;type&gt;" - the take-sides ask the NPC makes, when it can (a test override). Reports SideIs "&lt;npc&gt;:&lt;type&gt;". */
     public const string Side = "test.tale.side";
     public const string SideIs = "test.tale.sideIs";

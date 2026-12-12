@@ -2307,6 +2307,38 @@ public class TaleManager
     }
 
 
+    /// <summary>
+    /// TALE S5-e3 (KAR-565, plan §11.2): whom <paramref name="asker"/> wants taught a lesson - a member of
+    /// <paramref name="rivalGroupId"/> with a schedule, not held: one the player knows first (a name the
+    /// player has met, §3.5d), then the one the asker trusts least (no entry counts 0), then the lower id.
+    /// </summary>
+    public NpcSchedule SideTargetOf(NpcSchedule asker, int rivalGroupId)
+    {
+        var group = GetGroup(asker?.ClusterIndex ?? -1, rivalGroupId);
+        if (group == null) return null;
+        NpcSchedule best = null;
+        foreach (int id in group.MemberIds.ToList())
+        {
+            if (!_schedules.TryGetValue(id, out var m) || IsHeldByPlayer(id)) continue;
+            if (best == null || SideRules.TargetBefore(m, best, asker)) best = m;
+        }
+        return best;
+    }
+
+
+    /// <summary>
+    /// TALE S5-e3: (npc, interaction id) after the player's interaction applied to it - a punch, a fight
+    /// won. Raised by PlayerInteractions.Apply on the logical thread.
+    /// </summary>
+    public event Action<int, string> PlayerInteracted;
+
+    internal void RaisePlayerInteracted(int npcId, string interactionId)
+    {
+        try { PlayerInteracted?.Invoke(npcId, interactionId); }
+        catch (Exception e) { Warning(_dc, $"S5-e: a PlayerInteracted handler failed: {e.Message}"); }
+    }
+
+
     /// <summary>S5-e1b: the chance a secret leaks per encounter with a rival member (SideRules.LeakChance; tunable, tests).</summary>
     public float LeakChance { get; set; } = SideRules.LeakChance;
 

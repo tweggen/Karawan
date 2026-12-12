@@ -86,6 +86,7 @@ public class PlayerInteractions
 
         Trace(_dc, $"player {interactionId} on npc={npcId}: trust {result.TrustBefore:F3} -> {result.TrustAfter:F3} "
                    + $"(scale {scale:F3}, cash {cashPaid:F0})");
+        _manager.RaisePlayerInteracted(npcId, interactionId);   // S5-e3: a fight's target taught its lesson
         return result;
     }
 

@@ -94,6 +94,24 @@ public static class SideRules
     }
 
 
+    /// <summary>S5-e3: the interactions that teach a fight's target its lesson: a punch, a fight the player won.</summary>
+    public static bool TeachesALesson(string interactionId) => interactionId is "assault" or "lost_to_player";
+
+
+    /// <summary>
+    /// S5-e3: does <paramref name="a"/> come before <paramref name="b"/> as <paramref name="asker"/>'s
+    /// target? Known to the player first, then less trusted by the asker, then the lower id.
+    /// </summary>
+    public static bool TargetBefore(NpcSchedule a, NpcSchedule b, NpcSchedule asker)
+    {
+        if (a.IsKnownToPlayer != b.IsKnownToPlayer) return a.IsKnownToPlayer;
+        float ta = asker?.Trust != null && asker.Trust.TryGetValue(a.NpcId, out var x) ? x : 0f;
+        float tb = asker?.Trust != null && asker.Trust.TryGetValue(b.NpcId, out var y) ? y : 0f;
+        if (ta != tb) return ta < tb;
+        return a.NpcId < b.NpcId;
+    }
+
+
     /// <summary>
     /// Whether B gives the player something to lose: its standing with the player is at least
     /// <see cref="RivalStandingMin"/> and somebody in it knows the player.
