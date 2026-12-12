@@ -117,7 +117,8 @@ public class TestVerbsTests
                 global::nogame.characters.citizen.ConfrontEvents.WalkUpStarted,
                 global::nogame.characters.citizen.ConfrontEvents.WalkUpTalking,
                 global::nogame.characters.citizen.ConfrontEvents.WalkUpEnded,
-                global::nogame.characters.citizen.ConfrontEvents.Paid })
+                global::nogame.characters.citizen.ConfrontEvents.Paid,
+                global::nogame.characters.citizen.ConfrontEvents.SidePaid })
             .ToList();
         Assert.True(types.Count >= 22);
         foreach (var a in types)

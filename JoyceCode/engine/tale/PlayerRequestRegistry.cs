@@ -47,6 +47,18 @@ public class PlayerRequestDefinition
     public PlayerRequestGate Gate { get; set; }
 
     public bool IsTrustGated => string.Equals(Kind, "trust_gated", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>S5-e (KAR-558): the player is asked to take sides between two groups at war.</summary>
+    public bool IsTakeSides => string.Equals(Kind, SideRules.Kind, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// S5-e: asked only of a player the NPC trusts - a trust-gated request or a take-sides ask. What
+    /// the surfacing budget, the walk-up, the marker colour and a decline's refused favour read.
+    /// </summary>
+    public bool IsGated => IsTrustGated || IsTakeSides;
+
+    /// <summary>S5-e: the cash a quest-less ask (side_pay) asks of the player; 0 for every other type.</summary>
+    public int Amount { get; set; }
 }
 
 
@@ -101,6 +113,15 @@ public class PlayerRequestOutcome
 
     /// <summary>Records a done favour on the requester (player_fact.favour_done).</summary>
     public bool Favour { get; set; }
+
+    /// <summary>S5-e: added to every member of the rival group B (clamped to [0, 1]) - it tips the war.</summary>
+    [JsonPropertyName("rival_properties")] public Dictionary<string, float> RivalProperties { get; set; }
+
+    /// <summary>S5-e: added to every member of the asker's own group A.</summary>
+    [JsonPropertyName("own_properties")] public Dictionary<string, float> OwnProperties { get; set; }
+
+    /// <summary>S5-e: added to the tension between A and B (the war goes on).</summary>
+    public float Tension { get; set; }
 }
 
 

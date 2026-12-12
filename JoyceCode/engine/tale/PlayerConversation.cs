@@ -40,7 +40,7 @@ public static class PlayerConversation
     public const string ChatInteraction = "chat";
 
     /// <summary>Interactions tale.pay accepts.</summary>
-    public static readonly IReadOnlySet<string> PaymentInteractions = new HashSet<string> { "pay", "bribe", "protection" };   // protection: S4b T4
+    public static readonly IReadOnlySet<string> PaymentInteractions = new HashSet<string> { "pay", "bribe", "protection", SideRules.PayInteraction };   // protection: S4b T4; fund_war: S5-e
 
 
     /// <summary>

@@ -203,6 +203,22 @@
       }
     },
     {
+      "id": "fund_war",
+      "displayName": "Funding a group's fight (player, TALE S5-e)",
+      "trustDelta": 0.2,
+      "category": "positive",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": 0.2,
+        "targetFact": "funded_war",
+        "cooldownMinutes": 1440,
+        "repeatScale": 0.0,
+        "wealthPerCash": 0.002
+      }
+    },
+    {
       "id": "bribe",
       "displayName": "Bribe (player)",
       "trustDelta": 0.04,

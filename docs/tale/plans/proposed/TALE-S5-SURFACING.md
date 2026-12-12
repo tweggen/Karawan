@@ -4,7 +4,7 @@
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
 > **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 open; **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`) · **Written:** 2026-12-08 · Line references are from
+> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a built** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects) · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,
@@ -360,7 +360,7 @@ hidden indoors. Two consequences:
 | **S5-b** budget (KAR-555) | the budget and choice (§3.2), the standing mix (§3.3), markers on the surfaced set only, `test.player.standing` | xUnit: never a new surfacing while ≥ N; the choice order; a player standing still sees no surfacing change for at least 10 game minutes unless an opportunity ends. Perf: ≥ 1 surfaced within 100 m at ≥ 75 % of street points 10-20 h (S3 D7's gate kept) and the latent share printed |
 | **S5-c** walk-up (KAR-556) | `RequestOfferPurpose`, the `Ask` candidate and chooser branch, the rate book, `test.tale.know`; a game script: `test.player.standing recognised`, then `test.tale.know` and `test.tale.need` on one NPC, the player arrives on foot (KAR-538), the NPC walks up with its request, the player accepts | game script green in CI |
 | **S5-d** hooks and rumours (KAR-557) | `NpcNames` and `npc.name` with the introduction line (§3.5d), H1-H3, `PlacePhrase` and its table, rumour props and lines, the `hook` kind in the scan, `test.tale.pressure` | xUnit: names deterministic per seed and fitting the model's prefix, per hook (H3 with declared groups), `PlacePhrase`; a game script: `test.tale.know` on a subject, `test.tale.pressure <subject> tell <speaker>`, `test.tale.talkTo npc:<speaker>`, the rumour line is heard |
-| **S5-e** (D5, KAR-558) | a "take sides" request when two groups the player has standing with are at war | after owner D5 |
+| **S5-e** (D5, KAR-558) | taking sides (§11): e1a the ask and pay, e1b the secret, e2 drive and inform, e3 fight | §11.8 |
 
 S5-a first. Its numbers on the baked city may move N (D1) before S5-b starts.
 
@@ -376,9 +376,11 @@ Taken on 2026-12-09:
 - **D4 naming: TALE NPCs get generated names**, not the recommended role/place/group description.
   See §3.5d. The place phrase is still needed.
 
-Open:
-- **D5 taking sides.** S4 deferred "the player is asked to take sides" to S5. *Recommended:* after
-  S5-a…d, as S5-e, once rumours and approaches are playable.
+Taken on 2026-12-12:
+- **D5 taking sides: now, as S5-e** (§11). Asks of all four kinds: deliver or drive, fight a
+  named member of the rival, tell where the rival's people are, pay. Only an Entangled player is
+  asked. The cost with the other group comes **only if it finds out**. Helping one side **tips
+  the war**: it weakens the other group, not just moves the player's standing.
 
 ## 6. Verification
 
@@ -443,3 +445,237 @@ per WP.
 - **Round 3 (Fable, 2026-12-08): GREEN.** All round-2 fixes verified. Two notes worked in: the book
   is an optional sink set only on the live rules, since the DES and the orphan rules call the same
   method (§3.1); `test.tale.know` counts from first contact for a stranger (§3.6).
+
+- **Round 5 (Fable, 2026-12-12, §11 only): YELLOW.** Worked in: the fear exit is
+  `leave_group_at_war`, and `make_peace` is a second exit (§11.4); a trust drop alone makes no
+  grudge (`HoldsGrudge` needs a hit), so that consequence is an open point (§11.9); the fight
+  marker reads the entity, not `GetWorldPosition` (the door) (§11.6); `side_pay` is a quest-less
+  branch with its own event, and `fund_war` joins `PaymentInteractions` (§11.2); `take_sides`
+  counts as gated everywhere `IsTrustGated` is read, and only Entangled surfaces it (§11.1); the
+  raid interrupt goes through a new `TaleManager.InterruptNpc`, set before the release, and "may"
+  play out (§11.4); the leak check sits in `TickLiveSocial`'s loop, which has the groups (§11.5);
+  the quest saves B's id (§11.3); a fight is seen by B's members present, as any punch is
+  (§11.5); the fight's target prefers someone the player knows (§11.2); S5-e1 split in two, the
+  Perf leak test stamps its own secret (§11.8).
+- **Round 6 (Fable, 2026-12-12, §11 only): GREEN.** All thirteen fixes verified. Four corrections
+  worked in: the socialite and authority scripts get the offer nodes too (§11.2); `takes_sides`
+  goes into `HeardFacts` as well (§11.5); a *lapsed* ending for a fight whose target is gone
+  (§11.6); `HasRivalGroup` beside the id (§11.3). The drop-off witness is a full finding out, and
+  `tale.side.paid` reads the current offer (§11.2, §11.5).
+
+## 11. S5-e: taking sides (KAR-558)
+
+> Owner D5, 2026-12-12 (§5). Line references are from `origin/master` at `415541c1`.
+
+Two groups at war, and the player stands well with both. A member of one asks the player to act
+against the other. The player can say no, do it openly, or do it and hope the other side never
+hears. Nothing here is a storyline: the ask, its cost and its effect on the war are all read from
+and written into TALE state that exists already (groups, relations, trust, facts, gossip).
+
+### 11.1 Who asks, and when
+
+An NPC asks the player to take sides when all of these hold:
+- **The player is Entangled** in the cluster (`player.standing`, or `StandingOverride`). Owner D5:
+  only then. Entangled needs favours in two directions and two rival groups to enter, one of each
+  to stay (`PlayerStandingLevel.cs:171-173`); the gates below are checked on their own, not
+  inferred from the level.
+- **Its group A has a rival B** (`GroupRelations` tension ≥ 0.5, the S4 definition of "at war").
+  If A has several, B is `TopRival` (`GroupRelations.cs:87`).
+- **The player has something to lose with B:** B's standing is at least
+  `ConnectedStayStanding` (0.10) and **positive** (`Measure` counts |standing|, so a feared player
+  can be Entangled too; a dilemma needs B to like the player).
+- **The asker passes S3's trust gate** (trust ≥ 0.3, or A's standing ≥ 0.15; `PassesGate`,
+  `PlayerRequests.cs:193`).
+- **A has not asked today:** once the player accepts or declines one take-sides ask from A, no
+  other member of A asks until the next game day. Kept in memory (`SideBook`, like `RacketBook`);
+  a reload resets it. B's members may still ask the opposite: that is the dilemma.
+
+Both directions are symmetric: a member of B can ask the player to act against A under the same
+rules.
+
+**The kind is gated everywhere.** `PlayerRequestDefinition.IsTrustGated` reads only
+`trust_gated` (`PlayerRequestRegistry.cs:49`), and it decides the surfacing budget's
+`Allowed`/`MixRank` (`SurfacingBudget.cs:97-115`), `TaleManager.TraitsOf` (`:1423`),
+`WalkUpAsk.MayAsk` (`:84`), the marker colour (`RequestMarkerModule.cs:46`) and the decline's
+`favour_refused` (`PlayerRequests.cs:330-335`). It becomes `IsGated`, true for `trust_gated` and
+`take_sides`, at every one of those readers; `SurfacingBudget.Allowed` adds "Entangled or above"
+for `take_sides`. So a take-sides ask is surfaced and walked up with only at Entangled (§3.3), is
+red, and its decline is a refused favour.
+
+**`FindOffer` and `Accept`.** The rules above cannot be said in `HasNeed`, and `FindOffer` takes
+the first type that fits. A take-sides branch runs **before** the loop, in both `FindOffer` and
+`Accept` (which re-checks the offer, `PlayerRequests.cs:271`): it checks §11.1, picks the ask
+(§11.2) and builds the offer; failing that, the loop runs as today. The four types are skipped
+inside the loop.
+
+### 11.2 The four asks
+
+Four new request types in `models/nogame.player-requests.json`, `"kind": "take_sides"`. Each
+reuses what exists where it can.
+
+| type | the NPC says | how it is done | done when |
+|---|---|---|---|
+| `side_drive` | "Get me to the Syndicate's bar." | the **lift** quest (S3), to B's hangout (`deliver_to: "rival_hangout"`, ≥ 150 m) | the passenger is dropped there |
+| `side_inform` | "Have a look at their place and tell me who's there." | the **delivery** quest (S3): pickup is B's hangout ("their place"), delivery is A's hangout | the player reaches A's hangout after B's |
+| `side_fight` | "Teach Mara Okafor a lesson. She's at the bar a few streets north." | a new quest phase that follows one NPC (§11.6) | the player hits that NPC (`assault`) or beats it (`lost_to_player`) |
+| `side_pay` | "We need 60 for this. You in?" | in the conversation, no quest | the player pays |
+
+- **Who asks what.** `side_drive` only from a role that raids (`raid_rival`'s roles: drifter),
+  because the passenger raids on arrival (§11.4). `side_inform` and `side_drive` need B to have a
+  hangout. `side_fight` needs a B member with a schedule in the cluster that is not held. Among
+  the asks the NPC can make, one is chosen per (NPC, game day) by a stable hash, so it does not
+  change between two conversations on the same day and varies across days.
+- **Order among offers.** The take-sides branch runs first: an NPC who could ask either a
+  take-sides favour or a food delivery asks the former.
+- **`side_pay` has no quest.** Its offer has no pickup and no destination. Accepting it is not
+  `tale.request.accept` (that always starts a request quest, `TaleModule.cs:444-466`) but one new
+  event, `tale.side.pay`: its handler takes the cash through `PlayerConversation.Pay` with
+  `fund_war`, and only if that succeeded applies §11.3's success and §11.4's effects
+  (`PlayerRequests.CompleteTakeSides`) and, from S5-e1b, stamps the secret. One event, so the
+  effects never follow a payment that did not happen. It credits the asker and B from
+  `TaleNarrationBindings.CurrentOffer`, not from the session alone, and reports `tale.side.paid`.
+  *(As built, S5-e1a: the review's two events became one.)* `fund_war` joins
+  `PlayerConversation.PaymentInteractions` (`PlayerConversation.cs:43`). The paying choice is
+  shown only when `player.cash` ≥ the amount; otherwise the player can only say "I don't have
+  it", which is not a decline (no cooldown, no penalty).
+- **The fight's target** is a member of B the player knows (`IsKnownToPlayer`), the one the asker
+  trusts least (ties: lower id). If the player knows none, the asker names the least trusted by
+  role and place ("their bouncer, at the bar a few streets north"), so a name is only ever one
+  the player has met (§3.5d). The place comes from `PlacePhrase`.
+- **Pool requests.** `Accept` emits a pool request claimed by the player when the NPC has none
+  (`PlayerRequests.cs:276-280`). For the quest asks that stays: no role can fulfil a `side_*`
+  request (`_capableRoles`, `TaleManager.cs:2135-2145`), so it resolves nothing abstractly.
+
+New props for the dialogue: `npc.offer.rival_name`, `npc.offer.target_name`,
+`npc.offer.target_place`, `npc.offer.amount`. Offer nodes `offer_side_drive/inform/fight/pay` in
+`tale.generic.json`, `tale.tag.routine.json` and the five role scripts with their own `entry`
+(drifter, merchant, worker, socialite, authority; the last two have no offer nodes yet, as S5-d
+put `rumour_war` into all of them), beside the existing offer nodes.
+
+### 11.3 What it brings, and refusing
+
+Helping is a favour to the asker, as S3's trust-gated help is:
+- **Success:** `help` on the asker (+0.4, the S3 value), `favour_done`, and A's standing moves
+  with it (S1-e). `side_pay` applies `fund_war` instead (+0.2 trust, `wealthPerCash` like `pay`),
+  since money is not playing time (rule fd7d32f8). `fund_war` is not a bribe and not in
+  `PlayerGossip._factMap`: it is not retold.
+- **Failure** (deadline, given up): `let_down`, as S3.
+- **Declining:** `refused_me` and `favour_refused`, as S3's trust-gated decline. B never learns of
+  a refusal.
+- **B is fixed at the ask.** `PlayerRequest` and `RequestQuestData` gain `RivalGroupId`
+  (additive in the saved JSON, as `HasPoolRequest`/`PoolRequestId` are, `RequestQuestData.cs:18-19`:
+`HasRivalGroup` plus the id, so a missing value is never read as group 0; an older save has none
+and applies no war effects). At success the
+  war effects (§11.4) apply only if that group still exists. If it dissolved or made peace
+  meanwhile, the asker still gets its favour; B gets nothing.
+
+### 11.4 It tips the war
+
+On success, before any finding out. All property writes go through one helper
+(`TaleManager.ApplyGroupProperties`, under `_loSocial`, clamped); none writes trust.
+- **B is weakened.** Every member of B gets `fear` +0.1 (`side_fight`: +0.05 for the group; the
+  target gets the punch's own +0.25). Group fear opens two exits from a war:
+  `leave_group_at_war` (`group_aims.json`: in a group, `group.fear_mean` ≥ 0.2,
+  `group.tension_max` ≥ 0.5; the member leaves), and `make_peace` (`fear_mean` ≥ 0.15 with
+  `anger_mean` ≤ 0.45). A group that loses members can drop below what detection keeps, and its
+  war ends with it; or the two make peace. Either way the player's help moves the war toward an
+  end, by S4's own rules.
+- **A is emboldened.** Every member of A gets `fear` −0.05.
+- **The war goes on:** A–B tension +0.1 (`GroupRelations.Grow`).
+- **`side_drive`: the raid.** A new `TaleManager.InterruptNpc(npcId, storylet, at, locationId)`
+  sets the interrupt and raises `OnInterruptSet` (a bare `ArcStack.SetInterrupt` raises nothing,
+  `TaleManager.cs:449`). It is called **before** `PassengerHandover` releases the NPC
+  (`PassengerHandover.cs:60-62`; the release sets `CurrentEnd = now`, `TaleManager.cs:636-637`),
+  so the next storylet is `raid_rival` at B's hangout. Its `postconditions_if`
+  (`target_group: rival`) fire only on a live encounter with a member of B during the 40-minute
+  raid (`TaleSocialRules.cs:373-396`), so the raid **may** play out on B; the fear above does not
+  depend on it.
+- **`side_inform`: A raids next.** The asker gets `raid_rival` the same way, if its role has it.
+
+These values live with each type in the JSON (`on_success.rival_properties`,
+`own_properties`, `tension`, `asker_interrupt`), not in code.
+
+### 11.5 Finding out (owner: the cost only if B finds out)
+
+**The secret.** A successful ask stamps `player_fact.sided_day` (the game day, as `targetDayFact`
+does, `PlayerInteractions.cs:83`) on the asker. That is saved with its properties, like every
+player fact, so a secret survives a reload.
+
+**How B finds out:**
+1. **Gossip.** When the asker meets a member of a group at war with its own (tension ≥ 0.5) in a
+   live encounter, within `LeakDays` (7) of the deed, the deed leaks with `LeakChance` (start
+   0.3). The check sits in `TickLiveSocial`'s encounter loop beside the `_gossip` call
+   (`TaleManager.cs:2035-2044`), which holds `live.Lock` and `_loSocial` and has the groups and
+   relations. It draws from the pair's seeded source only when the asker holds a secret, so
+   `Exchange`'s draws shift only for secret holders. The DES and the bake have no player facts and
+   draw nothing. Closest-ties telling (KAR-499) does not leak: ties across a war are what it would
+   need, and they are rare.
+2. **Seen at it.** `side_drive` only: at drop-off, a member of B within 25 m with line of sight
+   (`WitnessSelector`) sees who brought the raider. That is B finding out: the full cost below.
+
+**A fight is seen, as any punch is.** `assault` has its witness block (25 m, `saw_assault`), and
+`hit_me`/`saw_assault` travel as `hurt_someone` (`PlayerGossip.cs:22-31`). So a fight at B's bar
+costs the player with the victim and with B's members who watch, at once, as any assault does.
+What they do not learn is **who sent the player**: the group-wide `sided_against_us` comes only
+through the leak. A fight is therefore never free with B; drive, inform and pay can be.
+
+**What it costs.** Once B finds out, every member of B who knows the player gets a new
+interaction `sided_against_us` (trust −0.25, `anger` +0.1, fact `sided_against_us`; cooldown a
+game day, so two leaks on one day cost once), through `ApplyPlayerInteraction` (rule 6da1a279).
+The secret is cleared on the asker: one deed is found out once. The trust loss usually costs the
+player B's standing, and with it Entangled. **And B's fighters come after the traitor** (owner,
+2026-12-12): `sided_against_us` counts in `ConfrontationRules.HoldsGrudge`
+(`Confrontation.cs:110-114`) as `hit_me` and `ran_me_over` do, so a member of B whose role fights
+back, whose trust fell to 0.05 or below and who is not too afraid confronts the player (S4b T2).
+That is the dilemma's price.
+
+**What the rest hear.** `player_fact.sided_against_us` travels as heard fact `takes_sides`
+(`PlayerGossip._factMap`, and `HeardFacts`, `PlayerGossip.cs:36-37`, so narration publishes
+`heard_takes_sides`). A new line on B's side: `npc.player_fact.sided_against_us` > 0 routes
+the entry to `sided_against` ("You ran for the Rusted Syndicate. We know."), after `hostile`,
+before any offer.
+
+### 11.6 The fight quest
+
+`RequestQuestStrategy` knows "to the pickup, then to the delivery point". `side_fight` adds a
+third shape: **follow one NPC**. The goal marker sits on the target, read once a second: the
+entity's position when materialised (as `RequestQuestStrategy._entityPositionOf`, `:104-110`),
+else the schedule's (`GetWorldPosition`, which is a location's door). The quest listens for a new
+`TaleManager.PlayerInteracted(npcId, interactionId)` event, raised by `PlayerInteractions.Apply`
+on the logical thread (`PlayerActionReporter.Report` reaches it there,
+`PlayerActionReporter.cs:28-36`). `assault` or `lost_to_player` on the target completes it. Being
+knocked out does not end it; the deadline (180 game minutes) does. The quest data saves the
+target's id. A target whose schedule is gone ends the quest without the player's fault: no
+`let_down`. Today every failed ending applies `on_fail` (`RequestQuestStrategy.cs:194-204`,
+`PlayerRequests.cs:362-368`), so S5-e3 adds a third ending, *lapsed*, that applies nothing.
+
+### 11.7 Debug views and test verbs
+
+- ImGui TALE pane: a "Secrets" node lists each asker with a secret, its group, the deed's day and
+  the days left; the overlay shows `secret` on such an NPC.
+- `test.tale.war <selectorA> <selectorB>` declares a war: each selected NPC and its nearest other
+  NPC become an authored group (`RuntimeGroup.Authored`, as `GroupActions` forms them), the two
+  groups get tension 1.0, and the player is known to all four at trust 0.35 (rule c024cefd: group
+  membership is otherwise decided at runtime).
+- `test.tale.side <selector> <type>` fixes the ask an NPC makes today (a test override, never
+  saved), so a game script does not depend on the hash.
+- `test.tale.leak <selector>` makes the asker's secret leak now; it reports `tale.side.found_out`.
+
+### 11.8 Work packages
+
+| WP | content | done when |
+|---|---|---|
+| **S5-e1a** the ask and pay (KAR-558) | `IsGated` and the Entangled gate, the take-sides branch in `FindOffer`/`Accept`, §11.1's gates, the choice, `SideBook`, `side_pay` with `fund_war` and `tale.side.paid`, the effects (§11.4) and `ApplyGroupProperties`, `RivalGroupId`, the offer nodes | xUnit: gates (not Entangled, B disliked, A asked today), surfaced only at Entangled, the choice stable per day, `side_pay` effects per group, the decline is a refused favour |
+| **S5-e1b** the secret (KAR-563) | the secret, the leak and its cost (§11.5), `sided_against_us`, `takes_sides`, `sided_against`, `test.tale.war/side/leak`, the pane node | xUnit: leak only within `LeakDays` and only with a rival, no draw without a secret, cost once per deed. Game script `tale-sides`: war, standing entangled, the player walks to A's member, pays, `test.tale.leak`, B's member greets with `sided_against`. Perf: stamp secrets on askers of the baked city, tick 7 days live, count leaks (target about half; tune `LeakChance`) |
+| **S5-e2** drive and inform (KAR-564) | `rival_hangout` as pickup and destination, `InterruptNpc`, the drop-off raid and witnesses, the inform raid | xUnit for the destinations and the interrupt; the lift game script pattern with `test.tale.side … side_drive` |
+| **S5-e3** fight (KAR-565) | the follow-one-NPC phase, `PlayerInteracted`, the target choice | xUnit for the target choice and completion; a game script with `test.player.punch` on the target |
+
+### 11.9 Open points
+
+- **The numbers** (B fear +0.1, A fear −0.05, tension +0.1, `fund_war` +0.2, 60 cash,
+  `LeakChance` 0.3 over 7 days, `sided_against_us` −0.25) are first guesses, tuned in play and by
+  S5-e1b's leak measurement.
+- ~~Found out makes no grudge.~~ **Decided (owner, 2026-12-12):** B's fighters come after the
+  traitor; `sided_against_us` counts as a grudge (§11.5), in S5-e1b.
+- **One asker holds the secret**, not the whole of A. If leaks prove too rare, A's other members
+  can hold it too.

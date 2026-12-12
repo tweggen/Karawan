@@ -43,7 +43,7 @@ public class RequestMarkerModule : AModule
 
     /** The marker colour for an offer of this request type; trust-gated requests stand out. */
     public static uint ColorOf(PlayerRequestDefinition def) =>
-        def != null && def.IsTrustGated ? TrustGatedColor : LowStakesColor;
+        def != null && def.IsGated ? TrustGatedColor : LowStakesColor;
 
 
     private void _refresh()

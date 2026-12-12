@@ -1,6 +1,55 @@
 {
   "start": "entry",
   "nodes": {
+    "offer_side_pay": {
+      "flow": [
+        {
+          "texts": [
+            "{props.npc.offer.rival_name} won't back down. We need 60 to see it through. You in?",
+            "This thing with {props.npc.offer.rival_name} costs money. 60 would help us finish it."
+          ]
+        },
+        {
+          "choices": [
+            { "text": "Here's 60. {props.npc.offer.benefit}", "condition": "props.player.cash >= 60", "goto": "offer_side_pay_yes" },
+            { "text": "I don't have that kind of money.", "condition": "props.player.cash < 60", "goto": "offer_side_pay_short" },
+            { "text": "Leave me out of it.", "goto": "offer_side_no" }
+          ]
+        }
+      ]
+    },
+    "offer_side_pay_yes": {
+      "flow": [
+        { "events": [ { "type": "tale.side.pay" } ] },
+        {
+          "texts": [
+            "We won't forget this.",
+            "Good. They won't know what hit them."
+          ]
+        }
+      ]
+    },
+    "offer_side_pay_short": {
+      "flow": [
+        {
+          "texts": [
+            "Then come back when you have it.",
+            "Pity. Think about it."
+          ]
+        }
+      ]
+    },
+    "offer_side_no": {
+      "flow": [
+        { "events": [ { "type": "tale.request.decline" } ] },
+        {
+          "texts": [
+            "So that's where you stand.",
+            "Fine. Remember that when this is over."
+          ]
+        }
+      ]
+    },
     "rumour_pressure": {
       "flow": [
         {
@@ -42,6 +91,7 @@
         },
         {
           "goto": [
+            { "if": "props.npc.offer.type == 'side_pay' && props.player.has_delivery == 'false'", "goto": "offer_side_pay" },
             { "if": "props.npc.rumour.kind == 'pressure'", "goto": "rumour_pressure" },
             { "if": "props.npc.rumour.kind == 'unclaimed'", "goto": "rumour_unclaimed" },
             { "if": "props.npc.rumour.kind == 'war'", "goto": "rumour_war" },
