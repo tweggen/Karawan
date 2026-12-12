@@ -34,7 +34,7 @@ public class ConversationOfferTests
     private static string EntryTarget(string file, Dictionary<string, object> props)
     {
         var evaluator = new NarrationConditionEvaluator(key => props.GetValueOrDefault(key));
-        foreach (var branch in Script(file)["nodes"]!["entry"]!["flow"]![0]!["goto"]!.AsArray())
+        foreach (var branch in Script(file)["nodes"]!["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray())
         {
             if (branch!["else"] != null) return (string)branch["else"];
             string cond = (string)branch["if"];

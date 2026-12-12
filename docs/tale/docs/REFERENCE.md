@@ -161,7 +161,13 @@ conversation NPC's cluster; (S2-c) `npc.heard_player` (what the NPC has heard of
 `pays_people`). All are set for every NPC and reset to 0 by `ClearNpcProps`. (S3-b)
 `npc.offer.type` (`food_delivery`, `lift_home` or empty) and `npc.offer.pickup` (how the NPC
 names the pickup, e.g. "the diner") — what the NPC would ask, reset to empty — and
-`player.has_delivery` (`'true'` while a request quest runs; then nobody asks).
+`player.has_delivery` (`'true'` while a request quest runs; then nobody asks). (S5-d)
+`npc.name` and `npc.first_name` (the NPC's generated name; every role script's `entry` and
+`tale.generic`'s says "I'm {first_name}." while `npc.met_player` is `'false'`), and
+`npc.rumour.kind` (`pressure`, `unclaimed`, `war` or empty), `npc.rumour.subject` (whom the
+rumour is about: a person the player knows by name, or a group), `npc.rumour.place` (a place
+phrase, e.g. "down at the bar a few streets north") and `npc.rumour.group` (the aggressor's or
+the rival's group; "some people" when an aggressor has none). All are reset to empty.
 
 ## Player Requests (S3)
 

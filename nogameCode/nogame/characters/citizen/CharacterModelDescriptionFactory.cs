@@ -11,30 +11,11 @@ using engine.joyce;
 
 public static class CharacterModelDescriptionFactory
 {
-    private static readonly string [] _arrModels =
-    {
-        "man_business_Rig.fbx",
-        "man_casual_Rig.fbx",
-        "man_coat_winter_Rig.fbx",
-        "man_police_Rig.fbx",
-        "man_scientist_Rig.fbx",
-        "woman_actionhero_Rig.fbx",
-        "woman_carpenter_Rig.fbx",
-        "woman_doctor_Rig.fbx",
-        "woman_large_Rig.fbx",
-        "woman_mechanic_Rig.fbx",
-        "woman_police_Rig.fbx",
-        "woman_race_car_driver_Rig.fbx"
-    };
-
     public static nogame.characters.CharacterModelDescription CreateCitizen(RandomSource rnd, IList<string> models = null)
     {
-        // Use the provided model pool if specified and non-empty; otherwise use the default pool
-        IList<string> pool = (models != null && models.Count > 0) ? models : _arrModels;
-
-        int idxModel = (int)(rnd.GetFloat() * pool.Count);
-        string strModel = pool[idxModel];
-        bool isMale = strModel.StartsWith("man");
+        // The role's pool, or the default one - one pick, shared with the NPC's name (TALE S5-d, NpcLooks).
+        string strModel = engine.tale.NpcLooks.ModelFile(rnd, models);
+        bool isMale = engine.tale.NpcLooks.IsMale(strModel);
         float propMaxDistance = (float)engine.Props.Get("nogame.characters.citizen.maxDistance", 100f);
 
         return new()

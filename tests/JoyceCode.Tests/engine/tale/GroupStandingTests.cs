@@ -170,7 +170,7 @@ public class GroupStandingTests
         var script = JsonNode.Parse(File.ReadAllText(
             Path.Combine(ShippedInteractions.RepoRoot(), "models", "tale", "conversations", file)))!;
         var evaluator = new NarrationConditionEvaluator(key => props.GetValueOrDefault(key));
-        foreach (var branch in script["nodes"]!["entry"]!["flow"]![0]!["goto"]!.AsArray())
+        foreach (var branch in script["nodes"]!["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray())
         {
             if (branch!["else"] != null) return (string)branch["else"];
             if (evaluator.Evaluate((string)branch["if"])) return (string)branch["goto"];

@@ -69,7 +69,9 @@ public class TaleOverlayModule : AModule
             {
                 var own = schedule.GroupId >= 0 ? taleManager.GroupView.Get(schedule.ClusterIndex, schedule.GroupId) : null;
                 var rival = own != null && own.TopRivalId >= 0 ? taleManager.GetGroup(schedule.ClusterIndex, own.TopRivalId) : null;
-                wanted[npcId] = (eNpc, TaleOverlayText.Format(schedule,
+                // S5-d: the NPC's generated name on top (dev only; there is no name tag in play).
+                string name = taleManager.NameOf(schedule);
+                wanted[npcId] = (eNpc, (name.Length > 0 ? name + "\n" : "") + TaleOverlayText.Format(schedule,
                     taleManager.GetGroup(schedule.ClusterIndex, schedule.GroupId),
                     taleManager.IsTier2(npcId), rival, own?.TensionMax ?? 0f,
                     surfacing.KindsOf(npcId, true) ?? surfacing.KindsOf(npcId, false),

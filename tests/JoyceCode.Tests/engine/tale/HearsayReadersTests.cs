@@ -146,7 +146,7 @@ public class HearsayReadersTests
     {
         var doc = JsonNode.Parse(File.ReadAllText(Path.Combine(Root, "models", "tale", "conversations", file)))!;
         var nodes = doc["nodes"]!.AsObject();
-        var gotos = nodes["entry"]!["flow"]![0]!["goto"]!.AsArray()
+        var gotos = nodes["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray()
             .Select(g => g!["goto"]?.GetValue<string>() ?? g!["else"]?.GetValue<string>()).ToList();
 
         int cold = gotos.IndexOf("group_cold");
@@ -154,7 +154,7 @@ public class HearsayReadersTests
         Assert.Equal(new[] { "heard_hurt", "heard_bad", "heard_good" }, gotos.Skip(cold + 1).Take(3));
         foreach (var n in new[] { "heard_hurt", "heard_bad", "heard_good" }) Assert.True(nodes.ContainsKey(n));
 
-        var conditions = nodes["entry"]!["flow"]![0]!["goto"]!.AsArray()
+        var conditions = nodes["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray()
             .Select(g => g!["if"]?.GetValue<string>() ?? "").Where(c => c.Contains("heard_")).ToList();
         Assert.All(conditions, c => Assert.Contains("props.npc.met_player == 'false'", c));
         Assert.All(conditions, c => Assert.Contains("props.npc.heard_weight >= 0.2", c));

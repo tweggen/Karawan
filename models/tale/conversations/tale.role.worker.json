@@ -1,6 +1,36 @@
 {
   "start": "entry",
   "nodes": {
+    "rumour_pressure": {
+      "flow": [
+        {
+          "texts": [
+            "You know {props.npc.rumour.subject}? {props.npc.rumour.group} have been leaning on them, {props.npc.rumour.place}.",
+            "Word is {props.npc.rumour.group} are putting the squeeze on {props.npc.rumour.subject}, {props.npc.rumour.place}."
+          ]
+        }
+      ]
+    },
+    "rumour_unclaimed": {
+      "flow": [
+        {
+          "texts": [
+            "{props.npc.rumour.subject} has been asking around for help, {props.npc.rumour.place}. Nobody's stepped up.",
+            "Somebody should look in on {props.npc.rumour.subject}, {props.npc.rumour.place}. They've been waiting on help for hours."
+          ]
+        }
+      ]
+    },
+    "rumour_war": {
+      "flow": [
+        {
+          "texts": [
+            "{props.npc.rumour.subject} and {props.npc.rumour.group} are at each other's throats. Watch yourself {props.npc.rumour.place}.",
+            "There's bad blood between {props.npc.rumour.subject} and {props.npc.rumour.group}. It'll boil over {props.npc.rumour.place}, mark my words."
+          ]
+        }
+      ]
+    },
     "offer_help": {
       "flow": [
         {
@@ -82,10 +112,20 @@
     "entry": {
       "flow": [
         {
+          "condition": "props.npc.met_player == 'false' && props.npc.first_name != ''",
+          "texts": [
+            "I'm {props.npc.first_name}.",
+            "Name's {props.npc.first_name}."
+          ]
+        },
+        {
           "goto": [
             { "if": "props.npc.offer.type == 'help_request' && props.player.has_delivery == 'false'", "goto": "offer_help" },
             { "if": "props.npc.offer.type == 'food_delivery' && props.player.has_delivery == 'false'", "goto": "offer_food" },
             { "if": "props.npc.offer.type == 'lift_home' && props.player.has_delivery == 'false'", "goto": "offer_lift" },
+            { "if": "props.npc.rumour.kind == 'pressure'", "goto": "rumour_pressure" },
+            { "if": "props.npc.rumour.kind == 'unclaimed'", "goto": "rumour_unclaimed" },
+            { "if": "props.npc.rumour.kind == 'war'", "goto": "rumour_war" },
             { "if": "props.npc.group_at_war == 'true'", "goto": "at_war" },
             { "if": "func.npcMood() == 'frustrated'", "goto": "frustrated" },
             { "if": "func.npcMood() == 'desperate'", "goto": "desperate" },

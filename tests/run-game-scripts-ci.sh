@@ -52,6 +52,8 @@ lane_a() {
     run tale-click-crowd       tests/game/tale-click-crowd.json
     # S4b T4: the racket - a walk-up, a refusal and its enforcer, a payment.
     SCRIPT_TIMEOUT=300 run tale-racket tests/game/tale-racket.json
+    # S5-d: someone the player knows is pressed; an NPC who knows of it tells the player.
+    run tale-rumour            tests/game/tale-rumour.json
 }
 
 lane_b() {

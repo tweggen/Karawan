@@ -339,6 +339,34 @@ public static class TaleNarrationBindings
             _injectedKeys.Add("npc.offer.destination");
             _injectedKeys.Add("npc.offer.benefit");
 
+            /*
+             * TALE S5-d (KAR-557): the NPC's generated name (owner D4) - it introduces itself on first
+             * contact - and the rumour it would tell (plan §3.5c): a hook about someone the player
+             * knows, named, with a place. The speaker stands beside the player, so the player's
+             * position is where the place phrase is told from.
+             */
+            string name = "";
+            var rumour = Rumour.None;
+            try
+            {
+                var tm = I.Get<TaleManager>();
+                name = tm.NameOf(schedule);
+                var at = TryGetGameState()?.PlayerPosition ?? System.Numerics.Vector3.Zero;
+                rumour = tm.RumourFor(schedule, at, now);
+            }
+            catch (Exception e) { Warning($"TALE: the name or rumour of NPC {schedule.NpcId}: {e.Message}"); }
+            Props.Set("npc.name", name);
+            Props.Set("npc.first_name", NpcNames.FirstName(name));
+            Props.Set("npc.rumour.kind", rumour.Kind);
+            Props.Set("npc.rumour.subject", rumour.Subject);
+            Props.Set("npc.rumour.place", rumour.Place);
+            Props.Set("npc.rumour.group", rumour.Group);
+            _injectedKeys.AddRange(new[] { "npc.name", "npc.first_name", "npc.rumour.kind", "npc.rumour.subject",
+                "npc.rumour.place", "npc.rumour.group" });
+            if (!rumour.IsNone)
+                Trace($"TALE NARRATION BINDINGS: NPC {schedule.NpcId} has a rumour: {rumour.Hook.Source} -> " +
+                      $"'{rumour.Subject}' '{rumour.Place}' '{rumour.Group}'");
+
             Trace($"TALE NARRATION BINDINGS: Injected props for NPC {schedule.NpcId}");
         }
         catch (Exception e)
@@ -395,6 +423,10 @@ public static class TaleNarrationBindings
                 else if (key.StartsWith("npc.player_fact."))
                 {
                     Props.Set(key, 0f); // Memory flags are 0/1, not normalized stats
+                }
+                else if (key.StartsWith("npc.rumour.") || key == "npc.name" || key == "npc.first_name")
+                {
+                    Props.Set(key, ""); // TALE S5-d: no name, no rumour is the empty string
                 }
                 else if (key.StartsWith("npc.offer."))
                 {

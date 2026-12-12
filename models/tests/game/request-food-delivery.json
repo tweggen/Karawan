@@ -55,6 +55,29 @@
     {
       "expect": {
         "type": "narration.node.reached",
+        "code": "entry"
+      },
+      "timeout": 15,
+      "comment": "first contact: the NPC says its name first (KAR-557)"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      }
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
         "code": "offer_food"
       },
       "timeout": 15,

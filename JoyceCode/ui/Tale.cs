@@ -275,7 +275,8 @@ public class Tale : APart
             return;
         }
 
-        ImGui.Text($"NPC {npc.NpcId} (cluster {npc.ClusterIndex}), {npc.Role}");
+        ImGui.Text($"NPC {npc.NpcId} (cluster {npc.ClusterIndex}), {npc.Role}" +
+                   (string.IsNullOrEmpty(npc.Name) ? "" : $", {npc.Name}"));
         ImGui.Text($"Storylet {npc.CurrentStorylet} {npc.CurrentStart:HH:mm}-{npc.CurrentEnd:HH:mm}" +
                    (npc.NextForcedStorylet != null ? $", next forced {npc.NextForcedStorylet}" : ""));
         if (npc.Hearsay is { } heard)

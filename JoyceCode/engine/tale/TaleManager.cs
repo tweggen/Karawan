@@ -1388,7 +1388,20 @@ public class TaleManager
                 return ApproachCodeOf(npc, RoleOf(npc.Role), gameNow, canPay, racket) == ApproachCode.Offer
                     ? $"the racket's offer (g{npc.GroupId})" : null;
             },
-            Pressure.Active(gameNow), requestQuestRunning);
+            Pressure.Active(gameNow), requestQuestRunning,
+            _hooksNear(npcs, gameNow), id => GetSchedule(id)?.GroupId ?? -1);
+    }
+
+
+    // The hooks of the clusters the scanned NPCs are in (usually one).
+    private List<Hook> _hooksNear(IReadOnlyList<OpportunityNpc> npcs, DateTime gameNow)
+    {
+        var clusters = new HashSet<int>();
+        foreach (var n in npcs)
+            if (GetSchedule(n.NpcId) is { } s) clusters.Add(s.ClusterIndex);
+        var all = new List<Hook>();
+        foreach (int c in clusters) all.AddRange(Hooks(c, gameNow));
+        return all;
     }
 
 
@@ -1404,7 +1417,10 @@ public class TaleManager
     public OpportunityTraits TraitsOf(Opportunity o)
     {
         if (o == null) return default;
-        bool known = _knowsPlayer(o.NpcId) || (o.OtherNpcId >= 0 && _knowsPlayer(o.OtherNpcId));
+        // A hook is about someone the player knows by definition (S5-d), even when the member it is
+        // shown on is a stranger.
+        bool known = o.Kind == OpportunityKind.Hook
+                     || _knowsPlayer(o.NpcId) || (o.OtherNpcId >= 0 && _knowsPlayer(o.OtherNpcId));
         bool gated = o.Kind == OpportunityKind.Request && o.Type != null
                      && PlayerRequests.Registry.Get(o.Type) is { IsTrustGated: true };
         string variety = o.Kind == OpportunityKind.Request ? $"request:{o.Type}" : o.Kind.ToString();
@@ -1447,6 +1463,105 @@ public class TaleManager
         float? trust = PlayerTrust.Knows(npc) ? PlayerTrust.Get(npc) : null;
         return AskRules.MayAsk(surfacing.Level, true, gated, trust,
             WalkUps.RateAllows(gameNow), WalkUps.AskedToday(npc.NpcId, gameNow), requestQuestRunning);
+    }
+
+
+    /// <summary>
+    /// TALE S5-d (KAR-557, owner D4): the NPC's generated name, from the game's provider (the NPC's seed
+    /// and the model it wears, <see cref="NpcNames"/>); empty without one. Never saved.
+    /// </summary>
+    public Func<NpcSchedule, string> NameProvider { get; set; }
+
+    public string NameOf(NpcSchedule npc)
+    {
+        if (npc == null || NameProvider == null) return "";
+        try { return NameProvider(npc) ?? ""; }
+        catch (Exception e)
+        {
+            Warning($"TALE: the name of NPC {npc.NpcId}: {e.Message}");
+            return "";
+        }
+    }
+
+
+    /// <summary>
+    /// TALE S5-d (plan §3.4): does the player know <paramref name="npc"/> for a hook - Trust[-1] at
+    /// the recognised threshold, a favour either way, or its group at the connected standing?
+    /// </summary>
+    public bool KnowsForHook(NpcSchedule npc)
+    {
+        if (npc == null) return false;
+        if (PlayerTrust.Knows(npc) && PlayerTrust.Get(npc) >= StandingThresholds.RecognisedLiked) return true;
+        if (PlayerFavours.HasOwed(npc)) return true;
+        return npc.GroupId >= 0 && GroupHasStanding(npc.ClusterIndex, npc.GroupId);
+    }
+
+
+    /// <summary>A group the player has standing with: at the connected standing.</summary>
+    public bool GroupHasStanding(int clusterIndex, int groupId) =>
+        groupId >= 0 && GetGroupStanding(clusterIndex, groupId).Standing >= StandingThresholds.ConnectedStanding;
+
+
+    /// <summary>TALE S5-d: H1-H3 of a cluster now (<see cref="HookDetector"/>). Logical thread.</summary>
+    public List<Hook> Hooks(int clusterIndex, DateTime gameNow)
+    {
+        var hooks = new List<Hook>();
+        Func<int, bool> knows = id => KnowsForHook(GetSchedule(id));
+        Func<int, bool> standing = g => GroupHasStanding(clusterIndex, g);
+        Func<int, int> groupOf = id => GetSchedule(id)?.GroupId ?? -1;
+
+        if (_liveSocial.TryGetValue(clusterIndex, out var live))
+        {
+            List<InteractionRequest> open;
+            lock (live.Lock) open = live.Pool.Requests.Values.ToList();
+            hooks.AddRange(HookDetector.Unclaimed(clusterIndex, open, knows,
+                type => PlayerRequests.Registry.Get(type) != null, groupOf, gameNow));
+        }
+        hooks.AddRange(HookDetector.Pressure(Pressure.Active(gameNow).Where(p => p.ClusterIndex == clusterIndex),
+            knows, standing));
+        List<int> groupIds;
+        lock (_loSocial)
+            groupIds = _socialStates.TryGetValue(clusterIndex, out var social) ? social.Groups.Keys.ToList() : new List<int>();
+        hooks.AddRange(HookDetector.War(clusterIndex, groupIds, GroupView, standing));
+        return hooks;
+    }
+
+
+    /// <summary>
+    /// TALE S5-d (plan §3.5c): the rumour <paramref name="speaker"/>, standing at
+    /// <paramref name="speakerPosition"/>, would tell: one hook it knows about (<see cref="RumourChoice"/>),
+    /// from Recognised on (§3.3). Names only people the player knows, and a place by
+    /// <see cref="PlacePhrase"/>. <see cref="Rumour.None"/> otherwise. Logical thread.
+    /// </summary>
+    public Rumour RumourFor(NpcSchedule speaker, Vector3 speakerPosition, DateTime gameNow)
+    {
+        if (speaker == null) return Rumour.None;
+        if (GetPlayerStanding(speaker.ClusterIndex, gameNow).Level < StandingLevel.Recognised) return Rumour.None;
+        var hook = RumourChoice.Choose(speaker, Hooks(speaker.ClusterIndex, gameNow), id => GetSchedule(id)?.GroupId ?? -1);
+        if (hook == null) return Rumour.None;
+
+        var subjectNpc = hook.SubjectNpcId >= 0 ? GetSchedule(hook.SubjectNpcId) : null;
+        string groupName(int g) => GetGroup(hook.ClusterIndex, g)?.Name ?? "";
+        string subject = subjectNpc != null ? NameOf(subjectNpc) : groupName(hook.SubjectGroupId);
+        if (string.IsNullOrEmpty(subject)) return Rumour.None;
+
+        // Where: the hook's own place, else where the subject is (a group: its hangout).
+        int locationId = hook.LocationId;
+        if (locationId < 0 && subjectNpc != null) locationId = subjectNpc.CurrentLocationId;
+        if (locationId < 0 && hook.SubjectGroupId >= 0)
+            locationId = GroupView.Get(hook.ClusterIndex, hook.SubjectGroupId)?.HangoutLocationId ?? -1;
+        var location = locationId >= 0 ? GetSpatialModel(hook.ClusterIndex)?.GetLocation(locationId) : null;
+        string place = location != null ? PlacePhrase.Of(location, speakerPosition) : "around here";
+
+        string group = hook.Kind switch
+        {
+            HookKind.Pressure => groupName(hook.OtherGroupId),
+            HookKind.War => groupName(hook.OtherGroupId),
+            _ => subjectNpc != null && subjectNpc.GroupId >= 0 ? groupName(subjectNpc.GroupId) : ""
+        };
+        if (hook.Kind == HookKind.War && string.IsNullOrEmpty(group)) return Rumour.None;
+        if (hook.Kind == HookKind.Pressure && string.IsNullOrEmpty(group)) group = "some people";
+        return new Rumour(hook.KindName, subject, place, group, hook);
     }
 
 
