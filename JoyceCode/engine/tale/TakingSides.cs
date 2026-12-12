@@ -22,6 +22,58 @@ public static class SideRules
     public const float RivalStandingMin = 0.10f;
 
 
+    /* S5-e1b (KAR-563, plan §11.5): the secret, how it leaks, and what being found out costs. */
+
+    /// <summary>On the asker: the game day of a deed the rival has not found out (a day number, saved).</summary>
+    public const string FactSidedDay = "player_fact.sided_day";
+
+    /// <summary>On a rival member: the player was found out acting against its group (count).</summary>
+    public const string FactSidedAgainst = "player_fact.sided_against_us";
+
+    /// <summary>The player interaction each rival member who knows the player gets when the deed leaks.</summary>
+    public const string FoundOutInteraction = "sided_against_us";
+
+    /// <summary>A deed can leak for this many game days; after that the secret is safe.</summary>
+    public const float LeakDays = 7f;
+
+    /// <summary>
+    /// The chance a meeting of a member of the asker's group with a member of a group at war with it
+    /// leaks the deed. Measured live in Ufyo (KAR-563, SideLeakPerfTests, 8 wars): 0.5 leaks half the
+    /// deeds within LeakDays (1: 62 %, 0.3: 12 %) - meetings across a war are rare.
+    /// </summary>
+    public const float LeakChance = 0.5f;
+
+    /// <summary>
+    /// Owner, 2026-12-12: a rival member who found out holds a grudge against the traitor while its
+    /// trust in the player is below this (the recognised threshold) - the player can win it back.
+    /// </summary>
+    public const float BetrayalGrudgeTrust = 0.30f;
+
+
+    /// <summary>Does <paramref name="npc"/> hold the secret of a deed done for its group, not yet found out and still within <see cref="LeakDays"/>?</summary>
+    public static bool HoldsSecret(NpcSchedule npc, DateTime gameNow)
+    {
+        if (npc?.Properties == null || !npc.Properties.TryGetValue(FactSidedDay, out var day)) return false;
+        float age = RacketRules.DayOf(gameNow) - day;
+        return age >= 0f && age <= LeakDays;
+    }
+
+
+    /// <summary>
+    /// Does the deed leak when <paramref name="holder"/> (of group <paramref name="holderGroup"/>) meets a
+    /// member of <paramref name="partnerGroup"/>, whose tension with the holder's group is
+    /// <paramref name="tension"/>? Draws from <paramref name="rng"/> only when every other condition
+    /// holds, so an encounter without a secret or without a war draws nothing.
+    /// </summary>
+    public static bool Leaks(NpcSchedule holder, int holderGroup, int partnerGroup, float tension, DateTime gameNow,
+        Random rng, float chance = LeakChance)
+    {
+        if (holderGroup < 0 || partnerGroup < 0 || holderGroup == partnerGroup) return false;
+        if (tension < GroupAggregate.RivalTension || !HoldsSecret(holder, gameNow)) return false;
+        return rng.NextDouble() < chance;
+    }
+
+
     /// <summary>
     /// Which of <paramref name="count"/> asks the NPC makes on this game day (§11.2): a stable hash
     /// of the NPC and the day, so two conversations on one day hear the same ask and the days vary.

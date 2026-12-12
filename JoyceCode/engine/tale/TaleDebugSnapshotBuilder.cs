@@ -31,6 +31,7 @@ public static class TaleDebugSnapshotBuilder
         int materialized = 0, tier2 = 0, known = 0, inTransit = 0;
         var standing = new List<TaleDebugPlayerTrust>();
         var interruptions = new List<TaleDebugInterruption>();
+        var secrets = new List<TaleDebugSecret>();
         var roles = new Dictionary<string, int>();
         foreach (var npc in npcs)
         {
@@ -40,6 +41,12 @@ public static class TaleDebugSnapshotBuilder
             if (arcs.HasPendingInterrupt || arcs.PausedArcs.Count > 0)
                 interruptions.Add(new TaleDebugInterruption(npc.NpcId, npc.Role, npc.CurrentStorylet,
                     arcs.PendingInterruptStorylet, arcs.PausedArcs.Count));
+            if (SideRules.HoldsSecret(npc, gameNow))
+            {
+                float day = npc.Properties[SideRules.FactSidedDay];
+                secrets.Add(new TaleDebugSecret(npc.NpcId, npc.Role, npc.GroupId, day,
+                    SideRules.LeakDays - (RacketRules.DayOf(gameNow) - day)));
+            }
             if (manager.IsMaterialized(npc.NpcId)) materialized++;
             if (manager.IsTier2(npc.NpcId)) tier2++;
             if (npc.IsKnownToPlayer) known++;
@@ -81,7 +88,8 @@ public static class TaleDebugSnapshotBuilder
             // S5-a (KAR-554): the scan around the player, which only the game can run (entities).
             Opportunities: opportunities,
             OpportunitiesBySchedule: opportunitiesBySchedule,
-            Surfacing: manager.Surfacing.Current);
+            Surfacing: manager.Surfacing.Current,
+            Secrets: secrets);
     }
 
 

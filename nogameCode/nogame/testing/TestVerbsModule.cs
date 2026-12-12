@@ -83,6 +83,9 @@ public class TestVerbsModule : AModule
         _on(Know, _onKnow);
         _on(WalkNear, _onWalkNear);
         _on(Pressure, _onPressure);
+        _on(War, _onWar);
+        _on(Side, _onSide);
+        _on(Leak, _onLeak);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -700,6 +703,8 @@ public class TestVerbsModule : AModule
 
     private int _lastKnown = -1;
     private int _lastTold = -1;
+    private int _lastAsker = -1;
+    private int _lastRival = -1;
 
 
     /** "need", "known" and "told" name the NPC a verb picked last ("npc:&lt;id&gt;"); null if none was. */
@@ -710,6 +715,8 @@ public class TestVerbsModule : AModule
             LastNeedSelector => _lastNeed,
             LastKnownSelector => _lastKnown,
             LastToldSelector => _lastTold,
+            LastAskerSelector => _lastAsker,
+            LastRivalSelector => _lastRival,
             _ => int.MinValue
         };
         if (id == int.MinValue) return selector;
@@ -780,6 +787,153 @@ public class TestVerbsModule : AModule
         tm.Pressure.Add(record);
         Trace(_dcVerbs, $"{Pressure}: NPC {subject.Id} pressed by {record.AggressorNpcId}, told to {speakerId}");
         _push(Pressed, $"{subject.Id}:{speakerId}");
+    }
+
+
+    /** KAR-563: does the NPC's role keep out of fights (no grudge, no hitting back)? */
+    private static bool _peaceful(NpcSchedule npc)
+    {
+        var role = I.Get<RoleRegistry>().Get(npc?.Role ?? "");
+        return role != null && !role.FightsBack;
+    }
+
+
+    /** KAR-563: an NPC ready to talk, matching the selector, peaceful, whose script has the node; -1 if none. */
+    private int _readyWithNode(string selector, ISet<int> exclude, string node)
+    {
+        var tm = I.Get<TaleManager>();
+        string sel = _resolveSelector(selector);
+        if (sel == null) return -1;
+        var now = TaleNarrationBindings.GameNow();
+        Func<int, string> roleOf = id => tm.GetSchedule(id)?.Role;
+        Func<int, string> offerTypeOf = id => tm.FindPlayerOffer(id, now)?.Type;
+        var narration = I.Get<engine.narration.NarrationManager>();
+        foreach (var (id, _, _) in _readyNpcs())
+        {
+            if (exclude.Contains(id) || !Matches(sel, id, roleOf, offerTypeOf)) continue;
+            var npc = tm.GetSchedule(id);
+            if (npc == null || !_peaceful(npc)) continue;
+            var storylet = tm.GetCurrentStorylet(id);
+            if (storylet == null) continue;
+            if (!narration.ScriptHasNode(TaleNarrationBindings.ResolveScript(storylet, npc.Role), node)) continue;
+            return id;
+        }
+        return -1;
+    }
+
+
+    /** KAR-563: the materialised peaceful NPC of the cluster nearest to <paramref name="toId"/>, not excluded; -1 if none. */
+    private int _nearestPeaceful(int toId, ISet<int> exclude)
+    {
+        var tm = I.Get<TaleManager>();
+        var to = tm.GetSchedule(toId);
+        Vector3? at = null;
+        var materialised = nogame.tools.NpcLabels.MaterialisedNpcs(_engine).ToList();
+        foreach (var (id, e) in materialised)
+            if (id == toId && e.IsAlive && e.Has<Transform3ToWorld>()) at = e.Get<Transform3ToWorld>().Matrix.Translation;
+        if (to == null || at == null) return -1;
+        int best = -1;
+        float bestSq = float.MaxValue;
+        foreach (var (id, e) in materialised)
+        {
+            if (exclude.Contains(id) || !e.IsAlive || !e.Has<Transform3ToWorld>()) continue;
+            var npc = tm.GetSchedule(id);
+            if (npc == null || npc.ClusterIndex != to.ClusterIndex || !_peaceful(npc)) continue;
+            float dSq = Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, at.Value);
+            if (dSq < bestSq) { bestSq = dSq; best = id; }
+        }
+        return best;
+    }
+
+
+    /** KAR-563 (S5-e): test.tale.war - declared war between two new groups, and what the player is to each. */
+    private void _onWar(string code)
+    {
+        if (!TryParsePair(code, out var askerSel, out var rivalSel))
+        {
+            _fail($"{War}: '{code}' is not \"<asker> <rival>\"");
+            return;
+        }
+        var tm = I.Get<TaleManager>();
+        var taken = new HashSet<int>();
+        int asker = _readyWithNode(askerSel, taken, "offer_side_pay");
+        if (asker < 0)
+        {
+            _fail($"{War}: no peaceful NPC ready to talk with a take-sides script matches '{askerSel}'");
+            return;
+        }
+        taken.Add(asker);
+        int rival = _readyWithNode(rivalSel, taken, "sided_against");
+        if (rival < 0 || tm.GetSchedule(rival).ClusterIndex != tm.GetSchedule(asker).ClusterIndex)
+        {
+            _fail($"{War}: no peaceful NPC ready to talk in NPC {asker}'s cluster, with a script that says it found out, matches '{rivalSel}'");
+            return;
+        }
+        taken.Add(rival);
+        int askerMate = _nearestPeaceful(asker, taken);
+        if (askerMate >= 0) taken.Add(askerMate);
+        int rivalMate = _nearestPeaceful(rival, taken);
+        if (askerMate < 0 || rivalMate < 0)
+        {
+            _fail($"{War}: no second peaceful NPC near {asker} or {rival} to make a group of two");
+            return;
+        }
+
+        var now = TaleNarrationBindings.GameNow();
+        int cluster = tm.GetSchedule(asker).ClusterIndex;
+        var (a, b) = tm.DeclareWar(cluster, new[] { asker, askerMate }, new[] { rival, rivalMate }, "trade", now);
+        foreach (var (id, trust) in new[] { (asker, 0.35f), (askerMate, 0.35f), (rival, 0.29f), (rivalMate, 0.29f) })
+        {
+            var npc = tm.GetSchedule(id);
+            tm.ApplyPlayerTrust(npc, trust - PlayerTrust.Get(npc));
+        }
+        _lastAsker = asker;
+        _lastRival = rival;
+        Trace(_dcVerbs, $"{War}: group {a} [{asker},{askerMate}] at war with group {b} [{rival},{rivalMate}]");
+        _push(WarReady, $"{asker},{rival}");
+    }
+
+
+    /** KAR-563: test.tale.side - fix the take-sides ask an NPC makes (a test override, never saved). */
+    private void _onSide(string code)
+    {
+        if (!TryParsePair(code, out var selector, out var type) || I.Get<TaleManager>().PlayerRequests.Registry.Get(type) is not { IsTakeSides: true })
+        {
+            _fail($"{Side}: '{code}' is not \"<selector> <take-sides type>\"");
+            return;
+        }
+        if (_materialised(selector) is not { } p)
+        {
+            _fail($"{Side}: no materialised NPC matches '{selector}'");
+            return;
+        }
+        I.Get<TaleManager>().PlayerRequests.SideOverride[p.Id] = type;
+        _push(SideIs, $"{p.Id}:{type}");
+    }
+
+
+    /** KAR-563: test.tale.leak - the asker's secret leaks now (the game reports tale.side.foundOut). */
+    private void _onLeak(string code)
+    {
+        var tm = I.Get<TaleManager>();
+        if (_materialised(code) is not { } p)
+        {
+            _fail($"{Leak}: no materialised NPC matches '{code}'");
+            return;
+        }
+        var now = TaleNarrationBindings.GameNow();
+        if (!SideRules.HoldsSecret(p.Npc, now))
+        {
+            _fail($"{Leak}: NPC {p.Id} holds no secret of the player's (did the player take its side?)");
+            return;
+        }
+        int rival = tm.GetRival(p.Npc.ClusterIndex, p.Npc.GroupId, now);
+        if (rival < 0)
+        {
+            _fail($"{Leak}: NPC {p.Id}'s group {p.Npc.GroupId} is at war with nobody now");
+            return;
+        }
+        tm.FoundOut(p.Npc, rival, now);
     }
 
 

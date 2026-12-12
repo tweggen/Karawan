@@ -199,7 +199,11 @@ declining applies `refused_me` −0.08 and sets `player_fact.favour_refused`), `
 S5-e: `side_pay` (take-sides, trust ≥ 0.3 or group standing ≥ 0.15, 60 cash through `fund_war`
 +0.2; the rival's members fear +0.1, the own group's −0.05, tension +0.1; favour; declining as
 `help_request`'s; once a group asked, accepted or declined, none of its members asks again that
-game day). New player-only interaction ids: `fund_war` (+0.2, 1440 min, `wealthPerCash`, a payment
+game day). S5-e1b: paying leaves a secret with the group (`player_fact.sided_day` on the asker);
+it leaks to the rival when members of the two meet at war (`LeakChance` 0.5, within 7 days), and
+then every rival member who knows the player gets `sided_against_us` (−0.25, anger +0.1, fact
+`sided_against_us`, 1440 min; heard as `takes_sides`; a grudge while trust < 0.30). New
+player-only interaction ids: `fund_war` (+0.2, 1440 min, `wealthPerCash`, a payment
 like `pay`, fact `funded_war`, never retold), `refused_me` (−0.08), `encourage` (+0.03, 60 min, ×0.25 — the desperate merchant's
 "put in a word") and `let_down` (−0.05, `let_me_down`).
 

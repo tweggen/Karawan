@@ -4,7 +4,7 @@
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
 > **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a built** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects) · **Written:** 2026-12-08 · Line references are from
+> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a done** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects); **S5-e1b built** 2026-12-12 (KAR-563: the secret, the leak, the cost, the traitor grudge, game script `tale-sides`) · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,
@@ -602,12 +602,16 @@ does, `PlayerInteractions.cs:83`) on the asker. That is saved with its propertie
 player fact, so a secret survives a reload.
 
 **How B finds out:**
-1. **Gossip.** When the asker meets a member of a group at war with its own (tension ≥ 0.5) in a
-   live encounter, within `LeakDays` (7) of the deed, the deed leaks with `LeakChance` (start
-   0.3). The check sits in `TickLiveSocial`'s encounter loop beside the `_gossip` call
-   (`TaleManager.cs:2035-2044`), which holds `live.Lock` and `_loSocial` and has the groups and
-   relations. It draws from the pair's seeded source only when the asker holds a secret, so
-   `Exchange`'s draws shift only for secret holders. The DES and the bake have no player facts and
+1. **Gossip.** When **any member of A** meets a member of a group at war with A (tension ≥ 0.5)
+   in a live encounter, within `LeakDays` (7) of the deed, the deed leaks with `LeakChance` (0.5).
+   The check sits in `TickLiveSocial`'s encounter loop beside the `_gossip` call, which holds
+   `live.Lock` and `_loSocial` and has the groups and relations. It draws from its own seeded
+   source, only when such a meeting finds a secret in the group, so `Exchange`'s draws do not move.
+   *(As built, S5-e1b: the group holds the secret, as §11.9 foresaw. Measured live in Ufyo,
+   `SideLeakPerfTests`, 8 wars of the baked medium scenario: a single asker met a rival member
+   within 7 days in 13 % of cases; with the group holding it, 62 % of deeds leak at chance 1, 50 %
+   at 0.5, 12 % at 0.3. And all 8 wars fell below 0.5 tension within the 7 days - a finding for
+   KAR-553.)* The DES and the bake have no player facts and
    draw nothing. Closest-ties telling (KAR-499) does not leak: ties across a war are what it would
    need, and they are rare.
 2. **Seen at it.** `side_drive` only: at drop-off, a member of B within 25 m with line of sight
@@ -625,8 +629,10 @@ game day, so two leaks on one day cost once), through `ApplyPlayerInteraction` (
 The secret is cleared on the asker: one deed is found out once. The trust loss usually costs the
 player B's standing, and with it Entangled. **And B's fighters come after the traitor** (owner,
 2026-12-12): `sided_against_us` counts in `ConfrontationRules.HoldsGrudge`
-(`Confrontation.cs:110-114`) as `hit_me` and `ran_me_over` do, so a member of B whose role fights
-back, whose trust fell to 0.05 or below and who is not too afraid confronts the player (S4b T2).
+(`Confrontation.cs:110-114`) beside `hit_me` and `ran_me_over`: a member of B whose role fights
+back and who is not too afraid confronts the player (S4b T2) while its trust in the player is
+below 0.30 (`SideRules.BetrayalGrudgeTrust`). *(As built: not the hit's 0.05 - the −0.25 takes a
+0.35 friend to 0.10, which would never reach it. Helping the NPC back above 0.30 ends the hunt.)*
 That is the dilemma's price.
 
 **What the rest hear.** `player_fact.sided_against_us` travels as heard fact `takes_sides`
@@ -673,9 +679,8 @@ target's id. A target whose schedule is gone ends the quest without the player's
 ### 11.9 Open points
 
 - **The numbers** (B fear +0.1, A fear −0.05, tension +0.1, `fund_war` +0.2, 60 cash,
-  `LeakChance` 0.3 over 7 days, `sided_against_us` −0.25) are first guesses, tuned in play and by
+  `LeakChance` 0.5 over 7 days (measured, §11.5), `sided_against_us` −0.25) are first guesses, tuned in play and by
   S5-e1b's leak measurement.
 - ~~Found out makes no grudge.~~ **Decided (owner, 2026-12-12):** B's fighters come after the
   traitor; `sided_against_us` counts as a grudge (§11.5), in S5-e1b.
-- **One asker holds the secret**, not the whole of A. If leaks prove too rare, A's other members
-  can hold it too.
+- ~~One asker holds the secret.~~ Leaks proved too rare: the group holds it (§11.5, S5-e1b).

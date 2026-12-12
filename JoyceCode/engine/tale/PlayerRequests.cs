@@ -181,6 +181,8 @@ public class PlayerRequests
         _manager.Sides.Stamp(npc.ClusterIndex, npc.GroupId, now);
         if (!_apply(offer.RequesterId, def.OnSuccess, now)) return false;
         _manager.ApplyWarEffects(npc.ClusterIndex, npc.GroupId, offer.RivalGroupId, def.OnSuccess, now);
+        // S5-e1b (§11.5): the deed is a secret the asker holds, until the rival finds out.
+        _manager.StampPlayerFact(npc, SideRules.FactSidedDay, RacketRules.DayOf(now));
         Trace(_dc, $"player took npc={offer.RequesterId}'s side ({offer.Type}) against group {offer.RivalGroupId}");
         return true;
     }

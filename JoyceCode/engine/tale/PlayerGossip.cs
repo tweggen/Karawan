@@ -30,12 +30,14 @@ public static class PlayerGossip
         // TALE S4b (KAR-546): the attacker tells - it knows the player, and strongly.
         ("player_fact.lost_to_player", "fights_back"),
         ("player_fact.beat_him", "got_beaten"),
+        // TALE S5-e (KAR-563): a group that found out the player worked for its rival says so.
+        (SideRules.FactSidedAgainst, "takes_sides"),
     };
 
 
     /** Every fact tag hearsay can carry; narration publishes one flag per tag. */
     public static readonly string[] HeardFacts = { "hurt_someone", "ran_someone_over", "helped_someone", "pays_people",
-        "fights_back", "got_beaten" };
+        "fights_back", "got_beaten", "takes_sides" };
 
 
     /** What one NPC tells: the regard, its generation, and the candidate facts with their odds. */

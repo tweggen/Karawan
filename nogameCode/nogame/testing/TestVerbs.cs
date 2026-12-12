@@ -158,6 +158,35 @@ public static class TestVerbs
      */
     public const string Pressure = "test.tale.pressure";
     public const string Pressed = "test.tale.pressed";
+    /**
+     * KAR-563 (TALE S5-e, plan §11.7): "&lt;asker&gt; &lt;rival&gt;" - declared war. The asker (an NPC ready
+     * to talk whose script can ask to take sides) and the rival (one ready to talk whose script can say
+     * it found out) each form a new authored group with the nearest other NPC; the groups are at war
+     * (tension 1.0). The player is known to the asker's side at 0.35 (it passes the gate) and to the
+     * rival's at 0.29 (it likes the player, but does not ask the opposite). All four are of roles that
+     * do not fight, so no grudge cuts into a script's dialogue (the grudge is xUnit's). Selectors as for
+     * Know, plus "any:". Reports WarReady "&lt;asker&gt;,&lt;rival&gt;"; afterwards the selectors "asker" and
+     * "rival" name them.
+     */
+    public const string War = "test.tale.war";
+    public const string WarReady = "test.tale.warReady";
+    public const string LastAskerSelector = "asker";
+    public const string LastRivalSelector = "rival";
+    /** KAR-563: "&lt;selector&gt; &lt;type&gt;" - the take-sides ask the NPC makes, when it can (a test override). Reports SideIs "&lt;npc&gt;:&lt;type&gt;". */
+    public const string Side = "test.tale.side";
+    public const string SideIs = "test.tale.sideIs";
+    /** KAR-563: "&lt;selector&gt;" - the asker's secret leaks now, to its group's rival; the game reports tale.side.foundOut. */
+    public const string Leak = "test.tale.leak";
+
+    /** "&lt;a&gt; &lt;b&gt;": two selectors; false when malformed. */
+    public static bool TryParsePair(string code, out string a, out string b)
+    {
+        a = b = null;
+        var parts = (code ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2) return false;
+        (a, b) = (parts[0], parts[1]);
+        return true;
+    }
 
     /** test.tale.pressure's code, parsed; false when malformed. */
     public static bool TryParsePressure(string code, out string subject, out string by, out string tell)
