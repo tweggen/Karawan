@@ -1052,6 +1052,44 @@ public class TaleManager
 
 
     /// <summary>
+    /// TALE S5-e1b (KAR-563, test.tale.war): declared test state - two new authored groups of the given
+    /// members (moved out of their old groups), at war (tension 1.0). Group membership is otherwise
+    /// decided at runtime (rule c024cefd). Returns the two group ids, or (-1, -1).
+    /// </summary>
+    public (int GroupA, int GroupB) DeclareWar(int clusterIndex, IReadOnlyList<int> membersA, IReadOnlyList<int> membersB,
+        string type, DateTime gameNow)
+    {
+        if (membersA == null || membersB == null || membersA.Count == 0 || membersB.Count == 0) return (-1, -1);
+        lock (_loSocial)
+        {
+            var social = GetOrCreateSocialState(clusterIndex);
+            int Make(IReadOnlyList<int> members)
+            {
+                int id = social.NextGroupId++;
+                var group = new RuntimeGroup
+                {
+                    GroupId = id, Type = type, Authored = true, MemberIds = new List<int>(),
+                    Name = GroupNameProvider?.Invoke(clusterIndex, id, type) ?? $"group {id}"
+                };
+                social.Groups[id] = group;
+                foreach (int npcId in members)
+                {
+                    if (!_schedules.TryGetValue(npcId, out var npc)) continue;
+                    if (npc.GroupId >= 0 && social.Groups.TryGetValue(npc.GroupId, out var old)) old.MemberIds.Remove(npcId);
+                    npc.GroupId = id;
+                    group.MemberIds.Add(npcId);
+                }
+                return id;
+            }
+            int a = Make(membersA), b = Make(membersB);
+            social.Relations.Grow(a, b, 1f, 0f, gameNow);
+            Trace(_dc, $"S5-e: declared war between group {a} [{string.Join(",", membersA)}] and {b} [{string.Join(",", membersB)}]");
+            return (a, b);
+        }
+    }
+
+
+    /// <summary>
     /// TALE-SOCIAL Phase E4: execute a storylet group verb for an NPC.
     /// Runs under _loSocial because AdvanceNpc is called concurrently during
     /// spawn catch-up.
@@ -2109,6 +2147,7 @@ public class TaleManager
                             live.Rules.ClaimRequests(b, time, 0);
                             live.Rules.ApplyEncounterConditionals(a, b, time, 0, context);
                             _gossip(a, b, time, new Random(_gossipSeed(a.NpcId, b.NpcId, time)));
+                            _sideLeak(a, b, time);
                         }
                     }
                 }
@@ -2167,6 +2206,83 @@ public class TaleManager
             }
         }
     }
+
+
+    /*
+     * TALE S5-e1b (KAR-563, plan §11.5): a member of a group whose asker holds the secret of the
+     * player's deed meets a member of a group at war with its own - the deed may leak. The group holds
+     * the secret, not the asker alone: measured live in Ufyo, a single asker met a rival member within
+     * seven days in 13 % of cases, a whole group in half of them. Its own source (not the gossip's), so
+     * the gossip's draws do not move; it draws only when such a meeting finds a secret. Live encounters
+     * of the social tick only: on the logical thread, where trust may be written. Caller holds the
+     * cluster lock and _loSocial.
+     */
+    private void _sideLeak(NpcSchedule a, NpcSchedule b, DateTime time)
+    {
+        if (a.GroupId < 0 || b.GroupId < 0 || a.GroupId == b.GroupId) return;
+        if (!_socialStates.TryGetValue(a.ClusterIndex, out var social)) return;
+        float tension = social.Relations.Get(a.GroupId, b.GroupId, time).Tension;
+        if (tension < GroupAggregate.RivalTension) return;
+        Random rng = null;
+        foreach (var (teller, partner) in new[] { (a, b), (b, a) })
+        {
+            var holder = _secretHolderOf(social, teller.GroupId, time);
+            if (holder == null) continue;
+            rng ??= new Random(_gossipSeed(a.NpcId, b.NpcId, time) ^ 0x51DE5);
+            if (SideRules.Leaks(holder, teller.GroupId, partner.GroupId, tension, time, rng, LeakChance))
+                FoundOut(holder, partner.GroupId, time);
+        }
+    }
+
+
+    /* The member of the group holding a secret of the player's (the lowest id), or null. */
+    private NpcSchedule _secretHolderOf(ClusterSocialState social, int groupId, DateTime time)
+    {
+        if (!social.Groups.TryGetValue(groupId, out var group)) return null;
+        NpcSchedule best = null;
+        foreach (int id in group.MemberIds)
+        {
+            if (_schedules.TryGetValue(id, out var m) && SideRules.HoldsSecret(m, time) && (best == null || id < best.NpcId))
+                best = m;
+        }
+        return best;
+    }
+
+
+    /// <summary>S5-e1b: the chance a secret leaks per encounter with a rival member (SideRules.LeakChance; tunable, tests).</summary>
+    public float LeakChance { get; set; } = SideRules.LeakChance;
+
+
+    /// <summary>
+    /// TALE S5-e1b: <paramref name="rivalGroupId"/> found out that the player acted for
+    /// <paramref name="holder"/>'s group. Every member of it who knows the player gets
+    /// <see cref="SideRules.FoundOutInteraction"/> (through ApplyPlayerInteraction, rule 6da1a279), and
+    /// the secret is cleared: one deed is found out once. Raises <see cref="SideFoundOut"/>. Returns how
+    /// many members paid it. Logical thread.
+    /// </summary>
+    public int FoundOut(NpcSchedule holder, int rivalGroupId, DateTime gameNow)
+    {
+        if (holder == null) return 0;
+        holder.Properties?.Remove(SideRules.FactSidedDay);
+        var rival = GetGroup(holder.ClusterIndex, rivalGroupId);
+        int count = 0;
+        if (rival != null)
+        {
+            foreach (int id in rival.MemberIds.ToList())
+            {
+                if (!_schedules.TryGetValue(id, out var member) || !PlayerTrust.Knows(member)) continue;
+                if (ApplyPlayerInteraction(id, SideRules.FoundOutInteraction, gameNow).Applied) count++;
+            }
+        }
+        Trace(_dc, $"S5-e: group {rivalGroupId} found out the player worked for npc={holder.NpcId}'s group; {count} member(s) turned");
+        try { SideFoundOut?.Invoke(holder.NpcId, rivalGroupId, count); }
+        catch (Exception e) { Warning(_dc, $"S5-e: a SideFoundOut handler failed: {e.Message}"); }
+        return count;
+    }
+
+
+    /// <summary>S5-e1b: (asker, rival group, members who turned) when a deed is found out. Logical thread.</summary>
+    public event Action<int, int, int> SideFoundOut;
 
 
     /** Which roles can fulfil a request type, for day resolution; the RoleRegistry's by default, settable by tests. */

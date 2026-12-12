@@ -54,6 +54,8 @@ public static class TaleOverlayText
         string trustPart = schedule.Trust != null && schedule.Trust.TryGetValue(PlayerTrustKey, out float trust)
             ? "trust " + trust.ToString("F2", CultureInfo.InvariantCulture)
             : "trust -";
+        // TALE S5-e1b: it holds the secret of a deed the player did for its group.
+        if (schedule.Properties != null && schedule.Properties.ContainsKey(SideRules.FactSidedDay)) trustPart += " | secret";
 
         if (rival != null)
         {

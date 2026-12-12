@@ -1,6 +1,16 @@
 {
   "start": "entry",
   "nodes": {
+    "sided_against": {
+      "flow": [
+        {
+          "texts": [
+            "You ran errands for {props.npc.group_rival_name}. We know.",
+            "Funny. I heard you've been helping {props.npc.group_rival_name}. Don't come round here."
+          ]
+        }
+      ]
+    },
     "offer_side_pay": {
       "flow": [
         {
@@ -91,6 +101,7 @@
         },
         {
           "goto": [
+            { "if": "props.npc.player_fact.sided_against_us >= 1", "goto": "sided_against" },
             { "if": "props.npc.offer.type == 'side_pay' && props.player.has_delivery == 'false'", "goto": "offer_side_pay" },
             { "if": "props.npc.rumour.kind == 'pressure'", "goto": "rumour_pressure" },
             { "if": "props.npc.rumour.kind == 'unclaimed'", "goto": "rumour_unclaimed" },

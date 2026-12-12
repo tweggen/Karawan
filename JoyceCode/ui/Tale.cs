@@ -236,6 +236,19 @@ public class Tale : APart
             }
             ImGui.TreePop();
         }
+
+        // TALE S5-e1b: who holds a secret of the player's, and how long it can still leak.
+        var secrets = snap.Secrets ?? System.Array.Empty<TaleDebugSecret>();
+        if (secrets.Count > 0 && ImGui.TreeNode($"Secrets ({secrets.Count})###secrets"))
+        {
+            foreach (var x in secrets)
+            {
+                if (ImGui.Selectable($"NPC {x.NpcId} {x.Role}, g{x.GroupId}: {x.DaysLeft:F1} days left###x{x.NpcId}",
+                        state.RequestedNpcId == x.NpcId))
+                    _requestNpc(state, x.NpcId);
+            }
+            ImGui.TreePop();
+        }
     }
 
 

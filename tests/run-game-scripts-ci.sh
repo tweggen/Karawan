@@ -67,6 +67,8 @@ lane_b() {
     SCRIPT_TIMEOUT=300 run tale-confront tests/game/tale-confront.json
     # S5-c: an NPC who knows the player walks up with its request; the player accepts.
     run tale-ask               tests/game/tale-ask.json
+    # S5-e: two groups at war; the player takes a side, and the rival finds out.
+    run tale-sides             tests/game/tale-sides.json
 }
 
 rm -f "$LOG_DIR/.failed"

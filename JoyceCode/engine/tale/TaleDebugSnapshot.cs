@@ -34,6 +34,10 @@ public sealed record TaleDebugRequest(
     float Urgency, DateTime EmittedAt, DateTime Timeout, int ClaimerId);
 
 
+/// <summary>TALE S5-e1b: an asker holding the secret of the player's deed for its group, and how long it can still leak.</summary>
+public sealed record TaleDebugSecret(int NpcId, string Role, int GroupId, float Day, float DaysLeft);
+
+
 /// <summary>An NPC with a pending interrupt or a paused storylet (TALE S2b-e).</summary>
 public sealed record TaleDebugInterruption(
     int NpcId, string Role, string CurrentStorylet, string PendingInterrupt, int PausedCount);
@@ -115,7 +119,8 @@ public sealed record TaleDebugSnapshot(
     IReadOnlyList<TaleDebugRelation> Relations = null,
     OpportunityReading Opportunities = null,
     OpportunityReading OpportunitiesBySchedule = null,
-    SurfacingReading Surfacing = null)
+    SurfacingReading Surfacing = null,
+    IReadOnlyList<TaleDebugSecret> Secrets = null)
 {
     /// <summary>The inter-group matrix shows at most this many groups, the largest.</summary>
     public const int MatrixSize = 12;

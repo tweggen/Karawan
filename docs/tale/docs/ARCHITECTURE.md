@@ -640,6 +640,18 @@ ask is `side_pay`: `tale.side.pay` takes the cash through `PlayerConversation.Pa
 then `CompleteTakeSides` applies the favour and the war effects (`TaleManager.ApplyWarEffects`:
 property deltas on both groups' members and the pair's tension; nothing when B is gone).
 
+**The secret** (S5-e1b, KAR-563; plan §11.5). Paying stamps `player_fact.sided_day` on the asker
+(saved). `TaleManager._sideLeak`, in `TickLiveSocial`'s encounter loop beside the gossip: when a
+member of a group whose asker holds a secret (within `SideRules.LeakDays`, 7) meets a member of a
+group at war with it, the deed leaks with `LeakChance` (0.5; measured by `SideLeakPerfTests`), from
+its own seeded source. `TaleManager.FoundOut` gives every rival member who knows the player
+`sided_against_us` (−0.25, anger +0.1, fact `sided_against_us`, a day's cooldown), clears the secret
+and raises `SideFoundOut` (the game reports `tale.side.foundOut`). The fact is retold as
+`takes_sides`; the scripts route it to `sided_against`; and it is a grudge
+(`ConfrontationRules.HoldsGrudge`) while the NPC's trust is below 0.30 (owner: the traitor is
+hunted). Verbs `test.tale.war <asker> <rival>`, `test.tale.side`, `test.tale.leak`; the pane's
+"Secrets" node, the overlay's `secret`. Game script `tale-sides.json`.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,

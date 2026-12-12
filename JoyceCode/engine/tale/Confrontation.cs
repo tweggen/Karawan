@@ -106,12 +106,20 @@ public static class ConfrontationRules
         npc != null && role != null && role.FightsBack && _fear(npc) <= FearCeiling;
 
 
-    /** T2: does <paramref name="npc"/> hold a grudge it would act on? (Distance and limits are the caller's.) */
-    public static bool HoldsGrudge(NpcSchedule npc, RoleDefinition role) =>
-        npc != null && role != null && role.FightsBack
-        && (_has(npc, FactHitMe) || _has(npc, FactRanMeOver))
-        && PlayerTrust.Knows(npc) && PlayerTrust.Get(npc) <= GrudgeTrust
-        && _fear(npc) <= FearCeiling;
+    /**
+     * T2: does <paramref name="npc"/> hold a grudge it would act on? (Distance and limits are the caller's.)
+     * A hit or a run-over while its trust is at most GrudgeTrust - or, S5-e (owner, 2026-12-12), having
+     * found out that the player acted against its group: the traitor is hunted while the NPC's trust
+     * is below SideRules.BetrayalGrudgeTrust.
+     */
+    public static bool HoldsGrudge(NpcSchedule npc, RoleDefinition role)
+    {
+        if (npc == null || role == null || !role.FightsBack || _fear(npc) > FearCeiling) return false;
+        if (!PlayerTrust.Knows(npc)) return false;
+        float trust = PlayerTrust.Get(npc);
+        if ((_has(npc, FactHitMe) || _has(npc, FactRanMeOver)) && trust <= GrudgeTrust) return true;
+        return _has(npc, SideRules.FactSidedAgainst) && trust < SideRules.BetrayalGrudgeTrust;
+    }
 
 
     /** T3 (B-d, KAR-547): groupmates within this distance of the instigator back it up (metres). */

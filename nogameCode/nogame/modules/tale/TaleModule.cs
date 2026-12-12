@@ -391,6 +391,9 @@ public class TaleModule : AModule
             // runtime group table (game-layer flavor, engine stays content-free).
             _taleManager.GroupNameProvider = GroupNameGenerator.Generate;
             _taleManager.NameProvider = nogame.characters.citizen.TaleSpawnOperator.NameOf;   // TALE S5-d (owner D4)
+            // TALE S5-e1b (KAR-563): what a test (and later a UI) can see of a deed found out.
+            _taleManager.SideFoundOut += (asker, group, count) => nogame.characters.citizen.ConfrontEvents.Push(
+                nogame.characters.citizen.ConfrontEvents.SideFoundOut, $"{asker}:{group}:{count}");
 
             I.Register<TaleManager>(() => _taleManager);
             I.Register<TaleDebugState>(() => _debugState);

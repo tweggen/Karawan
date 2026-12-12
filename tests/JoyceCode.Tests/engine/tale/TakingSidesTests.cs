@@ -230,6 +230,143 @@ public class TakingSidesTests
     }
 
 
+    // ---- S5-e1b (KAR-563): the secret, the leak, the cost ----
+
+    /** A Random that counts its draws. */
+    private sealed class CountingRandom : Random
+    {
+        private readonly double _value;
+        public int Draws;
+        public CountingRandom(double value) => _value = value;
+        public override double NextDouble() { Draws++; return _value; }
+    }
+
+
+    [Fact]
+    public void Paying_LeavesTheAskerASecret_ThatLastsLeakDays()
+    {
+        var tm = Setup();
+        var asker = tm.GetSchedule(Id(0));
+        Assert.False(SideRules.HoldsSecret(asker, T0));
+        Assert.True(tm.PlayerRequests.CompleteTakeSides(tm.FindPlayerOffer(Id(0), T0), T0));
+
+        Assert.True(SideRules.HoldsSecret(asker, T0));
+        Assert.True(SideRules.HoldsSecret(asker, T0.AddDays(SideRules.LeakDays - 0.1)));
+        Assert.False(SideRules.HoldsSecret(asker, T0.AddDays(SideRules.LeakDays + 0.1)));
+        Assert.True(asker.HasPlayerDeviation);     // a player fact: saved with the NPC
+    }
+
+
+    [Fact]
+    public void ADeedLeaks_OnlyToAGroupAtWar_WithinLeakDays_AndDrawsOnlyThen()
+    {
+        var holder = new NpcSchedule { NpcId = 1, Properties = new() { [SideRules.FactSidedDay] = RacketRules.DayOf(T0) } };
+        var stranger = new NpcSchedule { NpcId = 2, Properties = new() };
+
+        var rng = new CountingRandom(0.1);
+        Assert.True(SideRules.Leaks(holder, A, B, 0.6f, T0.AddDays(1), rng));
+        Assert.Equal(1, rng.Draws);
+        Assert.False(SideRules.Leaks(holder, A, B, 0.6f, T0.AddDays(1), new CountingRandom(0.9)));  // the chance
+
+        var none = new CountingRandom(0.0);
+        Assert.False(SideRules.Leaks(holder, A, B, 0.4f, T0, none));                    // not at war
+        Assert.False(SideRules.Leaks(holder, A, A, 1f, T0, none));                      // its own group
+        Assert.False(SideRules.Leaks(holder, A, -1, 1f, T0, none));                     // ungrouped
+        Assert.False(SideRules.Leaks(holder, A, B, 1f, T0.AddDays(8), none));           // too late
+        Assert.False(SideRules.Leaks(stranger, A, B, 1f, T0, none));                    // no secret
+        Assert.Equal(0, none.Draws);
+    }
+
+
+    [Fact]
+    public void FoundOut_TurnsTheRivalsWhoKnowThePlayer_Once_AndClearsTheSecret()
+    {
+        var tm = Setup();
+        Assert.True(tm.PlayerRequests.CompleteTakeSides(tm.FindPlayerOffer(Id(0), T0), T0));
+        var stranger = tm.GetSchedule(Id(3));
+        stranger.Trust.Remove(PlayerTrust.Key);          // B's second member never met the player
+        int raised = -1;
+        tm.SideFoundOut += (asker, group, count) => raised = count;
+
+        Assert.Equal(1, tm.FoundOut(tm.GetSchedule(Id(0)), B, T0.AddHours(3)));
+        Assert.Equal(1, raised);
+        var turned = tm.GetSchedule(Id(2));
+        Assert.Equal(0.35f - 0.25f, PlayerTrust.Get(turned), 3);
+        Assert.Equal(1f, turned.Properties[SideRules.FactSidedAgainst]);
+        Assert.False(PlayerTrust.Knows(stranger));
+        Assert.False(SideRules.HoldsSecret(tm.GetSchedule(Id(0)), T0.AddHours(3)));
+
+        // A second leak the same day costs nothing more (the interaction's day cooldown).
+        tm.FoundOut(tm.GetSchedule(Id(0)), B, T0.AddHours(4));
+        Assert.Equal(0.10f, PlayerTrust.Get(turned), 3);
+    }
+
+
+    [Fact]
+    public void ALiveMeeting_OfAnyMemberWithTheRival_LeaksTheGroupsSecret()
+    {
+        var tm = Setup();
+        Assert.True(tm.PlayerRequests.CompleteTakeSides(tm.FindPlayerOffer(Id(0), T0), T0));
+        tm.LeakChance = 1f;
+        int found = 0;
+        tm.SideFoundOut += (asker, group, _) => { Assert.Equal((Id(0), B), (asker, group)); found++; };
+
+        // Not the asker: its groupmate meets a member of the rival group.
+        tm.OnLiveEncounter(Cluster, tm.GetSchedule(Id(1)), tm.GetSchedule(Id(2)), T0.AddHours(1));
+        tm.TickLiveSocial(T0.AddHours(1), int.MaxValue);
+        Assert.Equal(1, found);
+        Assert.False(SideRules.HoldsSecret(tm.GetSchedule(Id(0)), T0.AddHours(1)));
+
+        // Found out once: the next meeting finds no secret.
+        tm.OnLiveEncounter(Cluster, tm.GetSchedule(Id(0)), tm.GetSchedule(Id(3)), T0.AddHours(2));
+        tm.TickLiveSocial(T0.AddHours(2), int.MaxValue);
+        Assert.Equal(1, found);
+
+        // Groupmates among themselves leak nothing.
+        var calm = Setup();
+        Assert.True(calm.PlayerRequests.CompleteTakeSides(calm.FindPlayerOffer(Id(0), T0), T0));
+        calm.LeakChance = 1f;
+        calm.OnLiveEncounter(Cluster, calm.GetSchedule(Id(0)), calm.GetSchedule(Id(1)), T0.AddHours(1));
+        calm.TickLiveSocial(T0.AddHours(1), int.MaxValue);
+        Assert.True(SideRules.HoldsSecret(calm.GetSchedule(Id(0)), T0.AddHours(1)));
+    }
+
+
+    [Fact]
+    public void TheRivalsFighters_HuntTheTraitor_UntilTheyTrustThePlayerAgain()
+    {
+        var fighter = new RoleDefinition { Id = "hustler", OnAssault = "fight" };
+        var peaceful = new RoleDefinition { Id = "worker" };
+        NpcSchedule Turned(float trust, float fear = 0.3f) => new()
+        {
+            NpcId = 9, Properties = new() { ["fear"] = fear, [SideRules.FactSidedAgainst] = 1f },
+            Trust = new Dictionary<int, float> { [PlayerTrust.Key] = trust }
+        };
+        Assert.True(ConfrontationRules.HoldsGrudge(Turned(0.10f), fighter));
+        Assert.True(ConfrontationRules.HoldsGrudge(Turned(0.29f), fighter));
+        Assert.False(ConfrontationRules.HoldsGrudge(Turned(0.30f), fighter));      // won back
+        Assert.False(ConfrontationRules.HoldsGrudge(Turned(0.10f), peaceful));
+        Assert.False(ConfrontationRules.HoldsGrudge(Turned(0.10f, fear: 0.6f), fighter));
+        // Without the betrayal, 0.10 is no grudge (a hit needs 0.05 or below).
+        var plain = Turned(0.10f);
+        plain.Properties.Remove(SideRules.FactSidedAgainst);
+        Assert.False(ConfrontationRules.HoldsGrudge(plain, fighter));
+    }
+
+
+    [Fact]
+    public void ABetrayal_IsRetoldAsTakesSides()
+    {
+        Assert.Contains("takes_sides", PlayerGossip.HeardFacts);
+        var teller = new NpcSchedule { NpcId = 1, Properties = new() { [SideRules.FactSidedAgainst] = 1f },
+            Trust = new Dictionary<int, float> { [PlayerTrust.Key] = 0.1f } };
+        var listener = new NpcSchedule { NpcId = 2, Properties = new() };
+        var settings = new GossipSettings { FactTell = 1f };
+        Assert.True(PlayerGossip.Tell(teller, listener, 0.8f, T0, new Random(1), settings));
+        Assert.Contains("takes_sides", listener.Hearsay.Facts);
+    }
+
+
     // ---- the content ----
 
     public static IEnumerable<object[]> Scripts() => new[]
@@ -260,5 +397,20 @@ public class TakingSidesTests
         Assert.Contains("\"tale.side.pay\"", nodes["offer_side_pay_yes"]!.ToJsonString());
         Assert.Contains("\"tale.request.decline\"", nodes["offer_side_no"]!.ToJsonString());
         Assert.DoesNotContain("tale.request.decline", nodes["offer_side_pay_short"]!.ToJsonString());
+    }
+
+
+    [Theory]
+    [MemberData(nameof(Scripts))]
+    public void EveryScript_SaysItFoundOut_BeforeAnyOffer(string file)
+    {
+        var script = JsonNode.Parse(File.ReadAllText(Path.Combine(Models(), "tale", "conversations", file)))!;
+        var nodes = script["nodes"]!;
+        var targets = nodes["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray()
+            .Select(b => (string)b!["goto"]).ToList();
+        int found = targets.IndexOf("sided_against");
+        Assert.True(found >= 0);
+        Assert.True(found < targets.IndexOf("offer_side_pay"));
+        Assert.Contains("{props.npc.group_rival_name}", nodes["sided_against"]!.ToJsonString());
     }
 }

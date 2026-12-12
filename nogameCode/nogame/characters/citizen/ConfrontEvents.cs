@@ -43,6 +43,8 @@ public static class ConfrontEvents
     public const string Paid = "tale.paid";
     /** TALE S5-e (KAR-558): "&lt;npc&gt;:&lt;rival group&gt;:&lt;amount&gt;:&lt;cashAfter&gt;" when the player pays a take-sides ask. */
     public const string SidePaid = "tale.side.paid";
+    /** TALE S5-e1b (KAR-563): "&lt;asker&gt;:&lt;rival group&gt;:&lt;members who turned&gt;" when a rival finds out the player took a side. */
+    public const string SideFoundOut = "tale.side.foundOut";
 
     public const string ReasonDone = "done";
     public const string ReasonBusy = "busy";

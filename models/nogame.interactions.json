@@ -203,6 +203,22 @@
       }
     },
     {
+      "id": "sided_against_us",
+      "displayName": "Found out working for the rival (player, TALE S5-e)",
+      "trustDelta": -0.25,
+      "category": "negative",
+      "selectionPriority": 0,
+      "conditionClassName": null,
+      "conditionParameters": {},
+      "player": {
+        "trustDelta": -0.25,
+        "targetProperties": { "anger": 0.1 },
+        "targetFact": "sided_against_us",
+        "cooldownMinutes": 1440,
+        "repeatScale": 0.0
+      }
+    },
+    {
       "id": "fund_war",
       "displayName": "Funding a group's fight (player, TALE S5-e)",
       "trustDelta": 0.2,
