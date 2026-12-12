@@ -96,7 +96,7 @@ public sealed class RacketBook
 
 
 /// <summary>Why the driver sends an NPC to the player (plan §2.9), in priority order.</summary>
-public enum ApproachCode { None = 0, Grudge = 1, Racket = 2, Offer = 3 }
+public enum ApproachCode { None = 0, Grudge = 1, Racket = 2, Offer = 3, Ask = 4 }
 
 
 /// <summary>
@@ -129,7 +129,8 @@ public readonly record struct ApproachCandidate(int Index, float DistanceSq, App
 /// The driver's choice, pure (KAR-548, plan §2.9): a grudge (T2) before a racket fight (T4), both
 /// within <see cref="ConfrontationRules.GrudgeRange"/>, before an offer within
 /// <see cref="RacketRules.OfferRange"/> - the nearest of each, and for the offer the nearest
-/// fighting role first. Returns (-1, None) when nobody goes.
+/// fighting role first - before an NPC asking with its request (S5-c, KAR-556), the nearest within
+/// <see cref="RacketRules.OfferRange"/>, fighter or not. Returns (-1, None) when nobody goes.
 /// </summary>
 public static class ApproachChooser
 {
@@ -137,7 +138,7 @@ public static class ApproachChooser
     {
         float fightSq = ConfrontationRules.GrudgeRange * ConfrontationRules.GrudgeRange;
         float offerSq = RacketRules.OfferRange * RacketRules.OfferRange;
-        ApproachCandidate? grudge = null, racket = null, offerFighter = null, offerAny = null;
+        ApproachCandidate? grudge = null, racket = null, offerFighter = null, offerAny = null, ask = null;
         foreach (var c in candidates)
         {
             switch (c.Code)
@@ -152,9 +153,12 @@ public static class ApproachChooser
                     if (offerAny == null || c.DistanceSq < offerAny.Value.DistanceSq) offerAny = c;
                     if (c.Fighter && (offerFighter == null || c.DistanceSq < offerFighter.Value.DistanceSq)) offerFighter = c;
                     break;
+                case ApproachCode.Ask when c.DistanceSq <= offerSq:
+                    if (ask == null || c.DistanceSq < ask.Value.DistanceSq) ask = c;
+                    break;
             }
         }
-        var pick = grudge ?? racket ?? offerFighter ?? offerAny;
+        var pick = grudge ?? racket ?? offerFighter ?? offerAny ?? ask;
         return pick is { } p ? (p.Index, p.Code) : (-1, ApproachCode.None);
     }
 }

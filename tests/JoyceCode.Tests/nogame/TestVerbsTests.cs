@@ -166,4 +166,19 @@ public class TestVerbsTests
             Assert.True(d - 2f < 12f, $"d={d}: A still in range beside B");
         }
     }
+
+    /* KAR-556: test.tale.know and test.player.walkNear take "<selector> <number>". */
+    [Fact]
+    public void KnowAndWalkNearParseASelectorAndANumber()
+    {
+        Assert.True(TestVerbs.TryParseSelectorNumber("need 0.4", out var sel, out float n));
+        Assert.Equal("need", sel);
+        Assert.Equal(0.4f, n, 3);
+        Assert.True(TestVerbs.TryParseSelectorNumber("  npc:12   8 ", out sel, out n));
+        Assert.Equal(("npc:12", 8f), (sel, n));
+        Assert.False(TestVerbs.TryParseSelectorNumber("need", out _, out _));
+        Assert.False(TestVerbs.TryParseSelectorNumber("need 0,4", out _, out _));
+        Assert.False(TestVerbs.TryParseSelectorNumber("need 0.4 x", out _, out _));
+        Assert.False(TestVerbs.TryParseSelectorNumber(null, out _, out _));
+    }
 }

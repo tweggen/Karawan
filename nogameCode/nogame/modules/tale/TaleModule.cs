@@ -277,6 +277,7 @@ public class TaleModule : AModule
         // S5-b: a test's standing override is never saved, and the surfaced set is chosen again.
         _taleManager.StandingOverride = null;
         _taleManager.Surfacing.Clear();
+        _taleManager.WalkUps.Clear();
         if (objGameState is not GameState gs) return;
 
         if (!string.IsNullOrEmpty(gs.TaleDeviations))
@@ -819,7 +820,8 @@ public class TaleModule : AModule
      * TALE S4b T2 (KAR-541, plan §2.1): once a second, a materialised NPC within reach of the
      * walking player that holds a grudge (ConfrontationRules.HoldsGrudge) is told to confront
      * the player - its strategy decides whether its own state allows it. The nearest one only,
-     * and only while nobody fights the player already.
+     * and only while nobody fights the player already. One driver for every walk-up: a grudge, the
+     * racket, its offer (KAR-548) and, last, an NPC asking with its request (S5-c, KAR-556).
      */
     private void _lookForGrudges(float dt, DateTime gameNow)
     {
@@ -841,6 +843,7 @@ public class TaleModule : AModule
         Vector3 player = gameState.PlayerPosition;
         float rangeSq = RacketRules.OfferRange * RacketRules.OfferRange;
         bool canPay = gameState.Cash >= RacketRules.Fee;
+        bool requestQuest = TaleNarrationBindings.PlayerHasRequestQuest();
         // T4 (KAR-548): racket statuses and group types, once per group per tick.
         var racket = new Dictionary<(int, int), RacketStatus?>();
         var entities = new List<DefaultEcs.Entity>();
@@ -860,6 +863,8 @@ public class TaleModule : AModule
             bool fighter = role?.FightsBack == true;
             // The rule is shared with S5-a's opportunity scan (KAR-554).
             var code = _taleManager.ApproachCodeOf(npc, role, gameNow, canPay, racket);
+            // S5-c (KAR-556): else it may walk up with its request - surfaced, known, the rate allows.
+            if (code == ApproachCode.None && _taleManager.MayAsk(npc, gameNow, requestQuest)) code = ApproachCode.Ask;
             if (code == ApproachCode.None) continue;
             candidates.Add(new ApproachCandidate(entities.Count, dSq, code, fighter));
             entities.Add(e);
@@ -875,6 +880,7 @@ public class TaleModule : AModule
         {
             ApproachCode.Grudge => "grudge",
             ApproachCode.Racket => nogame.characters.citizen.TaleEntityStrategy.RacketCode,
+            ApproachCode.Ask => nogame.characters.citizen.TaleEntityStrategy.AskCode,
             _ => nogame.characters.citizen.TaleEntityStrategy.OfferCode
         };
         Trace(_dcEntity, $"Approach driver: sends NPC {entities[index].Get<engine.tale.components.TaleNpcId>().NpcId} ({evCode}).");
