@@ -629,6 +629,17 @@ starts. Declining is declining the request. Verbs: `test.tale.know <selector> <t
 - Verb: `test.tale.pressure <subject> [by <aggressor>] [tell <speaker>]`. It takes the selectors
   `known` and `told`, and `any:`. Game script: `tale-rumour.json`.
 
+**Taking sides** (S5-e1a, KAR-558; plan §11). `PlayerRequests.TakeSidesOffer` runs before the other
+offers: the NPC's group A has a rival B (`TaleManager.GetRival`, tension ≥ `RivalTension`), the
+player is Entangled, B's standing is ≥ 0.10 with someone in it knowing the player
+(`SideRules.StandsWell`), the NPC passes the ask's gate, and A has not asked today (`SideBook`, in
+memory). Among the `take_sides` types it can make, `SideRules.Choose` picks one per (NPC, game day).
+The kind counts as gated everywhere (`PlayerRequestDefinition.IsGated`: marker colour, walk-up,
+refused favour) and is surfaced only at Entangled (`OpportunityTraits.TakeSides`). The only shipped
+ask is `side_pay`: `tale.side.pay` takes the cash through `PlayerConversation.Pay` (`fund_war`) and
+then `CompleteTakeSides` applies the favour and the war effects (`TaleManager.ApplyWarEffects`:
+property deltas on both groups' members and the pair's tension; nothing when B is gone).
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,
@@ -723,6 +734,7 @@ TALE `Location`s: homes, workplaces, shops, venues and street junctions.
 | `WalkUpRateBook`, `AskRules` | `WalkUpAsk.cs` | S5-c: whether an NPC who knows the player walks up with its request, and how often. |
 | `HookDetector`, `Hook`, `RumourChoice`, `Rumour` | `Hooks.cs` | S5-d: trouble of people the player knows (H1-H3), and which a speaker tells. |
 | `PlacePhrase`; `NpcNames`, `NpcLooks` | same-named files (`NpcNames.cs` holds both) | S5-d: how a speaker names a place; an NPC's generated name and the model it wears. |
+| `SideRules`, `SideBook` | `TakingSides.cs` | S5-e: whether the player may be asked to take sides, which ask an NPC makes today, which groups asked today. |
 | `TaleOverlayText`, `TaleOverlayModule` | `TaleOverlayText.cs`, `nogameCode/nogame/modules/debugger/` | Per-NPC debug overlay (§13). |
 | `TaleDebugSnapshot`, `TaleDebugSnapshotBuilder`, `TaleDebugState`; `joyce.ui.Tale` | `TaleDebugSnapshot*.cs`; `JoyceCode/ui/Tale.cs` | ImGui TALE panel and its snapshot (§13). |
 

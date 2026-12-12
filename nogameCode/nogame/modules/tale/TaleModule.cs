@@ -278,6 +278,8 @@ public class TaleModule : AModule
         _taleManager.StandingOverride = null;
         _taleManager.Surfacing.Clear();
         _taleManager.WalkUps.Clear();
+        _taleManager.Sides.Clear();
+        _taleManager.PlayerRequests.SideOverride.Clear();
         if (objGameState is not GameState gs) return;
 
         if (!string.IsNullOrEmpty(gs.TaleDeviations))
@@ -501,6 +503,46 @@ public class TaleModule : AModule
                             // KAR-548: what a test (and later a UI) can see of a payment.
                             if (paid) nogame.characters.citizen.ConfrontEvents.Push(
                                 nogame.characters.citizen.ConfrontEvents.Paid, $"{session.NpcId}:{amount}:{cash}");
+                        });
+                    });
+
+                    /*
+                     * TALE S5-e (KAR-558, plan §11.2): the player pays a take-sides ask (side_pay) - the
+                     * cash and fund_war through PlayerConversation.Pay, then the side's success and war
+                     * effects. One event, so the effects never follow a payment that did not happen. The
+                     * asker and the rival come from the offer found when the conversation began.
+                     */
+                    narrationMgr.RegisterEventHandler("tale.side.pay", desc =>
+                    {
+                        var session = TaleNarrationBindings.Session;
+                        var offer = TaleNarrationBindings.CurrentOffer;
+                        var schedule = TaleNarrationBindings.GetCurrentSchedule();
+                        if (session == null || offer == null || !offer.IsTakeSides || offer.Amount <= 0
+                            || offer.RequesterId != session.NpcId)
+                        {
+                            Warning($"TALE: tale.side.pay without a matching take-sides offer; nothing paid.");
+                            return Task.CompletedTask;
+                        }
+                        return _onLogicalThread("tale.side.pay", () =>
+                        {
+                            var gameState = TaleNarrationBindings.TryGetGameState();
+                            if (gameState == null)
+                            {
+                                Warning($"TALE: tale.side.pay before the game state exists; nothing paid.");
+                                return;
+                            }
+                            var now = _gameNowOrStart();
+                            int cash = gameState.Cash;
+                            bool paid = PlayerConversation.Pay(_taleManager, session, SideRules.PayInteraction,
+                                offer.Amount, ref cash, now);
+                            gameState.Cash = cash;
+                            if (paid) _taleManager.PlayerRequests.CompleteTakeSides(offer, now);
+                            TaleNarrationBindings.RefreshPlayerProps(schedule);
+                            Trace($"TALE: tale.side.pay {offer.Amount} to NPC {session.NpcId} against group "
+                                  + $"{offer.RivalGroupId}: {(paid ? "paid" : "refused")}, cash now {cash}");
+                            if (paid) nogame.characters.citizen.ConfrontEvents.Push(
+                                nogame.characters.citizen.ConfrontEvents.SidePaid,
+                                $"{session.NpcId}:{offer.RivalGroupId}:{offer.Amount}:{cash}");
                         });
                     });
                 }

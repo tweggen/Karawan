@@ -278,7 +278,7 @@ public static class TestVerbs
     public static string WhyNotMadeUp(PlayerRequestDefinition def)
     {
         if (def?.Need == null) return "the request has no need";
-        if (def.IsTrustGated) return "it is trust-gated";
+        if (def.IsGated) return def.IsTakeSides ? "it is a take-sides ask (test.tale.war)" : "it is trust-gated";
         if (def.Need.Desperation != null) return "it needs desperation, computed from several properties";
         return null;
     }

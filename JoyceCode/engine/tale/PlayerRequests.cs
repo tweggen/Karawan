@@ -13,7 +13,12 @@ namespace engine.tale;
 public sealed record PlayerOffer(
     int RequesterId, string Type, int? PoolRequestId,
     int PickupLocationId, Vector3 PickupPosition, string PickupPhrase,
-    int DeliverLocationId, Vector3 DeliverPosition, string DeliverPhrase = "home");
+    int DeliverLocationId, Vector3 DeliverPosition, string DeliverPhrase = "home",
+    int RivalGroupId = -1, int Amount = 0)
+{
+    /// <summary>S5-e: an ask to take sides against <see cref="RivalGroupId"/>.</summary>
+    public bool IsTakeSides => RivalGroupId >= 0;
+}
 
 
 /// <summary>
@@ -92,13 +97,92 @@ public class PlayerRequests
     {
         var npc = _manager.GetSchedule(npcId);
         if (npc == null) return null;
+
+        // S5-e (§11.1): a take-sides ask comes before every other offer.
+        var side = TakeSidesOffer(npc, now);
+        if (side != null) return side;
+
         foreach (var def in _registry.InOrder)
         {
+            if (def.IsTakeSides) continue;
             if (def.IsTrustGated && !PassesGate(npc, def.Gate)) continue;
             var offer = _offerOf(npc, def, now);
             if (offer != null) return offer;
         }
         return null;
+    }
+
+
+    /// <summary>
+    /// S5-e (KAR-558, plan §11.1-11.2): the take-sides ask <paramref name="npc"/> would make now, or
+    /// null. Its group A is at war with B, the player is Entangled and stands well with B, the NPC
+    /// passes the ask's trust gate, and A has not asked today. Among the asks it can make, one per
+    /// game day (<see cref="SideRules.Choose"/>).
+    /// </summary>
+    public PlayerOffer TakeSidesOffer(NpcSchedule npc, DateTime now)
+    {
+        if (npc == null || npc.GroupId < 0) return null;
+        List<PlayerRequestDefinition> asks = null;
+        foreach (var def in _registry.InOrder)
+            if (def.IsTakeSides) (asks ??= new List<PlayerRequestDefinition>()).Add(def);
+        if (asks == null) return null;
+
+        int rival = _manager.GetRival(npc.ClusterIndex, npc.GroupId, now);
+        if (rival < 0) return null;
+        if (_manager.Sides.AskedToday(npc.ClusterIndex, npc.GroupId, now)) return null;
+        if (!SideRules.StandsWell(_manager.GetGroupStanding(npc.ClusterIndex, rival))) return null;
+        if (_manager.GetPlayerStanding(npc.ClusterIndex, now).Level < StandingLevel.Entangled) return null;
+
+        var eligible = new List<PlayerRequestDefinition>();
+        foreach (var def in asks)
+        {
+            if (!PassesGate(npc, def.Gate)) continue;
+            if (_declined.TryGetValue((npc.NpcId, def.Type), out var at)
+                && now >= at && now < at.AddMinutes(DeclineCooldownGameMinutes)) continue;
+            var roles = def.Need?.Roles;
+            if (roles != null && roles.Count > 0
+                && !roles.Exists(r => string.Equals(r, npc.Role, StringComparison.OrdinalIgnoreCase))) continue;
+            // Only the quest-less ask so far (S5-e1a); the quest asks come with S5-e2/e3.
+            if (!string.IsNullOrEmpty(def.Quest)) continue;
+            eligible.Add(def);
+        }
+        if (eligible.Count == 0) return null;
+
+        string forced = SideOverride != null && SideOverride.TryGetValue(npc.NpcId, out var f) ? f : null;
+        var chosen = forced != null
+            ? eligible.Find(d => d.Type == forced)
+            : eligible[SideRules.Choose(npc.NpcId, now, eligible.Count)];
+        if (chosen == null) return null;
+
+        return new PlayerOffer(npc.NpcId, chosen.Type, null, -1, Vector3.Zero, "", -1, Vector3.Zero, "",
+            RivalGroupId: rival, Amount: chosen.Amount);
+    }
+
+
+    /// <summary>
+    /// S5-e test override (test.tale.side): the ask an NPC makes, when it can make it, instead of the
+    /// day's choice. Never saved.
+    /// </summary>
+    public Dictionary<int, string> SideOverride { get; } = new();
+
+
+    /// <summary>
+    /// S5-e: the player paid a quest-less take-sides ask (side_pay); the payment itself (cash and
+    /// fund_war) is the caller's, through PlayerConversation.Pay. Applies the success outcome to the
+    /// asker and the war effects (§11.4) to both groups, and stamps the group's ask for today. False if
+    /// <paramref name="offer"/> is not a take-sides offer or the asker is gone.
+    /// </summary>
+    public bool CompleteTakeSides(PlayerOffer offer, DateTime now)
+    {
+        if (offer == null || !offer.IsTakeSides) return false;
+        var def = _registry.Get(offer.Type);
+        var npc = _manager.GetSchedule(offer.RequesterId);
+        if (def == null || npc == null) return false;
+        _manager.Sides.Stamp(npc.ClusterIndex, npc.GroupId, now);
+        if (!_apply(offer.RequesterId, def.OnSuccess, now)) return false;
+        _manager.ApplyWarEffects(npc.ClusterIndex, npc.GroupId, offer.RivalGroupId, def.OnSuccess, now);
+        Trace(_dc, $"player took npc={offer.RequesterId}'s side ({offer.Type}) against group {offer.RivalGroupId}");
+        return true;
     }
 
 
@@ -267,6 +351,8 @@ public class PlayerRequests
         var npc = _manager.GetSchedule(npcId);
         var def = _registry.Get(type);
         if (npc == null || def == null) return null;
+        // S5-e: the quest-less ask is paid, not accepted; the quest asks come with S5-e2/e3.
+        if (def.IsTakeSides) return null;
         if (def.IsTrustGated && !PassesGate(npc, def.Gate)) return null;
         var offer = _offerOf(npc, def, now);
         if (offer == null) return null;
@@ -303,9 +389,11 @@ public class PlayerRequests
         if (npc == null) return "";
 
         var parts = new List<string>();
-        if (!string.IsNullOrEmpty(def.OnSuccess.Interaction))
+        // S5-e: a paid ask's trust comes from the payment (fund_war), not from its success outcome.
+        string interaction = def.OnSuccess.Interaction ?? (def.Amount > 0 ? SideRules.PayInteraction : null);
+        if (!string.IsNullOrEmpty(interaction))
         {
-            float delta = _manager.PlayerInteractions.PreviewTrustDelta(offer.RequesterId, def.OnSuccess.Interaction, now);
+            float delta = _manager.PlayerInteractions.PreviewTrustDelta(offer.RequesterId, interaction, now);
             if (delta > 0.005f) parts.Add(string.Create(CultureInfo.InvariantCulture, $"+{delta:0.00} trust"));
         }
         if (npc.GroupId >= 0)
@@ -328,7 +416,10 @@ public class PlayerRequests
         _declined[(npcId, type)] = now;
         var def = _registry.Get(type);
         if (def?.OnDecline != null) _apply(npcId, def.OnDecline, now);
-        if (def != null && def.IsTrustGated && _manager.GetSchedule(npcId) is { } npc)
+        // S5-e: a refused take-sides ask closes the group's asking for today; B never learns of it.
+        if (def != null && def.IsTakeSides && _manager.GetSchedule(npcId) is { GroupId: >= 0 } asker)
+            _manager.Sides.Stamp(asker.ClusterIndex, asker.GroupId, now);
+        if (def != null && def.IsGated && _manager.GetSchedule(npcId) is { } npc)
         {
             PlayerFavours.Add(npc, PlayerFavours.Refused);
             _manager.MarkPlayerContact(npc);

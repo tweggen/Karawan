@@ -41,6 +41,8 @@ public static class ConfrontEvents
     public const string WalkUpEnded = "tale.walkup.ended";
     /** "&lt;npc&gt;:&lt;amount&gt;:&lt;cashAfter&gt;" when the player pays protection. */
     public const string Paid = "tale.paid";
+    /** TALE S5-e (KAR-558): "&lt;npc&gt;:&lt;rival group&gt;:&lt;amount&gt;:&lt;cashAfter&gt;" when the player pays a take-sides ask. */
+    public const string SidePaid = "tale.side.paid";
 
     public const string ReasonDone = "done";
     public const string ReasonBusy = "busy";

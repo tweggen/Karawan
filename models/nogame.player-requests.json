@@ -1,4 +1,17 @@
 {
+  "side_pay": {
+    "kind": "take_sides",
+    "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },
+    "amount": 60,
+    "on_success": {
+      "favour": true,
+      "rival_properties": { "fear": 0.1 },
+      "own_properties": { "fear": -0.05 },
+      "tension": 0.1
+    },
+    "on_fail": null,
+    "on_decline": { "interaction": "refused_me" }
+  },
   "help_request": {
     "kind": "trust_gated",
     "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },

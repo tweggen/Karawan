@@ -10,7 +10,7 @@ namespace engine.tale;
 /// whether the player knows its NPC, whether its request is trust-gated, and what counts as "the
 /// same" for variety (the request type; the kind for the others).
 /// </summary>
-public readonly record struct OpportunityTraits(bool Known, bool TrustGated, string Variety);
+public readonly record struct OpportunityTraits(bool Known, bool TrustGated, string Variety, bool TakeSides = false);
 
 
 /// <summary>What the budget surfaced around the player, and what stays latent within the count radius.</summary>
@@ -94,7 +94,9 @@ public sealed class SurfacingBudget
     /// </summary>
     public static bool Allowed(StandingLevel level, Opportunity o, OpportunityTraits t) => o.Kind switch
     {
-        OpportunityKind.Request => !t.TrustGated || level >= StandingLevel.Connected,
+        // S5-e (§11.1): a take-sides ask only at Entangled; other trust-gated requests from Connected on.
+        OpportunityKind.Request => t.TakeSides ? level >= StandingLevel.Entangled
+                                   : !t.TrustGated || level >= StandingLevel.Connected,
         OpportunityKind.Approach => true,     // the racket's offer (S4b), at every level
         OpportunityKind.Situation => true,
         OpportunityKind.Hook => level >= StandingLevel.Connected,

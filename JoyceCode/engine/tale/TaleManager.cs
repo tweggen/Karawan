@@ -1421,10 +1421,10 @@ public class TaleManager
         // shown on is a stranger.
         bool known = o.Kind == OpportunityKind.Hook
                      || _knowsPlayer(o.NpcId) || (o.OtherNpcId >= 0 && _knowsPlayer(o.OtherNpcId));
-        bool gated = o.Kind == OpportunityKind.Request && o.Type != null
-                     && PlayerRequests.Registry.Get(o.Type) is { IsTrustGated: true };
+        var def = o.Kind == OpportunityKind.Request && o.Type != null ? PlayerRequests.Registry.Get(o.Type) : null;
+        bool gated = def is { IsGated: true };
         string variety = o.Kind == OpportunityKind.Request ? $"request:{o.Type}" : o.Kind.ToString();
-        return new OpportunityTraits(known, gated, variety);
+        return new OpportunityTraits(known, gated, variety, def is { IsTakeSides: true });
     }
 
 
@@ -1443,6 +1443,73 @@ public class TaleManager
         Surfacing.Update(scan, level, TraitsOf, requestQuestRunning);
 
 
+    /// <summary>TALE S5-e (KAR-558): which groups asked the player to take sides today; in memory, cleared on load.</summary>
+    public SideBook Sides { get; } = new();
+
+
+    /// <summary>
+    /// TALE S5-e: the group <paramref name="groupId"/> is at war with - its top rival with tension at
+    /// least <see cref="GroupAggregate.RivalTension"/> - or -1.
+    /// </summary>
+    public int GetRival(int clusterIndex, int groupId, DateTime gameNow)
+    {
+        if (groupId < 0) return -1;
+        lock (_loSocial)
+        {
+            var relations = _relationsOf(clusterIndex);
+            if (relations == null) return -1;
+            int rival = relations.TopRival(groupId, gameNow);
+            if (rival < 0 || relations.Get(groupId, rival, gameNow).Tension < GroupAggregate.RivalTension) return -1;
+            return _socialStates[clusterIndex].Groups.ContainsKey(rival) ? rival : -1;
+        }
+    }
+
+
+    /// <summary>
+    /// TALE S5-e (plan §11.4): the player's help tips the war - the outcome's rival properties on every
+    /// member of <paramref name="rivalId"/>, its own properties on every member of
+    /// <paramref name="groupId"/>, and its tension on the pair. Clamped to [0, 1]; writes no trust. With
+    /// the rival gone nothing is applied; an own group that is gone gets nothing. Logical thread.
+    /// </summary>
+    public void ApplyWarEffects(int clusterIndex, int groupId, int rivalId, PlayerRequestOutcome outcome, DateTime gameNow)
+    {
+        if (outcome == null) return;
+        lock (_loSocial)
+        {
+            if (!_socialStates.TryGetValue(clusterIndex, out var social)) return;
+            // No rival left (dissolved, or its id is gone): the war is over, nobody is touched (§11.3).
+            if (!social.Groups.TryGetValue(rivalId, out var rival))
+            {
+                Trace(_dc, $"S5-e: group {rivalId} is gone; no war effects for group {groupId}'s ask.");
+                return;
+            }
+            _addToMembers(rival, outcome.RivalProperties);
+            bool hasOwn = social.Groups.TryGetValue(groupId, out var own);
+            if (hasOwn) _addToMembers(own, outcome.OwnProperties);
+            if (hasOwn && outcome.Tension != 0f)
+                social.Relations.Grow(groupId, rivalId, outcome.Tension, 0f, gameNow);
+            Trace(_dc, $"S5-e: war effects on group {rivalId}, by group {groupId}'s ask (own {(hasOwn ? "yes" : "gone")}), "
+                       + $"tension {outcome.Tension:+0.00;-0.00}");
+        }
+    }
+
+
+    private void _addToMembers(RuntimeGroup group, Dictionary<string, float> deltas)
+    {
+        if (deltas == null || deltas.Count == 0) return;
+        foreach (int id in group.MemberIds)
+        {
+            if (!_schedules.TryGetValue(id, out var npc)) continue;
+            npc.Properties ??= new Dictionary<string, float>();
+            foreach (var (key, delta) in deltas)
+            {
+                float v = npc.Properties.TryGetValue(key, out var x) ? x : 0.5f;
+                npc.Properties[key] = Math.Clamp(v + delta, 0f, 1f);
+            }
+        }
+    }
+
+
     /// <summary>TALE S5-c (KAR-556): when NPCs last walked up unasked; in memory, cleared on load.</summary>
     public WalkUpRateBook WalkUps { get; } = new();
 
@@ -1459,7 +1526,7 @@ public class TaleManager
         if (!surfacing.IsSurfaced(npc.NpcId, OpportunityKind.Request)) return false;
         var offer = FindPlayerOffer(npc.NpcId, gameNow);
         if (offer == null) return false;
-        bool gated = PlayerRequests.Registry.Get(offer.Type) is { IsTrustGated: true };
+        bool gated = PlayerRequests.Registry.Get(offer.Type) is { IsGated: true };
         float? trust = PlayerTrust.Knows(npc) ? PlayerTrust.Get(npc) : null;
         return AskRules.MayAsk(surfacing.Level, true, gated, trust,
             WalkUps.RateAllows(gameNow), WalkUps.AskedToday(npc.NpcId, gameNow), requestQuestRunning);

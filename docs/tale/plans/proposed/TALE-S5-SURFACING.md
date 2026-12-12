@@ -4,7 +4,7 @@
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
 > **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`) · **Written:** 2026-12-08 · Line references are from
+> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a built** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects) · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,
@@ -528,11 +528,13 @@ reuses what exists where it can.
 - **Order among offers.** The take-sides branch runs first: an NPC who could ask either a
   take-sides favour or a food delivery asks the former.
 - **`side_pay` has no quest.** Its offer has no pickup and no destination. Accepting it is not
-  `tale.request.accept` (that always starts a request quest, `TaleModule.cs:444-466`) but
-  `tale.pay id=fund_war amount=60` followed by a new `tale.side.paid` event, whose handler applies
-  §11.3's success and §11.4's effects and stamps the secret. It credits the asker and B from
-  `TaleNarrationBindings.CurrentOffer`, not from the session alone; queued through
-  `_onLogicalThread`, it runs after `tale.pay`'s own handler (`TaleModule.cs:502-504`). `fund_war` joins
+  `tale.request.accept` (that always starts a request quest, `TaleModule.cs:444-466`) but one new
+  event, `tale.side.pay`: its handler takes the cash through `PlayerConversation.Pay` with
+  `fund_war`, and only if that succeeded applies §11.3's success and §11.4's effects
+  (`PlayerRequests.CompleteTakeSides`) and, from S5-e1b, stamps the secret. One event, so the
+  effects never follow a payment that did not happen. It credits the asker and B from
+  `TaleNarrationBindings.CurrentOffer`, not from the session alone, and reports `tale.side.paid`.
+  *(As built, S5-e1a: the review's two events became one.)* `fund_war` joins
   `PlayerConversation.PaymentInteractions` (`PlayerConversation.cs:43`). The paying choice is
   shown only when `player.cash` ≥ the amount; otherwise the player can only say "I don't have
   it", which is not a decline (no cooldown, no penalty).
@@ -659,10 +661,10 @@ target's id. A target whose schedule is gone ends the quest without the player's
 
 | WP | content | done when |
 |---|---|---|
-| **S5-e1a** the ask and pay | `IsGated` and the Entangled gate, the take-sides branch in `FindOffer`/`Accept`, §11.1's gates, the choice, `SideBook`, `side_pay` with `fund_war` and `tale.side.paid`, the effects (§11.4) and `ApplyGroupProperties`, `RivalGroupId`, the offer nodes | xUnit: gates (not Entangled, B disliked, A asked today), surfaced only at Entangled, the choice stable per day, `side_pay` effects per group, the decline is a refused favour |
-| **S5-e1b** the secret | the secret, the leak and its cost (§11.5), `sided_against_us`, `takes_sides`, `sided_against`, `test.tale.war/side/leak`, the pane node | xUnit: leak only within `LeakDays` and only with a rival, no draw without a secret, cost once per deed. Game script `tale-sides`: war, standing entangled, the player walks to A's member, pays, `test.tale.leak`, B's member greets with `sided_against`. Perf: stamp secrets on askers of the baked city, tick 7 days live, count leaks (target about half; tune `LeakChance`) |
-| **S5-e2** drive and inform | `rival_hangout` as pickup and destination, `InterruptNpc`, the drop-off raid and witnesses, the inform raid | xUnit for the destinations and the interrupt; the lift game script pattern with `test.tale.side … side_drive` |
-| **S5-e3** fight | the follow-one-NPC phase, `PlayerInteracted`, the target choice | xUnit for the target choice and completion; a game script with `test.player.punch` on the target |
+| **S5-e1a** the ask and pay (KAR-558) | `IsGated` and the Entangled gate, the take-sides branch in `FindOffer`/`Accept`, §11.1's gates, the choice, `SideBook`, `side_pay` with `fund_war` and `tale.side.paid`, the effects (§11.4) and `ApplyGroupProperties`, `RivalGroupId`, the offer nodes | xUnit: gates (not Entangled, B disliked, A asked today), surfaced only at Entangled, the choice stable per day, `side_pay` effects per group, the decline is a refused favour |
+| **S5-e1b** the secret (KAR-563) | the secret, the leak and its cost (§11.5), `sided_against_us`, `takes_sides`, `sided_against`, `test.tale.war/side/leak`, the pane node | xUnit: leak only within `LeakDays` and only with a rival, no draw without a secret, cost once per deed. Game script `tale-sides`: war, standing entangled, the player walks to A's member, pays, `test.tale.leak`, B's member greets with `sided_against`. Perf: stamp secrets on askers of the baked city, tick 7 days live, count leaks (target about half; tune `LeakChance`) |
+| **S5-e2** drive and inform (KAR-564) | `rival_hangout` as pickup and destination, `InterruptNpc`, the drop-off raid and witnesses, the inform raid | xUnit for the destinations and the interrupt; the lift game script pattern with `test.tale.side … side_drive` |
+| **S5-e3** fight (KAR-565) | the follow-one-NPC phase, `PlayerInteracted`, the target choice | xUnit for the target choice and completion; a game script with `test.player.punch` on the target |
 
 ### 11.9 Open points
 

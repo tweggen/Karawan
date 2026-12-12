@@ -333,6 +333,17 @@ public static class TaleNarrationBindings
                 catch (Exception e) { Warning($"TALE: the benefit of NPC {schedule.NpcId}'s request: {e.Message}"); }
             }
             Props.Set("npc.offer.benefit", benefit);
+            // TALE S5-e (KAR-558): a take-sides ask names the rival and, for a paid one, the amount.
+            string sideRival = "";
+            if (offer is { IsTakeSides: true })
+            {
+                try { sideRival = I.Get<TaleManager>().GetGroup(schedule.ClusterIndex, offer.RivalGroupId)?.Name ?? ""; }
+                catch (Exception e) { Warning($"TALE: the rival of NPC {schedule.NpcId}'s ask: {e.Message}"); }
+            }
+            Props.Set("npc.offer.rival_name", sideRival);
+            Props.Set("npc.offer.amount", (float)(offer?.Amount ?? 0));
+            _injectedKeys.Add("npc.offer.rival_name");
+            _injectedKeys.Add("npc.offer.amount");
             Props.Set("player.has_delivery", busy ? "true" : "false");
             _injectedKeys.Add("npc.offer.type");
             _injectedKeys.Add("npc.offer.pickup");
@@ -427,6 +438,10 @@ public static class TaleNarrationBindings
                 else if (key.StartsWith("npc.rumour.") || key == "npc.name" || key == "npc.first_name")
                 {
                     Props.Set(key, ""); // TALE S5-d: no name, no rumour is the empty string
+                }
+                else if (key == "npc.offer.amount")
+                {
+                    Props.Set(key, 0f); // TALE S5-e: no paid ask is 0
                 }
                 else if (key.StartsWith("npc.offer."))
                 {

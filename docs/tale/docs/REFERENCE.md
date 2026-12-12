@@ -167,7 +167,9 @@ names the pickup, e.g. "the diner") — what the NPC would ask, reset to empty �
 `npc.rumour.kind` (`pressure`, `unclaimed`, `war` or empty), `npc.rumour.subject` (whom the
 rumour is about: a person the player knows by name, or a group), `npc.rumour.place` (a place
 phrase, e.g. "down at the bar a few streets north") and `npc.rumour.group` (the aggressor's or
-the rival's group; "some people" when an aggressor has none). All are reset to empty.
+the rival's group; "some people" when an aggressor has none). All are reset to empty. (S5-e)
+`npc.offer.rival_name` (the group a take-sides ask is against, else empty) and
+`npc.offer.amount` (the cash a paid ask asks for, else 0).
 
 ## Player Requests (S3)
 
@@ -176,7 +178,8 @@ the rival's group; "some people" when an aggressor has none). All are reset to e
 
 | Key | Meaning |
 |-----|---------|
-| `kind` | `low_stakes` (anyone) or `trust_gated` (S3-d, with `gate`) |
+| `kind` | `low_stakes` (anyone), `trust_gated` (S3-d, with `gate`) or `take_sides` (S5-e: the NPC's group is at war, the player is Entangled and liked by the rival; with `gate`; asked before any other type) |
+| `amount` | (`take_sides`, no `quest`) the cash the ask is paid with, in the conversation (`tale.side.pay`) |
 | `need.roles` | roles that have the need; none: any |
 | `need.properties` | `{ "<property>": { "min": …, "max": … } }` on the NPC's current state; an NPC in a storylet that lowers a `min` property (eating) does not ask |
 | `need.in_transit` | only an NPC on its way somewhere |
@@ -187,13 +190,17 @@ the rival's group; "some people" when an aggressor has none). All are reset to e
 | `pickup.shop_type`, `pickup.phrase` | shop type filter; how the NPC names the place |
 | `deliver_to` | `home`, or `hangout_or_bar`: the group's hangout, else the nearest "Drink" social venue, at least `deliver_min_distance` (150 m) from the pickup |
 | `deadline_game_minutes` | after acceptance |
-| `on_success`, `on_fail`, `on_decline` | `interaction` applied to the requester, `requester_properties` added (clamped), `favour` |
+| `on_success`, `on_fail`, `on_decline` | `interaction` applied to the requester, `requester_properties` added (clamped), `favour`; (`take_sides`) `rival_properties` / `own_properties` added to every member of the rival / own group and `tension` to the pair |
 
 Shipped: `help_request` (trust-gated: workers and drifters with desperation ≥ 0.5, trust ≥ 0.3
 or group standing ≥ 0.15; a lift to the hangout or a bar, 90 min, `help`, anger −0.2, favour;
 declining applies `refused_me` −0.08 and sets `player_fact.favour_refused`), `food_delivery` (hunger ≥ 0.35, diner, 180 min, `help`, hunger −0.5, favour; fail
 `let_down`) and `lift_home` (walking, fatigue ≥ 0.4, 90 min, `help`, fatigue −0.2, favour).
-New player-only interaction ids: `refused_me` (−0.08), `encourage` (+0.03, 60 min, ×0.25 — the desperate merchant's
+S5-e: `side_pay` (take-sides, trust ≥ 0.3 or group standing ≥ 0.15, 60 cash through `fund_war`
++0.2; the rival's members fear +0.1, the own group's −0.05, tension +0.1; favour; declining as
+`help_request`'s; once a group asked, accepted or declined, none of its members asks again that
+game day). New player-only interaction ids: `fund_war` (+0.2, 1440 min, `wealthPerCash`, a payment
+like `pay`, fact `funded_war`, never retold), `refused_me` (−0.08), `encourage` (+0.03, 60 min, ×0.25 — the desperate merchant's
 "put in a word") and `let_down` (−0.05, `let_me_down`).
 
 ## NPC Roles
