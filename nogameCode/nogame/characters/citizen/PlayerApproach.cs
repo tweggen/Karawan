@@ -19,6 +19,69 @@ internal static class PlayerApproach
         float? surface = HoverSurfaceProbe.SurfaceBelow(I.Get<engine.physics.API>(), at, self);
         return HoverSurfaceProbe.WalkingFloorHeight(terrain, surface);
     }
+
+
+    /**
+     * KAR-562: the most the walking floor may change from one step to the next (a kerb, a
+     * stair). A straight-line walker that would change more is at a ledge: stepping on would
+     * drop it to the ground below a block edge or a deck (CI: 3.8 m in one step), where the
+     * floor probe, starting 2 m up, never finds the way back and the ledge hides the player.
+     */
+    public const float MaxStep = 0.5f;
+
+    /** Would a step from a floor at <paramref name="here"/> to one at <paramref name="next"/> cross a ledge? */
+    public static bool IsLedge(float here, float next) => System.MathF.Abs(next - here) > MaxStep;
+
+
+    /** How far apart WalkableStraight samples the floor. */
+    public const float SampleSpacing = 0.25f;
+
+    /**
+     * KAR-562: can a straight-line walker go from <paramref name="from"/> to <paramref name="to"/>
+     * (both feet positions) without crossing a ledge? Null if so, else where the ledge is.
+     */
+    public static string LedgeOnTheWay(in Vector3 from, in Vector3 to, in Entity self)
+    {
+        var flat = (to - from) with { Y = 0f };
+        float length = flat.Length();
+        int n = System.Math.Max(1, (int)System.MathF.Ceiling(length / SampleSpacing));
+        float floor = FloorAt(from, self);
+        for (int i = 1; i <= n; i++)
+        {
+            var next = from + flat * (i / (float)n);
+            next.Y = floor;
+            float nextFloor = FloorAt(next, self);
+            if (IsLedge(floor, nextFloor))
+                return $"a ledge of {nextFloor - floor:F1} m {i * length / n:F1} m along";
+            floor = nextFloor;
+        }
+        return null;
+    }
+
+
+    /**
+     * What blocks the eye-height line from <paramref name="fromFeet"/> to <paramref name="toFeet"/>
+     * (anything static: a building, the terrain, a ledge), or null when it is clear. One ray.
+     */
+    public static string SightBlocker(in Vector3 fromFeet, in Vector3 toFeet)
+    {
+        var eye = fromFeet + new Vector3(0f, 1.5f, 0f);
+        var target = toFeet + new Vector3(0f, 1.5f, 0f);
+        string blocker = null;
+        float length = Vector3.Distance(eye, target);
+        I.Get<engine.physics.API>().RayCastSync(eye, target - eye, 1f, (cRef, props, t, _) =>
+        {
+            if (t <= 0.02f || t >= 0.98f) return;
+            if (props == null
+                || (props.SolidLayerMask & (CollisionProperties.Layers.StaticEnvironment | CollisionProperties.Layers.Terrain)) != 0)
+            {
+                blocker ??= props == null
+                    ? $"a {cRef.Mobility} body without properties {t * length:F1} m along"
+                    : $"'{props.Name}' ({props.SolidLayerMask}) {t * length:F1} m along";
+            }
+        });
+        return blocker == null ? null : $"{blocker}, eye {eye} -> player {target}";
+    }
 }
 
 
@@ -41,24 +104,9 @@ internal sealed class SightLine
         if (_since < 0.25f) return BlockedFor <= 0f;
         _since = 0f;
 
-        var eye = from + new Vector3(0f, 1.5f, 0f);
-        var target = player + new Vector3(0f, 1.5f, 0f);
-        bool blocked = false;
-        string blocker = null;
-        float length = Vector3.Distance(eye, target);
-        I.Get<engine.physics.API>().RayCastSync(eye, target - eye, 1f, (cRef, props, t, _) =>
-        {
-            if (t <= 0.02f || t >= 0.98f) return;
-            if (props == null
-                || (props.SolidLayerMask & (CollisionProperties.Layers.StaticEnvironment | CollisionProperties.Layers.Terrain)) != 0)
-            {
-                blocked = true;
-                blocker ??= props == null
-                    ? $"a {cRef.Mobility} body without properties {t * length:F1} m along"
-                    : $"'{props.Name}' ({props.SolidLayerMask}) {t * length:F1} m along";
-            }
-        });
-        Blocker = blocked ? $"{blocker}, eye {eye} -> player {target}" : null;
+        string blocker = PlayerApproach.SightBlocker(from, player);
+        bool blocked = blocker != null;
+        Blocker = blocker;
         BlockedFor = blocked ? BlockedFor + 0.25f : 0f;
         return !blocked;
     }

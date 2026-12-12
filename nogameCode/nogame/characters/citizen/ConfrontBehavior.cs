@@ -35,6 +35,7 @@ public class ConfrontBehavior : ABehavior
     private Quaternion _orientation = Quaternion.Identity;
     private float _elapsed;
     private readonly SightLine _sight = new();
+    private float _floor = float.NaN;   // KAR-562: the floor under the last step
     private bool _noticed;
     private AnimationDriver _driver;
     private string _clip;
@@ -170,7 +171,7 @@ public class ConfrontBehavior : ABehavior
         if (_staggerLeft > 0f)
         {
             _staggerLeft -= dt;
-            _position.Y = PlayerApproach.FloorAt(_position, entity);
+            _position.Y = _floor = PlayerApproach.FloorAt(_position, entity);
             I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
             _animate(entity, _cmd.IdleAnimName);
             return;
@@ -210,7 +211,17 @@ public class ConfrontBehavior : ABehavior
             float step = MathF.Min(ConfrontationRules.ApproachSpeed * dt,
                 distance - (ConfrontationRules.StrikeRange - 0.1f));
             var next = _position + Vector3.Normalize(toPlayer) * step;
-            next.Y = PlayerApproach.FloorAt(next, entity);
+            // KAR-562: never step off a ledge - the floor below it is out of reach, and so is the player.
+            if (float.IsNaN(_floor)) _floor = PlayerApproach.FloorAt(_position, entity);
+            float nextFloor = PlayerApproach.FloorAt(next, entity);
+            if (PlayerApproach.IsLedge(_floor, nextFloor))
+            {
+                Trace(engine.Dc.TaleEntity, $"NPC {_npcId} approach stops at a ledge {distance:F1} m from the player: floor {_floor:F1} -> {nextFloor:F1} at {next}.");
+                _part.BreakOff(ConfrontEvents.ReasonBlocked);
+                return;
+            }
+            next.Y = nextFloor;
+            _floor = nextFloor;
             _position = next;
             clip = _cmd.RunAnimName;
         }

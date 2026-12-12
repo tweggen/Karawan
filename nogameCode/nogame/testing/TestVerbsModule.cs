@@ -583,6 +583,40 @@ public class TestVerbsModule : AModule
     }
 
 
+    /**
+     * KAR-562: from <paramref name="npcAt"/>, the direction to stand <paramref name="distance"/> away
+     * in, so the NPC can walk straight to the player: no ledge on the line and a clear sight line.
+     * The direction toward the player first, then turning away from it in 45-degree steps. CI once
+     * stood the player across a 3.8 m ledge from a gang member, which walked off it and lost sight.
+     * Falls back to the direction toward the player, with a warning, when no direction is clear.
+     */
+    private static Vector3 _approachDirection(Vector3 npcAt, Vector3 player, float distance, Entity npc)
+    {
+        var toward = (player - npcAt) with { Y = 0f };
+        toward = toward.LengthSquared() > 1e-4f ? Vector3.Normalize(toward) : Vector3.UnitX;
+        string first = null;
+        foreach (int k in new[] { 0, 1, -1, 2, -2, 3, -3, 4 })
+        {
+            var dir = Vector3.Transform(toward, Quaternion.CreateFromAxisAngle(Vector3.UnitY, k * MathF.PI / 4f));
+            var stand = npcAt + dir * distance;
+            string why = PlayerApproach.LedgeOnTheWay(npcAt, stand, npc);
+            if (why == null)
+            {
+                stand.Y = _walkingFloorAt(stand with { Y = npcAt.Y }, npc);
+                why = PlayerApproach.SightBlocker(npcAt, stand);
+            }
+            if (why == null)
+            {
+                if (k != 0) Trace(_dcVerbs, $"stand {k * 45} degrees round the NPC (toward the player: {first})");
+                return dir;
+            }
+            first ??= why;
+        }
+        Warning($"TestVerbsModule: no clear straight walk to the NPC at {npcAt} from any side ({first}); standing toward the player.");
+        return toward;
+    }
+
+
     /** Walk the player to <paramref name="stand"/>, facing <paramref name="look"/>, then run <paramref name="then"/>. */
     private void _walkTo(Vector3 stand, Vector3 look, Action then)
     {
@@ -623,8 +657,7 @@ public class TestVerbsModule : AModule
         if (I.Get<RoleRegistry>().Get(p.Npc.Role ?? "")?.FightsBack == true) _pinFear(p.Npc);
         var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
-        var away = (player - at) with { Y = 0f };
-        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        var away = _approachDirection(at, player, PunchReach, p.E);
         _approached = p.E;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
     }
@@ -787,8 +820,7 @@ public class TestVerbsModule : AModule
         }
         var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
-        var away = (player - at) with { Y = 0f };
-        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        var away = _approachDirection(at, player, metres, p.E);
         _walkTo(at + away * metres, at, () => _push(WalkedNear, p.Id.ToString()));
     }
 
@@ -917,8 +949,7 @@ public class TestVerbsModule : AModule
         _pinFear(p.Npc);
         var target = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? target;
-        var away = (player - target) with { Y = 0f };
-        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        var away = _approachDirection(target, player, NearGangDistance, p.E);
         _walkTo(target + away * NearGangDistance, target, () => _push(GangNear, p.Id.ToString()));
     }
 
@@ -969,8 +1000,7 @@ public class TestVerbsModule : AModule
         var tm = I.Get<TaleManager>();
         var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
-        var away = (player - at) with { Y = 0f };
-        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        var away = _approachDirection(at, player, ProvokeDistance, p.E);
         // The grudge is given on arrival: given first, the NPC would act on it during the walk
         // and report its start before this reports Provoked (a script waiting for Provoked
         // would drop the start).

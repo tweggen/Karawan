@@ -431,6 +431,11 @@ is dispatched and again right before `Start`.
 "approach" is taken by the test verb where the *player* walks up):
 - notices (0.5 s), walks at walking pace on the walking floor with `ConfrontBehavior`'s floor and
   line-of-sight code (shared), stops at 1.5 m, faces the player, starts the conversation;
+- (KAR-562) neither walker steps across a **ledge**: a step whose walking floor differs by more
+  than `PlayerApproach.MaxStep` (0.5 m) from the last one breaks off as `blocked`, traced as
+  "stops at a ledge". Walking straight at the player, an NPC once walked off a 3.8 m block edge in
+  CI; from below the floor probe (2 m up) never found the way back, and the edge hid the player.
+  The test verbs that walk the player up to an NPC choose a side the NPC can walk straight from;
 - **breaks off** before talking if: the player boards the ship, is knocked out, is > 30 m away, a
   conversation or narration starts (the test above), or 30 s pass;
 - **during** the dialogue it keeps the NPC standing facing the player and ends it itself - the
