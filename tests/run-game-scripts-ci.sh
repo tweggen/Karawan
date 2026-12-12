@@ -54,6 +54,8 @@ lane_a() {
     SCRIPT_TIMEOUT=300 run tale-racket tests/game/tale-racket.json
     # S5-d: someone the player knows is pressed; an NPC who knows of it tells the player.
     run tale-rumour            tests/game/tale-rumour.json
+    # S5-e2: the player drives a raider to the rival's place.
+    run tale-sides-drive       tests/game/tale-sides-drive.json
 }
 
 lane_b() {

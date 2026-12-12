@@ -100,6 +100,25 @@ public class RequestQuestStrategy : AOneOfStrategy
     }
 
 
+    /*
+     * TALE S5-e2 (KAR-564, plan §11.5): a raider dropped off at the rival's hangout - members of the
+     * rival group who see the player there (25 m, line of sight) know at once who brought it.
+     */
+    public const float SeenAtDeliveryRadius = 25f;
+
+    private void _seenAtDelivery(engine.tale.TaleManager tm, engine.tale.PlayerRequest request, System.DateTime now)
+    {
+        if (request.RivalGroupId < 0 || tm.PlayerRequests.Registry.Get(request.Type) is not { SeenAtDelivery: true }) return;
+        var asker = tm.GetSchedule(request.RequesterId);
+        if (asker == null) return;
+        var at = nogame.modules.tale.TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? request.DeliverPosition;
+        var seen = nogame.modules.tale.PlayerActionReporter.SeenBy(at,
+            id => tm.GetSchedule(id)?.GroupId == request.RivalGroupId, SeenAtDeliveryRadius);
+        Trace(_dc, $"S5-e: dropped a raider at group {request.RivalGroupId}'s hangout; {seen.Count} of them saw it.");
+        if (seen.Count > 0) tm.FoundOut(asker, request.RivalGroupId, now);
+    }
+
+
     private System.Numerics.Vector3? _entityPositionOf(int npcId)
     {
         foreach (var e in _engine.GetEcsWorld().GetEntities().With<engine.tale.components.TaleNpcId>().AsEnumerable())
@@ -200,7 +219,11 @@ public class RequestQuestStrategy : AOneOfStrategy
         var request = _entity.Get<RequestQuestData>().ToPlayerRequest();
         var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
         var tm = I.Get<engine.tale.TaleManager>();
-        if (success) tm.CompletePlayerRequest(request, now);
+        if (success)
+        {
+            tm.CompletePlayerRequest(request, now);
+            _seenAtDelivery(tm, request, now);
+        }
         else tm.FailPlayerRequest(request, now);
         Trace(_dc, $"Request quest {request.Type} for npc={request.RequesterId} {(success ? "fulfilled" : "failed")}.");
         TriggerStrategy(null);

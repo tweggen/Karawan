@@ -47,6 +47,19 @@ public static class PlayerActionReporter
     }
 
 
+    /// <summary>
+    /// TALE S5-e2 (KAR-564): the materialised TALE NPCs that <paramref name="counts"/> lets count and that
+    /// see <paramref name="at"/> - within <paramref name="radius"/>, with a clear line of sight.
+    /// </summary>
+    public static IReadOnlyList<Witness> SeenBy(Vector3 at, Func<int, bool> counts, float radius)
+    {
+        var candidates = new List<(int, Vector3)>();
+        foreach (var (id, pos) in _materialisedTaleNpcs())
+            if (counts(id)) candidates.Add((id, pos));
+        return WitnessSelector.Select(at, candidates, -1, radius, 8, _lineOfSight(at));
+    }
+
+
     private static IEnumerable<(int NpcId, Vector3 Position)> _materialisedTaleNpcs()
     {
         var list = new List<(int, Vector3)>();

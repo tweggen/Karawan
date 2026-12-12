@@ -12,6 +12,46 @@
     "on_fail": null,
     "on_decline": { "interaction": "refused_me" }
   },
+  "side_drive": {
+    "kind": "take_sides",
+    "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },
+    "need": { "roles": ["drifter"] },
+    "quest": "lift",
+    "pickup": { "location": "requester" },
+    "deliver_to": "rival_hangout",
+    "deliver_min_distance": 150,
+    "deadline_game_minutes": 90,
+    "seen_at_delivery": true,
+    "on_success": {
+      "interaction": "help",
+      "favour": true,
+      "rival_properties": { "fear": 0.1 },
+      "own_properties": { "fear": -0.05 },
+      "tension": 0.1,
+      "asker_interrupt": "raid_rival"
+    },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": { "interaction": "refused_me" }
+  },
+  "side_inform": {
+    "kind": "take_sides",
+    "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },
+    "quest": "delivery",
+    "pickup": { "location": "rival_hangout", "phrase": "their place" },
+    "deliver_to": "own_hangout",
+    "deliver_min_distance": 150,
+    "deadline_game_minutes": 120,
+    "on_success": {
+      "interaction": "help",
+      "favour": true,
+      "rival_properties": { "fear": 0.1 },
+      "own_properties": { "fear": -0.05 },
+      "tension": 0.1,
+      "asker_interrupt": "raid_rival"
+    },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": { "interaction": "refused_me" }
+  },
   "help_request": {
     "kind": "trust_gated",
     "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },

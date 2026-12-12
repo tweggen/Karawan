@@ -1,6 +1,49 @@
 {
   "start": "entry",
   "nodes": {
+    "offer_side_drive": {
+      "flow": [
+        {
+          "texts": [
+            "I'm paying {props.npc.offer.rival_name} a visit. Drive me to their place?",
+            "Get me over to {props.npc.offer.rival_name}'s place. They won't see me coming."
+          ]
+        },
+        {
+          "choices": [
+            { "text": "Get in. {props.npc.offer.benefit}", "goto": "offer_side_quest_yes" },
+            { "text": "Leave me out of it.", "goto": "offer_side_no" }
+          ]
+        }
+      ]
+    },
+    "offer_side_inform": {
+      "flow": [
+        {
+          "texts": [
+            "Have a look at {props.npc.offer.rival_name}'s place for me. Then come to ours and tell us who's there.",
+            "I need eyes on {props.npc.offer.rival_name}. Check their place, then meet us at ours."
+          ]
+        },
+        {
+          "choices": [
+            { "text": "I'll take a look. {props.npc.offer.benefit}", "goto": "offer_side_quest_yes" },
+            { "text": "Leave me out of it.", "goto": "offer_side_no" }
+          ]
+        }
+      ]
+    },
+    "offer_side_quest_yes": {
+      "flow": [
+        { "events": [ { "type": "tale.request.accept" } ] },
+        {
+          "texts": [
+            "Good. Let's go.",
+            "You won't regret it."
+          ]
+        }
+      ]
+    },
     "sided_against": {
       "flow": [
         {
@@ -182,6 +225,8 @@
             { "if": "props.npc.player_fact.hit_me == 1", "goto": "hostile" },
             { "if": "props.npc.player_fact.sided_against_us >= 1", "goto": "sided_against" },
             { "if": "props.npc.offer.type == 'side_pay' && props.player.has_delivery == 'false'", "goto": "offer_side_pay" },
+            { "if": "props.npc.offer.type == 'side_drive' && props.player.has_delivery == 'false'", "goto": "offer_side_drive" },
+            { "if": "props.npc.offer.type == 'side_inform' && props.player.has_delivery == 'false'", "goto": "offer_side_inform" },
             { "if": "props.npc.offer.type == 'help_request' && props.player.has_delivery == 'false'", "goto": "offer_help" },
             { "if": "props.npc.offer.type == 'food_delivery' && props.player.has_delivery == 'false'", "goto": "offer_food" },
             { "if": "props.npc.offer.type == 'lift_home' && props.player.has_delivery == 'false'", "goto": "offer_lift" },

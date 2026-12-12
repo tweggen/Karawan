@@ -59,6 +59,12 @@ public class PlayerRequestDefinition
 
     /// <summary>S5-e: the cash a quest-less ask (side_pay) asks of the player; 0 for every other type.</summary>
     public int Amount { get; set; }
+
+    /// <summary>
+    /// S5-e2 (KAR-564): members of the rival group who see the player at the delivery point (25 m, line
+    /// of sight) find out at once - who brought the raider (side_drive).
+    /// </summary>
+    [JsonPropertyName("seen_at_delivery")] public bool SeenAtDelivery { get; set; }
 }
 
 
@@ -93,7 +99,13 @@ public class PlayerRequestPickup
 {
     public const string Requester = "requester";
 
-    /// <summary>A SpatialModel location type (food shops are "social_venue"), or "requester".</summary>
+    /// <summary>S5-e2: the hangout of the group a take-sides ask is against.</summary>
+    public const string RivalHangout = "rival_hangout";
+
+    /// <summary>S5-e2: the hangout of the asker's own group (deliver_to).</summary>
+    public const string OwnHangout = "own_hangout";
+
+    /// <summary>A SpatialModel location type (food shops are "social_venue"), "requester", or (S5-e2) "rival_hangout".</summary>
     public string Location { get; set; }
 
     [JsonPropertyName("shop_type")] public string ShopType { get; set; }
@@ -122,6 +134,9 @@ public class PlayerRequestOutcome
 
     /// <summary>S5-e: added to the tension between A and B (the war goes on).</summary>
     public float Tension { get; set; }
+
+    /// <summary>S5-e2: a storylet the asker starts next, if its role has it (raid_rival: it raids).</summary>
+    [JsonPropertyName("asker_interrupt")] public string AskerInterrupt { get; set; }
 }
 
 

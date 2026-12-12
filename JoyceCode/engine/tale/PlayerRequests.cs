@@ -29,7 +29,7 @@ public sealed record PlayerRequest(
     string Type, int RequesterId, int ClusterIndex, int? PoolRequestId,
     int PickupLocationId, Vector3 PickupPosition,
     int DeliverLocationId, Vector3 DeliverPosition,
-    DateTime AcceptedAt, DateTime Deadline);
+    DateTime AcceptedAt, DateTime Deadline, int RivalGroupId = -1);
 
 
 /// <summary>
@@ -133,7 +133,7 @@ public class PlayerRequests
         if (!SideRules.StandsWell(_manager.GetGroupStanding(npc.ClusterIndex, rival))) return null;
         if (_manager.GetPlayerStanding(npc.ClusterIndex, now).Level < StandingLevel.Entangled) return null;
 
-        var eligible = new List<PlayerRequestDefinition>();
+        var eligible = new List<(PlayerRequestDefinition Def, PlayerOffer Offer)>();
         foreach (var def in asks)
         {
             if (!PassesGate(npc, def.Gate)) continue;
@@ -142,20 +142,66 @@ public class PlayerRequests
             var roles = def.Need?.Roles;
             if (roles != null && roles.Count > 0
                 && !roles.Exists(r => string.Equals(r, npc.Role, StringComparison.OrdinalIgnoreCase))) continue;
-            // Only the quest-less ask so far (S5-e1a); the quest asks come with S5-e2/e3.
-            if (!string.IsNullOrEmpty(def.Quest)) continue;
-            eligible.Add(def);
+            var offer = _sideOfferOf(npc, def, rival, now);
+            if (offer != null) eligible.Add((def, offer));
         }
         if (eligible.Count == 0) return null;
 
         string forced = SideOverride != null && SideOverride.TryGetValue(npc.NpcId, out var f) ? f : null;
-        var chosen = forced != null
-            ? eligible.Find(d => d.Type == forced)
-            : eligible[SideRules.Choose(npc.NpcId, now, eligible.Count)];
-        if (chosen == null) return null;
+        if (forced != null) return eligible.Find(e => e.Def.Type == forced).Offer;
+        return eligible[SideRules.Choose(npc.NpcId, now, eligible.Count)].Offer;
+    }
 
-        return new PlayerOffer(npc.NpcId, chosen.Type, null, -1, Vector3.Zero, "", -1, Vector3.Zero, "",
-            RivalGroupId: rival, Amount: chosen.Amount);
+
+    /*
+     * S5-e2 (KAR-564, plan §11.2): the offer of one take-sides ask, or null if it cannot be made. A paid
+     * ask has no places; a quest ask goes from the asker (a lift) or the rival's hangout (a look at
+     * their place) to the rival's hangout (the raider dropped off) or the own group's hangout, at least
+     * DeliverMinDistance apart - a drive, not a step.
+     */
+    private PlayerOffer _sideOfferOf(NpcSchedule npc, PlayerRequestDefinition def, int rival, DateTime now)
+    {
+        if (string.IsNullOrEmpty(def.Quest))
+            return new PlayerOffer(npc.NpcId, def.Type, null, -1, Vector3.Zero, "", -1, Vector3.Zero, "",
+                RivalGroupId: rival, Amount: def.Amount);
+
+        var model = _manager.GetSpatialModel(npc.ClusterIndex);
+        if (model == null || def.Pickup == null) return null;
+        Location HangoutOf(int group)
+        {
+            int id = _manager.GetGroupHangout(npc.ClusterIndex, group);
+            return id < 0 ? null : model.GetLocation(id);
+        }
+
+        int pickupId;
+        Vector3 pickupPos;
+        string pickupPhrase;
+        if (def.Pickup.Location == PlayerRequestPickup.Requester)
+        {
+            pickupId = npc.IsInTransit ? -1 : npc.CurrentLocationId;
+            pickupPos = _manager.GetWorldPosition(npc.NpcId, now);
+            pickupPhrase = "";
+        }
+        else if (def.Pickup.Location == PlayerRequestPickup.RivalHangout && HangoutOf(rival) is { } theirs)
+        {
+            pickupId = theirs.Id;
+            pickupPos = theirs.EntryPosition;
+            pickupPhrase = def.Pickup.Phrase ?? "their place";
+        }
+        else return null;
+
+        var deliver = def.DeliverTo switch
+        {
+            PlayerRequestPickup.RivalHangout => HangoutOf(rival),
+            PlayerRequestPickup.OwnHangout => HangoutOf(npc.GroupId),
+            _ => null
+        };
+        if (deliver == null || deliver.Id == pickupId) return null;
+        if (_flatDistanceSq(deliver.EntryPosition, pickupPos) < def.DeliverMinDistance * def.DeliverMinDistance) return null;
+        string deliverPhrase = def.DeliverTo == PlayerRequestPickup.RivalHangout ? "their place" : "our place";
+
+        return new PlayerOffer(npc.NpcId, def.Type, null, pickupId, pickupPos, pickupPhrase,
+            deliver.Id, deliver.EntryPosition, deliverPhrase, RivalGroupId: rival);
     }
 
 
@@ -180,11 +226,23 @@ public class PlayerRequests
         if (def == null || npc == null) return false;
         _manager.Sides.Stamp(npc.ClusterIndex, npc.GroupId, now);
         if (!_apply(offer.RequesterId, def.OnSuccess, now)) return false;
-        _manager.ApplyWarEffects(npc.ClusterIndex, npc.GroupId, offer.RivalGroupId, def.OnSuccess, now);
-        // S5-e1b (§11.5): the deed is a secret the asker holds, until the rival finds out.
-        _manager.StampPlayerFact(npc, SideRules.FactSidedDay, RacketRules.DayOf(now));
-        Trace(_dc, $"player took npc={offer.RequesterId}'s side ({offer.Type}) against group {offer.RivalGroupId}");
+        _tookSides(npc, def, offer.RivalGroupId, now);
         return true;
+    }
+
+
+    /*
+     * S5-e: what a fulfilled take-sides ask does beyond the favour (plan §11.4, §11.5): the war effects,
+     * the secret the asker's group now holds, and the storylet the asker starts next (a raid).
+     */
+    private void _tookSides(NpcSchedule npc, PlayerRequestDefinition def, int rival, DateTime now)
+    {
+        if (rival < 0) return;     // an older save, or no rival recorded: the favour only
+        _manager.ApplyWarEffects(npc.ClusterIndex, npc.GroupId, rival, def.OnSuccess, now);
+        _manager.StampPlayerFact(npc, SideRules.FactSidedDay, RacketRules.DayOf(now));
+        if (!string.IsNullOrEmpty(def.OnSuccess?.AskerInterrupt))
+            _manager.InterruptNpc(npc.NpcId, def.OnSuccess.AskerInterrupt, now);
+        Trace(_dc, $"player took npc={npc.NpcId}'s side ({def.Type}) against group {rival}");
     }
 
 
@@ -353,8 +411,8 @@ public class PlayerRequests
         var npc = _manager.GetSchedule(npcId);
         var def = _registry.Get(type);
         if (npc == null || def == null) return null;
-        // S5-e: the quest-less ask is paid, not accepted; the quest asks come with S5-e2/e3.
-        if (def.IsTakeSides) return null;
+        // S5-e: the quest-less ask is paid, not accepted (tale.side.pay).
+        if (def.IsTakeSides) return string.IsNullOrEmpty(def.Quest) ? null : _acceptTakeSides(npc, def, now);
         if (def.IsTrustGated && !PassesGate(npc, def.Gate)) return null;
         var offer = _offerOf(npc, def, now);
         if (offer == null) return null;
@@ -373,6 +431,26 @@ public class PlayerRequests
         return new PlayerRequest(type, npcId, npc.ClusterIndex, poolId,
             offer.PickupLocationId, offer.PickupPosition, offer.DeliverLocationId, offer.DeliverPosition,
             now, deadline);
+    }
+
+
+    /*
+     * S5-e2: the player said yes to a take-sides quest ask - the offer the dialogue showed, still
+     * holding. No pool request (no NPC can fulfil one); the group has asked for today; the rival is
+     * fixed now and saved with the quest (§11.3).
+     */
+    private PlayerRequest _acceptTakeSides(NpcSchedule npc, PlayerRequestDefinition def, DateTime now)
+    {
+        var offer = TakeSidesOffer(npc, now);
+        if (offer == null || offer.Type != def.Type) return null;
+        _manager.Sides.Stamp(npc.ClusterIndex, npc.GroupId, now);
+        _manager.MarkPlayerContact(npc);
+        DateTime deadline = now.AddMinutes(def.DeadlineGameMinutes);
+        Trace(_dc, $"player accepted {def.Type} from npc={npc.NpcId} against group {offer.RivalGroupId}, "
+                   + $"pickup {offer.PickupLocationId}, deliver {offer.DeliverLocationId}, deadline {deadline:HH:mm}");
+        return new PlayerRequest(def.Type, npc.NpcId, npc.ClusterIndex, null,
+            offer.PickupLocationId, offer.PickupPosition, offer.DeliverLocationId, offer.DeliverPosition,
+            now, deadline, offer.RivalGroupId);
     }
 
 
@@ -438,6 +516,8 @@ public class PlayerRequests
     {
         var def = _registry.Get(request.Type);
         if (!_apply(request.RequesterId, def?.OnSuccess, now)) return false;
+        if (def is { IsTakeSides: true } && _manager.GetSchedule(request.RequesterId) is { } asker)
+            _tookSides(asker, def, request.RivalGroupId, now);
         _manager.InspectPool(request.ClusterIndex, pool =>
         {
             if (request.PoolRequestId is int id && pool.Requests.TryGetValue(id, out var r)

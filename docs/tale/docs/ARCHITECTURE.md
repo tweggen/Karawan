@@ -652,6 +652,15 @@ and raises `SideFoundOut` (the game reports `tale.side.foundOut`). The fact is r
 hunted). Verbs `test.tale.war <asker> <rival>`, `test.tale.side`, `test.tale.leak`; the pane's
 "Secrets" node, the overlay's `secret`. Game script `tale-sides.json`.
 
+**Drive and inform** (S5-e2, KAR-564). `PlayerRequests._sideOfferOf` builds a quest ask's places:
+pickup `requester` or `rival_hangout`, destination `rival_hangout` or `own_hangout`, at least
+`deliver_min_distance` apart. Accepting fixes the rival in `PlayerRequest.RivalGroupId`, saved as
+`RequestQuestData.HasRivalGroup`/`RivalGroupId` (an older save pays the favour only). Completing applies
+the war effects, the secret and `on_success.asker_interrupt` through `TaleManager.InterruptNpc` (sets
+the interrupt and raises `OnInterruptSet`; only a storylet the role may run). `side_drive`
+(`seen_at_delivery`): rival members who see the player at the drop-off (25 m, line of sight,
+`PlayerActionReporter.SeenBy`) find out at once. Game script `tale-sides-drive.json`.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,

@@ -26,6 +26,8 @@ public class TakingSidesTests
     private const string StoryletsJson = """
     [
       { "id": "idle", "roles": ["worker", "merchant", "drifter"], "duration_minutes": 600, "location": "current" },
+      { "id": "raid_rival", "roles": ["drifter"], "weight": 0.0, "duration_minutes": 40, "location": "current",
+        "preconditions": { "anger": { "min": 2.0 } } },
       { "id": "wander", "roles": ["fallback_only"], "duration_minutes": 30, "location": "current", "tags": ["fallback"] },
       { "id": "rest", "roles": ["fallback_only"], "duration_minutes": 60, "location": "current", "tags": ["fallback"] }
     ]
@@ -75,6 +77,13 @@ public class TakingSidesTests
 
         var model = new SpatialModel();
         model.Locations.Add(new Location { Id = 1, Type = "home", Position = Vector3.Zero, EntryPosition = Vector3.Zero });
+        // S5-e2: B's hangout 300 m east, A's 250 m north, a venue only 100 m off.
+        model.Locations.Add(new Location { Id = 2, Type = "social_venue", ShopType = "Drink",
+            Position = new Vector3(300, 0, 0), EntryPosition = new Vector3(300, 0, 1) });
+        model.Locations.Add(new Location { Id = 3, Type = "social_venue", ShopType = "Drink",
+            Position = new Vector3(0, 0, 250), EntryPosition = new Vector3(0, 0, 251) });
+        model.Locations.Add(new Location { Id = 4, Type = "social_venue", ShopType = "Drink",
+            Position = new Vector3(100, 0, 0), EntryPosition = new Vector3(100, 0, 1) });
         model.BuildIndex();
         string[] roles = { "drifter", "worker", "drifter", "merchant" };
         tm.PopulateClusterWith(Cluster, model, T0, _ => roles.Select((r, i) => new NpcSchedule
@@ -87,9 +96,9 @@ public class TakingSidesTests
         var social = tm.GetOrCreateSocialState(Cluster);
         social.Groups.Clear();
         social.Groups[A] = new RuntimeGroup { GroupId = A, Type = "criminal", Name = "Rusted Syndicate",
-            MemberIds = new List<int> { Id(0), Id(1) }, Authored = true };
+            MemberIds = new List<int> { Id(0), Id(1) }, Authored = true, HangoutLocationId = 3 };
         social.Groups[B] = new RuntimeGroup { GroupId = B, Type = "criminal", Name = "Copper Hands",
-            MemberIds = new List<int> { Id(2), Id(3) }, Authored = true };
+            MemberIds = new List<int> { Id(2), Id(3) }, Authored = true, HangoutLocationId = 2 };
         social.Relations.Grow(A, B, tension, 0f, T0);
 
         for (int i = 0; i < 4; i++)
@@ -367,6 +376,86 @@ public class TakingSidesTests
     }
 
 
+    // ---- S5-e2 (KAR-564): drive and inform ----
+
+    [Fact]
+    public void ADrifterAsksForADrive_ToTheRivalsHangout_AndAnyoneForALookAtIt()
+    {
+        var tm = Setup();
+        tm.PlayerRequests.SideOverride[Id(0)] = "side_drive";
+        var drive = tm.FindPlayerOffer(Id(0), T0);
+        Assert.Equal(("side_drive", 2, B), (drive?.Type, drive?.DeliverLocationId ?? -1, drive?.RivalGroupId ?? -1));
+        Assert.Equal("their place", drive.DeliverPhrase);
+
+        tm.PlayerRequests.SideOverride[Id(1)] = "side_inform";
+        var look = tm.FindPlayerOffer(Id(1), T0);
+        Assert.Equal(("side_inform", 2, 3), (look?.Type, look?.PickupLocationId ?? -1, look?.DeliverLocationId ?? -1));
+
+        // A worker does not raid: no drive from it.
+        tm.PlayerRequests.SideOverride[Id(1)] = "side_drive";
+        Assert.False(tm.FindPlayerOffer(Id(1), T0) is { IsTakeSides: true, Type: "side_drive" });
+
+        // Their place only 100 m off: a step, not a drive - no drive, and no look either (A's is 250 m from it, still fine).
+        tm.GetSocialState(Cluster).Groups[B].HangoutLocationId = 4;
+        Assert.False(tm.FindPlayerOffer(Id(0), T0) is { Type: "side_drive" });
+    }
+
+
+    [Fact]
+    public void ADriveAccepted_CarriesTheRival_AndItsEndTipsTheWar_AndTheRaiderRaids()
+    {
+        var tm = Setup();
+        tm.PlayerRequests.SideOverride[Id(0)] = "side_drive";
+        var request = tm.AcceptPlayerOffer(Id(0), "side_drive", T0);
+        Assert.NotNull(request);
+        Assert.Equal((B, 2, (int?)null), (request.RivalGroupId, request.DeliverLocationId, request.PoolRequestId));
+        Assert.False(tm.FindPlayerOffer(Id(1), T0) is { IsTakeSides: true });     // A asked today
+
+        // Saved and loaded with the quest.
+        var data = global::nogame.quests.Request.RequestQuestData.From(request, isLift: true);
+        Assert.Equal(B, data.ToPlayerRequest().RivalGroupId);
+        Assert.Equal(-1, default(global::nogame.quests.Request.RequestQuestData).ToPlayerRequest().RivalGroupId);
+
+        Assert.True(tm.CompletePlayerRequest(data.ToPlayerRequest(), T0.AddMinutes(30)));
+        Assert.Equal(0.4f, tm.GetSchedule(Id(2)).Properties["fear"], 3);
+        Assert.Equal(1f, PlayerFavours.Count(tm.GetSchedule(Id(0)), PlayerFavours.Done));
+        Assert.True(SideRules.HoldsSecret(tm.GetSchedule(Id(0)), T0.AddMinutes(30)));
+        Assert.Equal("raid_rival", tm.GetSchedule(Id(0)).ArcStack.PendingInterruptStorylet);
+        Assert.True(tm.PlayerRequests.Registry.Get("side_drive").SeenAtDelivery);
+    }
+
+
+    [Fact]
+    public void ALookAtTheirPlace_ByAWorker_TipsTheWar_ButRaidsNot_AndAnOldSavePaysTheFavourOnly()
+    {
+        var tm = Setup();
+        tm.PlayerRequests.SideOverride[Id(1)] = "side_inform";
+        var request = tm.AcceptPlayerOffer(Id(1), "side_inform", T0);
+        Assert.True(tm.CompletePlayerRequest(request, T0.AddMinutes(40)));
+        Assert.Equal(0.4f, tm.GetSchedule(Id(3)).Properties["fear"], 3);
+        Assert.Null(tm.GetSchedule(Id(1)).ArcStack.PendingInterruptStorylet);          // a worker does not raid
+
+        var old = Setup();
+        old.PlayerRequests.SideOverride[Id(1)] = "side_inform";
+        var accepted = old.AcceptPlayerOffer(Id(1), "side_inform", T0);
+        Assert.True(old.CompletePlayerRequest(accepted with { RivalGroupId = -1 }, T0.AddMinutes(40)));
+        Assert.Equal(0.3f, old.GetSchedule(Id(3)).Properties["fear"], 3);
+        Assert.False(SideRules.HoldsSecret(old.GetSchedule(Id(1)), T0.AddMinutes(40)));
+        Assert.Equal(1f, PlayerFavours.Count(old.GetSchedule(Id(1)), PlayerFavours.Done));
+    }
+
+
+    [Fact]
+    public void InterruptNpc_OnlyForAStoryletItsRoleMayRun()
+    {
+        var tm = Setup();
+        Assert.True(tm.InterruptNpc(Id(0), "raid_rival", T0));
+        Assert.Equal(InterruptScope.Replace, tm.GetSchedule(Id(0)).ArcStack.PendingInterruptScope);
+        Assert.False(tm.InterruptNpc(Id(1), "raid_rival", T0));       // a worker
+        Assert.False(tm.InterruptNpc(Id(0), "no_such_storylet", T0));
+    }
+
+
     // ---- the content ----
 
     public static IEnumerable<object[]> Scripts() => new[]
@@ -397,6 +486,15 @@ public class TakingSidesTests
         Assert.Contains("\"tale.side.pay\"", nodes["offer_side_pay_yes"]!.ToJsonString());
         Assert.Contains("\"tale.request.decline\"", nodes["offer_side_no"]!.ToJsonString());
         Assert.DoesNotContain("tale.request.decline", nodes["offer_side_pay_short"]!.ToJsonString());
+
+        // S5-e2: the quest asks, accepted through tale.request.accept.
+        foreach (var type in new[] { "side_drive", "side_inform" })
+        {
+            Assert.Contains(branches, b => (string)b!["goto"] == "offer_" + type && ((string)b["if"]).Contains($"'{type}'"));
+            Assert.Contains("{props.npc.offer.rival_name}", nodes["offer_" + type]!.ToJsonString());
+            Assert.Contains("{props.npc.offer.benefit}", nodes["offer_" + type]!.ToJsonString());
+        }
+        Assert.Contains("\"tale.request.accept\"", nodes["offer_side_quest_yes"]!.ToJsonString());
     }
 
 
