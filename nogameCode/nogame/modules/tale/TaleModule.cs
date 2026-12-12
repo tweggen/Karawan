@@ -388,6 +388,7 @@ public class TaleModule : AModule
             // TALE-SOCIAL Phase E2: deterministic faction naming for the
             // runtime group table (game-layer flavor, engine stays content-free).
             _taleManager.GroupNameProvider = GroupNameGenerator.Generate;
+            _taleManager.NameProvider = nogame.characters.citizen.TaleSpawnOperator.NameOf;   // TALE S5-d (owner D4)
 
             I.Register<TaleManager>(() => _taleManager);
             I.Register<TaleDebugState>(() => _debugState);

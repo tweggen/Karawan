@@ -515,6 +515,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Confrontation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Racket.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\WalkUpAsk.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\NpcNames.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PlacePhrase.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Hooks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\PressureBook.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\OpportunityScan.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\SurfacingBudget.cs" />

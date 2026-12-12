@@ -209,6 +209,7 @@ public static class TaleDebugSnapshotBuilder
             PausedStorylets: npc.ArcStack.PausedArcs.Select(p => p.StoryletId).ToList(),
             Hearsay: npc.Hearsay is { } h && h.IsPresentAt(gameNow)
                 ? new TaleDebugHearsay(h.Regard, h.WeightAt(gameNow), h.Facts, h.Generation, h.HeardAt, h.UpdatedAt)
-                : null);
+                : null,
+            Name: manager.NameOf(npc));   // S5-d: the generated name
     }
 }

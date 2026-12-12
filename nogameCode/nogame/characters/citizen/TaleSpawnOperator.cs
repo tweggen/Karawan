@@ -330,7 +330,32 @@ public class TaleSpawnOperator : ISpawnOperator
     public static nogame.characters.CharacterModelDescription ModelFor(
         ClusterDesc cd, NpcSchedule schedule, IList<string> roleModels)
         => CharacterModelDescriptionFactory.CreateCitizen(
-            builtin.tools.RandomSource.Mixed(cd.GetKey() + "-npc-" + schedule.NpcIndex + "-model"), roleModels);
+            builtin.tools.RandomSource.Mixed(SeedKeyOf(cd, schedule) + "-model"), roleModels);
+
+
+    /** The NPC's seed key, of which its model ("-model") and its name ("-name") draw their own streams. */
+    public static string SeedKeyOf(ClusterDesc cd, NpcSchedule schedule) => cd.GetKey() + "-npc-" + schedule.NpcIndex;
+
+
+    /**
+     * TALE S5-d (KAR-557, owner D4): the NPC's generated name, fitting the model it wears
+     * (<see cref="ModelFor"/>'s pick). Without its cluster or role, the lift passenger's fallback
+     * stand-in key ("passenger-" + id, LiftPassenger.ModelOf), so the name still fits what is seen.
+     */
+    public static string NameOf(NpcSchedule npc)
+    {
+        if (npc == null) return "";
+        var cd = I.Get<ClusterList>().GetClusterList().FirstOrDefault(c => c.Index == npc.ClusterIndex);
+        var roles = I.Get<RoleRegistry>();
+        if (cd != null && roles.Has(npc.Role))
+        {
+            string key = SeedKeyOf(cd, npc);
+            string model = engine.tale.NpcLooks.ModelFile(builtin.tools.RandomSource.Mixed(key + "-model"), roles.Get(npc.Role).Models);
+            return engine.tale.NpcNames.Of(key, model);
+        }
+        string fallback = "passenger-" + npc.NpcId;
+        return engine.tale.NpcNames.Of(fallback, engine.tale.NpcLooks.ModelFile(builtin.tools.RandomSource.Mixed(fallback)));
+    }
 
 
     public void PurgeFragment(in Index3 idxFragment)

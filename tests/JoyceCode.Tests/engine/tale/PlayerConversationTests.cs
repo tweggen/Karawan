@@ -231,7 +231,7 @@ public class PlayerConversationTests
     [InlineData("tale.tag.routine.json")]
     public void HostileBranch_ComesFirst_ForSomeoneThePlayerHit(string file)
     {
-        var entry = Conversation(file)["nodes"]!["entry"]!["flow"]![0]!["goto"]!.AsArray();
+        var entry = Conversation(file)["nodes"]!["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray();
         Assert.Equal("props.npc.player_fact.hit_me == 1", (string)entry[0]!["if"]);
         Assert.Equal("hostile", (string)entry[0]!["goto"]);
         Assert.Equal("hit_me", ShippedInteractions.Registry().Get("assault").Player.TargetFact);

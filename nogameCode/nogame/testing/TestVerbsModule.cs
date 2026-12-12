@@ -33,6 +33,8 @@ namespace nogame.testing;
  *                                                      gets the need; reports test.tale.needs "<npc id>"
  *   test.tale.know        "<selector> <trust>"         the NPC knows the player at that trust (KAR-556)
  *   test.player.walkNear  "<selector> <metres>"        the player walks in to that distance of the NPC
+ *   test.tale.pressure    "<subject> [by <a>] [tell <s>]"  declared pressure on the subject, told to a
+ *                                                      speaker (KAR-557); reports test.tale.pressed
  *
  * test.tale.need exists because a new game's NPCs have no needs yet (hunger 0.002-0.08 around the
  * start, against food_delivery's 0.35): without it no script could meet an offer.
@@ -80,6 +82,7 @@ public class TestVerbsModule : AModule
         _on(Standing, _onStanding);
         _on(Know, _onKnow);
         _on(WalkNear, _onWalkNear);
+        _on(Pressure, _onPressure);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -208,6 +211,7 @@ public class TestVerbsModule : AModule
 
     private void _onTalkTo(string selector)
     {
+        selector = _resolveSelector(selector) ?? selector;
         var tm = I.TryGet<TaleManager>();
         if (tm == null)
         {
@@ -634,15 +638,12 @@ public class TestVerbsModule : AModule
      * KAR-556: the nearest materialised NPC that answers <paramref name="selector"/> (Matches' kinds,
      * or "need"), or null.
      */
-    private (int Id, Entity E, NpcSchedule Npc)? _materialised(string selector)
+    private (int Id, Entity E, NpcSchedule Npc)? _materialised(string selector, ISet<int> exclude = null)
     {
         var tm = I.TryGet<TaleManager>();
         if (tm == null) return null;
-        if (selector == LastNeedSelector)
-        {
-            if (_lastNeed < 0) return null;
-            selector = $"npc:{_lastNeed}";
-        }
+        selector = _resolveSelector(selector);
+        if (selector == null) return null;
         var now = TaleNarrationBindings.GameNow();
         Func<int, string> roleOf = id => tm.GetSchedule(id)?.Role;
         Func<int, string> offerTypeOf = id => tm.FindPlayerOffer(id, now)?.Type;
@@ -652,6 +653,8 @@ public class TestVerbsModule : AModule
         foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
             if (!e.IsAlive || !e.Has<Transform3ToWorld>()) continue;
+            if (exclude != null && exclude.Contains(id)) continue;
+            if (exclude != null && exclude.Contains(id)) continue;
             if (!Matches(selector, id, roleOf, offerTypeOf)) continue;
             var npc = tm.GetSchedule(id);
             if (npc == null) continue;
@@ -659,6 +662,91 @@ public class TestVerbsModule : AModule
             if (dSq < bestSq) { bestSq = dSq; best = (id, e, npc); }
         }
         return best;
+    }
+
+
+    private int _lastKnown = -1;
+    private int _lastTold = -1;
+
+
+    /** "need", "known" and "told" name the NPC a verb picked last ("npc:&lt;id&gt;"); null if none was. */
+    private string _resolveSelector(string selector)
+    {
+        int id = selector switch
+        {
+            LastNeedSelector => _lastNeed,
+            LastKnownSelector => _lastKnown,
+            LastToldSelector => _lastTold,
+            _ => int.MinValue
+        };
+        if (id == int.MinValue) return selector;
+        return id < 0 ? null : $"npc:{id}";
+    }
+
+
+    /** KAR-557 (S5-d): test.tale.pressure - declared pressure, and who has heard of it. */
+    private void _onPressure(string code)
+    {
+        if (!TryParsePressure(code, out var subjectSel, out var bySel, out var tellSel))
+        {
+            _fail($"{Pressure}: '{code}' is not \"<subject> [by <aggressor>] [tell <speaker>]\"");
+            return;
+        }
+        var tm = I.Get<TaleManager>();
+        if (_materialised(subjectSel) is not { } subject)
+        {
+            _fail($"{Pressure}: no materialised NPC matches '{subjectSel}'");
+            return;
+        }
+        var taken = new HashSet<int> { subject.Id };
+        NpcSchedule aggressor = null;
+        if (bySel != null)
+        {
+            if (_materialised(bySel, taken) is not { } a)
+            {
+                _fail($"{Pressure}: no materialised NPC other than {subject.Id} matches '{bySel}'");
+                return;
+            }
+            aggressor = a.Npc;
+            taken.Add(a.Id);
+        }
+
+        int speakerId = -1;
+        if (tellSel != null)
+        {
+            string sel = _resolveSelector(tellSel);
+            var now0 = TaleNarrationBindings.GameNow();
+            Func<int, string> roleOf = id => tm.GetSchedule(id)?.Role;
+            Func<int, string> offerTypeOf = id => tm.FindPlayerOffer(id, now0)?.Type;
+            var narration = I.Get<engine.narration.NarrationManager>();
+            foreach (var (id, _, _) in _readyNpcs())
+            {
+                if (taken.Contains(id) || sel == null || !Matches(sel, id, roleOf, offerTypeOf)) continue;
+                if (offerTypeOf(id) != null) continue;   // its own offer would come first
+                var storylet = tm.GetCurrentStorylet(id);
+                if (storylet == null) continue;
+                // Its conversation must be able to tell the rumour (not a flavour script without one).
+                string script = TaleNarrationBindings.ResolveScript(storylet, roleOf(id));
+                if (!narration.ScriptHasNode(script, "rumour_pressure")) continue;
+                speakerId = id;
+                break;
+            }
+            if (speakerId < 0)
+            {
+                _fail($"{Pressure}: no NPC ready to talk, other than {string.Join(",", taken)}, matches '{tellSel}' with a script that tells rumours");
+                return;
+            }
+            var speaker = tm.GetSchedule(speakerId);
+            speaker.Trust ??= new Dictionary<int, float>();
+            speaker.Trust[subject.Id] = RumourChoice.TrustToKnow;
+            _lastTold = speakerId;
+        }
+
+        var record = new PressureRecord(subject.Npc.ClusterIndex, aggressor?.NpcId ?? -1, aggressor?.GroupId ?? -1,
+            subject.Id, subject.Npc.GroupId, "demand_protection", TaleNarrationBindings.GameNow());
+        tm.Pressure.Add(record);
+        Trace(_dcVerbs, $"{Pressure}: NPC {subject.Id} pressed by {record.AggressorNpcId}, told to {speakerId}");
+        _push(Pressed, $"{subject.Id}:{speakerId}");
     }
 
 
@@ -678,6 +766,7 @@ public class TestVerbsModule : AModule
         var tm = I.Get<TaleManager>();
         // A stranger counts from FirstContact: ApplyPlayerTrust starts the entry there (no gameNow, no hearsay).
         float now = tm.ApplyPlayerTrust(p.Npc, trust - PlayerTrust.Get(p.Npc));
+        _lastKnown = p.Id;
         Trace(_dcVerbs, $"{Know}: NPC {p.Id} trusts the player {now:F2}");
         _push(Knows, FormattableString.Invariant($"{p.Id}:{now:F2}"));
     }

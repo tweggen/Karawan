@@ -76,6 +76,10 @@ public class NarrationManager : AModule
 
     public bool HasScript(string scriptName) => _scripts.ContainsKey(scriptName);
 
+    /// <summary>Does <paramref name="scriptName"/> have a node <paramref name="nodeId"/>? (TALE S5-d: a speaker whose script can tell a rumour.)</summary>
+    public bool ScriptHasNode(string scriptName, string nodeId) =>
+        _scripts.TryGetValue(scriptName, out var script) && script?.Nodes != null && script.Nodes.ContainsKey(nodeId);
+
 
     public override IEnumerable<IModuleDependency> ModuleDepends() => new List<IModuleDependency>()
     {

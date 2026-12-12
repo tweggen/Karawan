@@ -181,4 +181,21 @@ public class TestVerbsTests
         Assert.False(TestVerbs.TryParseSelectorNumber("need 0.4 x", out _, out _));
         Assert.False(TestVerbs.TryParseSelectorNumber(null, out _, out _));
     }
+
+    /* KAR-557: test.tale.pressure takes "<subject> [by <aggressor>] [tell <speaker>]"; "any:" matches whoever. */
+    [Fact]
+    public void PressureParsesASubject_AndOptionallyByAndTell()
+    {
+        Assert.True(TestVerbs.TryParsePressure("known tell any:", out var s, out var by, out var tell));
+        Assert.Equal(("known", (string)null, "any:"), (s, by, tell));
+        Assert.True(TestVerbs.TryParsePressure("npc:3 by role:drifter tell told", out s, out by, out tell));
+        Assert.Equal(("npc:3", "role:drifter", "told"), (s, by, tell));
+        Assert.True(TestVerbs.TryParsePressure(" npc:3 ", out s, out by, out tell));
+        Assert.Equal(("npc:3", (string)null, (string)null), (s, by, tell));
+        Assert.False(TestVerbs.TryParsePressure("npc:3 tell", out _, out _, out _));
+        Assert.False(TestVerbs.TryParsePressure("npc:3 with x", out _, out _, out _));
+        Assert.False(TestVerbs.TryParsePressure("npc:3 tell a tell b", out _, out _, out _));
+        Assert.False(TestVerbs.TryParsePressure("", out _, out _, out _));
+        Assert.True(TestVerbs.Matches("any:", 5, _ => null, _ => null));
+    }
 }

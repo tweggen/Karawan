@@ -16,7 +16,7 @@ public enum OpportunityKind
     Approach,
     /// <summary>An NPC pressing another NPC or group, where the player could step in (a <see cref="PressureRecord"/>).</summary>
     Situation,
-    /// <summary>Trouble of someone the player knows (S5-d; the scan has none yet).</summary>
+    /// <summary>Trouble of someone the player knows (S5-d, a <see cref="Hook"/>), when its subject is within reach.</summary>
     Hook
 }
 
@@ -32,9 +32,12 @@ public sealed record Opportunity(OpportunityKind Kind, int NpcId, float Distance
     string Type = null, int OtherNpcId = -1)
 {
     /// <summary>Stable across scans: the kind and its NPC; a situation by both sides and its storylet.</summary>
-    public string Id => Kind == OpportunityKind.Situation
-        ? $"situation:{System.Math.Min(NpcId, OtherNpcId)}:{System.Math.Max(NpcId, OtherNpcId)}:{Type}"
-        : $"{Kind.ToString().ToLowerInvariant()}:{NpcId}";
+    public string Id => Kind switch
+    {
+        OpportunityKind.Situation => $"situation:{System.Math.Min(NpcId, OtherNpcId)}:{System.Math.Max(NpcId, OtherNpcId)}:{Type}",
+        OpportunityKind.Hook => $"hook:{NpcId}:{Type}",
+        _ => $"{Kind.ToString().ToLowerInvariant()}:{NpcId}"
+    };
 }
 
 
@@ -79,10 +82,13 @@ public static class OpportunityScan
     /// <param name="walksUpWith">Why the NPC would walk up to the player (an approach), or null.</param>
     /// <param name="pressure">The live pressure records; a situation counts when either side is among <paramref name="npcs"/> within reach.</param>
     /// <param name="requestQuestRunning">While a request quest runs nobody offers (S3 D4): no request then.</param>
+    /// <param name="hooks">S5-d: hooks; one counts when its subject NPC is within reach, or for a group's
+    /// trouble the nearest member of the group (<paramref name="groupOf"/>).</param>
     public static OpportunityReading Scan(
         Vector3 centre, float radius, IReadOnlyList<OpportunityNpc> npcs,
         Func<int, string> offerTypeOf, Func<int, string> walksUpWith,
-        IEnumerable<PressureRecord> pressure, bool requestQuestRunning)
+        IEnumerable<PressureRecord> pressure, bool requestQuestRunning,
+        IEnumerable<Hook> hooks = null, Func<int, int> groupOf = null)
     {
         float r2 = radius * radius;
         var near = new Dictionary<int, float>();
@@ -117,6 +123,28 @@ public static class OpportunityScan
                     $"{p.Storylet}: NPC {p.AggressorNpcId}{_group(p.AggressorGroupId)} on NPC {p.TargetNpcId}" +
                     $"{_group(p.TargetGroupId)} at {p.At:HH:mm}", p.Storylet,
                     aggressorNearer ? p.TargetNpcId : p.AggressorNpcId));
+            }
+        }
+
+        if (hooks != null)
+        {
+            var seen = new HashSet<string>();
+            foreach (var h in hooks)
+            {
+                int who = -1;
+                float dist = float.MaxValue;
+                if (h.SubjectNpcId >= 0)
+                {
+                    if (near.TryGetValue(h.SubjectNpcId, out var d)) { who = h.SubjectNpcId; dist = d; }
+                }
+                else if (groupOf != null && h.SubjectGroupId >= 0)
+                {
+                    foreach (var (id, d) in near)
+                        if (groupOf(id) == h.SubjectGroupId && (d < dist || (d == dist && id < who))) { who = id; dist = d; }
+                }
+                if (who < 0) continue;
+                var o = new Opportunity(OpportunityKind.Hook, who, dist, h.Source, h.KindName);
+                if (seen.Add(o.Id)) items.Add(o);   // one per NPC and kind: two pressures on one NPC are one hook
             }
         }
 

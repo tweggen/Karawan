@@ -71,7 +71,8 @@ public sealed record TaleDebugNpc(
     string PendingInterruptScope = null,
     DateTime? PendingInterruptAt = null,
     IReadOnlyList<string> PausedStorylets = null,
-    TaleDebugHearsay Hearsay = null);
+    TaleDebugHearsay Hearsay = null,
+    string Name = "");
 
 
 /// <summary>TALE S2: what the selected NPC has heard of the player, at the snapshot's time.</summary>

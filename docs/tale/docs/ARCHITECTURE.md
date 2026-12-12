@@ -598,6 +598,37 @@ walk-up per 2 game hours (the racket's offer is stamped too) and the same NPC on
 starts. Declining is declining the request. Verbs: `test.tale.know <selector> <trust>` and
 `test.player.walkNear <selector> <metres>`; game script `tale-ask.json`.
 
+**Names, hooks and rumours** (S5-d, KAR-557).
+- **Names** (owner D4). `NpcNames.Of(seedKey, modelFile)` derives a name from the NPC's seed key
+  (cluster key + `-npc-` + `NpcIndex`, its own `-name` stream), never saved. The first name follows
+  the model's `man_`/`woman_` prefix. The model is one pick, `NpcLooks.ModelFile`, which the
+  citizen factory uses too. The game hands `TaleSpawnOperator.NameOf` to `TaleManager.NameProvider`.
+  Without a cluster or role it uses the lift passenger's fallback key. Shown as `npc.name` /
+  `npc.first_name` in dialogue (an NPC says its name on first contact, a conditional step before the
+  `entry` chain), in the dev overlay and in the pane. There is no name tag in play.
+- **Hooks** (`HookDetector`, pure; `TaleManager.Hooks`): trouble of someone the player knows
+  (`KnowsForHook`: `Trust[-1]` ≥ 0.30, a favour either way, or the group at the connected standing).
+  - H1: an open pool request at least half its lifetime old, of a type S3 does not offer.
+  - H2: a `PressureBook` record against a known NPC, or else against a group with standing (then the
+    group is the subject).
+  - H3: a group with standing whose top rival is above `RivalTension`.
+
+  The scan counts a hook as an opportunity on its subject when the subject is within reach (a
+  group's hook on its nearest member). It counts one per NPC and kind.
+- **Rumours** (`RumourChoice`, `TaleManager.RumourFor`): from Recognised on, a speaker tells one
+  hook it knows of. Its subject is in the speaker's group, or the speaker trusts the subject ≥ 0.5
+  (for a group's trouble, a member of either side). Pressure comes first, then an unclaimed ask,
+  then a war, and never the speaker's own trouble. The props are `npc.rumour.kind / subject / place /
+  group`, and the nodes are `rumour_pressure`, `rumour_unclaimed` and `rumour_war`. They are in
+  `tale.generic`, every `tale.role.*` and `tale.tag.routine`, after the speaker's own offer and
+  before everything else.
+- **The place** is `PlacePhrase.Of(location, speakerPosition)`: what the location is (Type/ShopType),
+  the compass direction (+Z north) and a distance band ("just round here", "a few streets",
+  "across town"). It is the hook's own place, else where the subject's schedule puts it, else a
+  group's hangout. The schedule's place can be far from where a walking subject stands right now.
+- Verb: `test.tale.pressure <subject> [by <aggressor>] [tell <speaker>]`. It takes the selectors
+  `known` and `told`, and `any:`. Game script: `tale-rumour.json`.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,
@@ -690,6 +721,8 @@ TALE `Location`s: homes, workplaces, shops, venues and street junctions.
 | `OpportunityScan`, `PressureBook`, `ApproachRules` | same-named files, `Racket.cs` | S5: what the player could act on near a point, whom the society presses, why an NPC walks up. |
 | `SurfacingBudget` | `SurfacingBudget.cs` | S5-b: which of those opportunities are shown (at most 3 within 100 m), and in what order. |
 | `WalkUpRateBook`, `AskRules` | `WalkUpAsk.cs` | S5-c: whether an NPC who knows the player walks up with its request, and how often. |
+| `HookDetector`, `Hook`, `RumourChoice`, `Rumour` | `Hooks.cs` | S5-d: trouble of people the player knows (H1-H3), and which a speaker tells. |
+| `PlacePhrase`; `NpcNames`, `NpcLooks` | same-named files (`NpcNames.cs` holds both) | S5-d: how a speaker names a place; an NPC's generated name and the model it wears. |
 | `TaleOverlayText`, `TaleOverlayModule` | `TaleOverlayText.cs`, `nogameCode/nogame/modules/debugger/` | Per-NPC debug overlay (§13). |
 | `TaleDebugSnapshot`, `TaleDebugSnapshotBuilder`, `TaleDebugState`; `joyce.ui.Tale` | `TaleDebugSnapshot*.cs`; `JoyceCode/ui/Tale.cs` | ImGui TALE panel and its snapshot (§13). |
 

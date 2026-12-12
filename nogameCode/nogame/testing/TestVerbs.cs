@@ -145,6 +145,38 @@ public static class TestVerbs
     public const string WalkedNear = "test.player.walkedNear";
     /** The selector Know and WalkNear take for the NPC test.tale.need picked last. */
     public const string LastNeedSelector = "need";
+    /** KAR-557: the selector for the NPC test.tale.know picked last. */
+    public const string LastKnownSelector = "known";
+    /** KAR-557: the selector for the speaker test.tale.pressure told last (test.tale.talkTo takes it too). */
+    public const string LastToldSelector = "told";
+    /**
+     * KAR-557 (TALE S5-d, plan §3.6): "&lt;subject&gt; [by &lt;aggressor&gt;] [tell &lt;speaker&gt;]" -
+     * declared pressure: a demand_protection record against the subject (by the aggressor, or by
+     * nobody known), and with tell the speaker - an NPC ready to talk, other than the two, with no
+     * offer of its own and a script that can tell a rumour - trusts the subject 0.5, so it knows of it without sharing a group
+     * (rule c024cefd). Selectors as for Know, plus "any:". Reports Pressed "&lt;subject&gt;:&lt;speaker or -1&gt;".
+     */
+    public const string Pressure = "test.tale.pressure";
+    public const string Pressed = "test.tale.pressed";
+
+    /** test.tale.pressure's code, parsed; false when malformed. */
+    public static bool TryParsePressure(string code, out string subject, out string by, out string tell)
+    {
+        subject = by = tell = null;
+        var parts = (code ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || parts.Length % 2 == 0) return false;
+        subject = parts[0];
+        for (int i = 1; i < parts.Length; i += 2)
+        {
+            switch (parts[i])
+            {
+                case "by" when by == null: by = parts[i + 1]; break;
+                case "tell" when tell == null: tell = parts[i + 1]; break;
+                default: return false;
+            }
+        }
+        return true;
+    }
 
     /** "&lt;selector&gt; &lt;number&gt;" (invariant decimals); false when malformed. */
     public static bool TryParseSelectorNumber(string code, out string selector, out float number)
@@ -185,6 +217,7 @@ public static class TestVerbs
         return kind switch
         {
             "npc" => int.TryParse(value, out int id) && id == npcId,
+            "any" => true,   // KAR-557: whoever is nearest
             "role" => roleOf(npcId) == value,
             // KAR-547: of this role (any, if empty), with a groupmate near enough to back it up (the verb checks that).
             "backed" => value.Length == 0 || value == "make" || roleOf(npcId) == value,

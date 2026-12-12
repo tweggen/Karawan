@@ -153,7 +153,7 @@ public class ConfrontationOutcomeTests
     public void TheNewGreetingsComeBeforeTheGroupBranches(string script)
     {
         var doc = JsonNode.Parse(File.ReadAllText(Path.Combine(RepoRoot(), "models", "tale", "conversations", script)))!;
-        var gates = doc["nodes"]!["entry"]!["flow"]![0]!["goto"]!.AsArray()
+        var gates = doc["nodes"]!["entry"]!["flow"]!.AsArray().First(s => s!["goto"] != null)!["goto"]!.AsArray()
             .Select(g => g!["goto"]?.GetValue<string>()).ToList();
         int i(string n) => gates.IndexOf(n);
         Assert.True(i("at_war") >= 0 && i("at_war") < i("heard_fights_back"));
