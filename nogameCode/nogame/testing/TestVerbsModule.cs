@@ -798,8 +798,8 @@ public class TestVerbsModule : AModule
     }
 
 
-    /** KAR-563: an NPC ready to talk, matching the selector, peaceful, whose script has the node; -1 if none. */
-    private int _readyWithNode(string selector, ISet<int> exclude, string node)
+    /** KAR-563: an NPC ready to talk, matching the selector (peaceful if asked), whose script has the node; -1 if none. */
+    private int _readyWithNode(string selector, ISet<int> exclude, string node, bool peaceful = true)
     {
         var tm = I.Get<TaleManager>();
         string sel = _resolveSelector(selector);
@@ -812,7 +812,7 @@ public class TestVerbsModule : AModule
         {
             if (exclude.Contains(id) || !Matches(sel, id, roleOf, offerTypeOf)) continue;
             var npc = tm.GetSchedule(id);
-            if (npc == null || !_peaceful(npc)) continue;
+            if (npc == null || (peaceful && !_peaceful(npc))) continue;
             var storylet = tm.GetCurrentStorylet(id);
             if (storylet == null) continue;
             if (!narration.ScriptHasNode(TaleNarrationBindings.ResolveScript(storylet, npc.Role), node)) continue;
@@ -856,10 +856,11 @@ public class TestVerbsModule : AModule
         }
         var tm = I.Get<TaleManager>();
         var taken = new HashSet<int>();
-        int asker = _readyWithNode(askerSel, taken, "offer_side_pay");
+        // KAR-564: the asker may fight (a drive's raider is a drifter); a grudge is the rival's matter.
+        int asker = _readyWithNode(askerSel, taken, "offer_side_pay", peaceful: false);
         if (asker < 0)
         {
-            _fail($"{War}: no peaceful NPC ready to talk with a take-sides script matches '{askerSel}'");
+            _fail($"{War}: no NPC ready to talk with a take-sides script matches '{askerSel}'");
             return;
         }
         taken.Add(asker);
@@ -882,14 +883,16 @@ public class TestVerbsModule : AModule
         var now = TaleNarrationBindings.GameNow();
         int cluster = tm.GetSchedule(asker).ClusterIndex;
         var (a, b) = tm.DeclareWar(cluster, new[] { asker, askerMate }, new[] { rival, rivalMate }, "trade", now);
-        foreach (var (id, trust) in new[] { (asker, 0.35f), (askerMate, 0.35f), (rival, 0.29f), (rivalMate, 0.29f) })
+        // KAR-564: the rival's hangout far enough from the asker that a drive there is a drive.
+        int theirPlace = tm.MoveHangoutAway(cluster, b, tm.GetWorldPosition(asker, now), WarHangoutDistance);
+        foreach (var (id, trust) in new[] { (asker, 0.35f), (askerMate, 0.29f), (rival, 0.29f), (rivalMate, 0.29f) })
         {
             var npc = tm.GetSchedule(id);
             tm.ApplyPlayerTrust(npc, trust - PlayerTrust.Get(npc));
         }
         _lastAsker = asker;
         _lastRival = rival;
-        Trace(_dcVerbs, $"{War}: group {a} [{asker},{askerMate}] at war with group {b} [{rival},{rivalMate}]");
+        Trace(_dcVerbs, $"{War}: group {a} [{asker},{askerMate}] at war with group {b} [{rival},{rivalMate}], their place {theirPlace}");
         _push(WarReady, $"{asker},{rival}");
     }
 

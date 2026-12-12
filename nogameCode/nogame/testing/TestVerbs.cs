@@ -162,15 +162,20 @@ public static class TestVerbs
      * KAR-563 (TALE S5-e, plan §11.7): "&lt;asker&gt; &lt;rival&gt;" - declared war. The asker (an NPC ready
      * to talk whose script can ask to take sides) and the rival (one ready to talk whose script can say
      * it found out) each form a new authored group with the nearest other NPC; the groups are at war
-     * (tension 1.0). The player is known to the asker's side at 0.35 (it passes the gate) and to the
-     * rival's at 0.29 (it likes the player, but does not ask the opposite). All four are of roles that
-     * do not fight, so no grudge cuts into a script's dialogue (the grudge is xUnit's). Selectors as for
+     * (tension 1.0). The player is known to the asker at 0.35 (it passes the gate) and to the other
+     * three at 0.29 (they like the player, but neither the asker's mate nor the rival asks: below the
+     * gate's 0.30, and members at 0.35 and 0.29 give a group standing of 0.13, below its 0.15). The
+     * rival's side is of roles that do not fight, so no grudge cuts into a script's dialogue (the grudge
+     * is xUnit's); the asker may fight (KAR-564: a drive's raider is a drifter). The rival's hangout is
+     * moved at least WarHangoutDistance from the asker, so a drive there is a drive. Selectors as for
      * Know, plus "any:". Reports WarReady "&lt;asker&gt;,&lt;rival&gt;"; afterwards the selectors "asker" and
      * "rival" name them.
      */
     public const string War = "test.tale.war";
     public const string WarReady = "test.tale.warReady";
     public const string LastAskerSelector = "asker";
+    /** KAR-564: the rival's hangout is at least this far from the asker (metres; a drive needs 150). */
+    public const float WarHangoutDistance = 200f;
     public const string LastRivalSelector = "rival";
     /** KAR-563: "&lt;selector&gt; &lt;type&gt;" - the take-sides ask the NPC makes, when it can (a test override). Reports SideIs "&lt;npc&gt;:&lt;type&gt;". */
     public const string Side = "test.tale.side";

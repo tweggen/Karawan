@@ -1060,6 +1060,7 @@ public class TaleManager
         string type, DateTime gameNow)
     {
         if (membersA == null || membersB == null || membersA.Count == 0 || membersB.Count == 0) return (-1, -1);
+        int a, b;
         lock (_loSocial)
         {
             var social = GetOrCreateSocialState(clusterIndex);
@@ -1081,11 +1082,45 @@ public class TaleManager
                 }
                 return id;
             }
-            int a = Make(membersA), b = Make(membersB);
+            a = Make(membersA);
+            b = Make(membersB);
             social.Relations.Grow(a, b, 1f, 0f, gameNow);
             Trace(_dc, $"S5-e: declared war between group {a} [{string.Join(",", membersA)}] and {b} [{string.Join(",", membersB)}]");
-            return (a, b);
         }
+        // KAR-564: the view the storylets read (rival_hangout, group.*) knows the new groups at once.
+        RefreshGroupAggregates(clusterIndex);
+        return (a, b);
+    }
+
+
+    /// <summary>
+    /// TALE S5-e2 (KAR-564, test.tale.war): declared test state - the group's hangout, if nearer than
+    /// <paramref name="minDistance"/> to <paramref name="from"/>, moves to the nearest social venue at
+    /// least that far. Returns the hangout's location id, or -1.
+    /// </summary>
+    public int MoveHangoutAway(int clusterIndex, int groupId, Vector3 from, float minDistance)
+    {
+        var model = GetSpatialModel(clusterIndex);
+        int current = GetGroupHangout(clusterIndex, groupId);
+        if (model == null) return current;
+        float FlatSq(Vector3 p) { float dx = p.X - from.X, dz = p.Z - from.Z; return dx * dx + dz * dz; }
+        float minSq = minDistance * minDistance;
+        var here = current < 0 ? null : model.GetLocation(current);
+        if (here != null && FlatSq(here.EntryPosition) >= minSq) return current;
+        Location best = null;
+        foreach (var loc in model.Locations)
+        {
+            if (loc.Type != "social_venue" || FlatSq(loc.EntryPosition) < minSq) continue;
+            if (best == null || FlatSq(loc.EntryPosition) < FlatSq(best.EntryPosition)) best = loc;
+        }
+        if (best == null) return current;
+        lock (_loSocial)
+        {
+            if (_socialStates.TryGetValue(clusterIndex, out var social) && social.Groups.TryGetValue(groupId, out var g))
+                g.HangoutLocationId = best.Id;
+        }
+        RefreshGroupAggregates(clusterIndex);
+        return best.Id;
     }
 
 
@@ -2246,6 +2281,29 @@ public class TaleManager
                 best = m;
         }
         return best;
+    }
+
+
+    /// <summary>
+    /// TALE S5-e2 (KAR-564, plan §11.4): <paramref name="npcId"/> starts <paramref name="storyletId"/>
+    /// next, replacing what it does - set as an interrupt and announced (OnInterruptSet), as the rules
+    /// announce theirs; a bare ArcStack.SetInterrupt reaches no materialised NPC. False when the NPC or
+    /// the storylet is unknown, or its role may not run it. Logical thread.
+    /// </summary>
+    public bool InterruptNpc(int npcId, string storyletId, DateTime gameNow, int locationId = -1)
+    {
+        if (!_schedules.TryGetValue(npcId, out var npc) || string.IsNullOrEmpty(storyletId)) return false;
+        var storylet = _library?.GetById(storyletId);
+        if (storylet == null || (storylet.Roles != null && storylet.Roles.Length > 0
+                                 && !Array.Exists(storylet.Roles, r => string.Equals(r, npc.Role, StringComparison.OrdinalIgnoreCase))))
+            return false;
+        lock (_loSocial)
+        {
+            npc.ArcStack.SetInterrupt(storyletId, InterruptScope.Replace, gameNow, locationId);
+        }
+        Trace(_dc, $"S5-e: npc={npcId} starts {storyletId} next");
+        OnInterruptSet?.Invoke(npcId);
+        return true;
     }
 
 

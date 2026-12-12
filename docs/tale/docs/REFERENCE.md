@@ -180,17 +180,18 @@ the rival's group; "some people" when an aggressor has none). All are reset to e
 |-----|---------|
 | `kind` | `low_stakes` (anyone), `trust_gated` (S3-d, with `gate`) or `take_sides` (S5-e: the NPC's group is at war, the player is Entangled and liked by the rival; with `gate`; asked before any other type) |
 | `amount` | (`take_sides`, no `quest`) the cash the ask is paid with, in the conversation (`tale.side.pay`) |
+| `seen_at_delivery` | (`take_sides`) rival members who see the player at the delivery point (25 m, line of sight) find out at once |
 | `need.roles` | roles that have the need; none: any |
 | `need.properties` | `{ "<property>": { "min": …, "max": … } }` on the NPC's current state; an NPC in a storylet that lowers a `min` property (eating) does not ask |
 | `need.in_transit` | only an NPC on its way somewhere |
 | `need.desperation` | `{ "min": … }` on the computed desperation (hunger, wealth, anger, health) |
 | `gate.trust_min`, `gate.group_standing_min` | (`trust_gated`) the NPC asks only if it trusts the player that much, or its group's standing is that high |
 | `quest` | the quest kind (`delivery`, `lift`) |
-| `pickup.location` | a SpatialModel location type searched from the requester's home (food shops are `social_venue`), or `requester` (where it stands) |
+| `pickup.location` | a SpatialModel location type searched from the requester's home (food shops are `social_venue`), `requester` (where it stands), or (`take_sides`) `rival_hangout` |
 | `pickup.shop_type`, `pickup.phrase` | shop type filter; how the NPC names the place |
-| `deliver_to` | `home`, or `hangout_or_bar`: the group's hangout, else the nearest "Drink" social venue, at least `deliver_min_distance` (150 m) from the pickup |
+| `deliver_to` | `home`, or `hangout_or_bar`: the group's hangout, else the nearest "Drink" social venue, at least `deliver_min_distance` (150 m) from the pickup; (`take_sides`) `rival_hangout` or `own_hangout`, as far |
 | `deadline_game_minutes` | after acceptance |
-| `on_success`, `on_fail`, `on_decline` | `interaction` applied to the requester, `requester_properties` added (clamped), `favour`; (`take_sides`) `rival_properties` / `own_properties` added to every member of the rival / own group and `tension` to the pair |
+| `on_success`, `on_fail`, `on_decline` | `interaction` applied to the requester, `requester_properties` added (clamped), `favour`; (`take_sides`) `rival_properties` / `own_properties` added to every member of the rival / own group, `tension` to the pair, and `asker_interrupt`: a storylet the asker starts next if its role may |
 
 Shipped: `help_request` (trust-gated: workers and drifters with desperation ≥ 0.5, trust ≥ 0.3
 or group standing ≥ 0.15; a lift to the hangout or a bar, 90 min, `help`, anger −0.2, favour;
@@ -199,7 +200,10 @@ declining applies `refused_me` −0.08 and sets `player_fact.favour_refused`), `
 S5-e: `side_pay` (take-sides, trust ≥ 0.3 or group standing ≥ 0.15, 60 cash through `fund_war`
 +0.2; the rival's members fear +0.1, the own group's −0.05, tension +0.1; favour; declining as
 `help_request`'s; once a group asked, accepted or declined, none of its members asks again that
-game day). S5-e1b: paying leaves a secret with the group (`player_fact.sided_day` on the asker);
+game day). S5-e2: `side_drive` (drifters: a lift to the rival's hangout, 90 min, `help`, the same war effects,
+then the raider raids - `raid_rival`; seen at the drop-off, the deed is out) and `side_inform` (any
+role: a look at the rival's hangout, then the own group's, 120 min, `help`, war effects, a raid if
+the role has it). S5-e1b: paying (or any take-sides favour) leaves a secret with the group (`player_fact.sided_day` on the asker);
 it leaks to the rival when members of the two meet at war (`LeakChance` 0.5, within 7 days), and
 then every rival member who knows the player gets `sided_against_us` (−0.25, anger +0.1, fact
 `sided_against_us`, 1440 min; heard as `takes_sides`; a grudge while trust < 0.30). New

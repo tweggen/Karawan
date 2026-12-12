@@ -34,6 +34,13 @@ public struct RequestQuestData
     /// </summary>
     [JsonInclude] public bool IsLift;
 
+    /**
+     * TALE S5-e2 (KAR-564, plan §11.3): a take-sides ask - the group it is against, fixed when the player
+     * said yes. A save from before has none (HasRivalGroup false): the quest then pays the favour only.
+     */
+    [JsonInclude] public bool HasRivalGroup;
+    [JsonInclude] public int RivalGroupId;
+
 
     public static RequestQuestData From(PlayerRequest r, bool isLift = false) => new()
     {
@@ -49,14 +56,16 @@ public struct RequestQuestData
         AcceptedAt = r.AcceptedAt,
         Deadline = r.Deadline,
         IsLift = isLift,
-        Phase = isLift ? (byte)1 : (byte)0
+        Phase = isLift ? (byte)1 : (byte)0,
+        HasRivalGroup = r.RivalGroupId >= 0,
+        RivalGroupId = r.RivalGroupId >= 0 ? r.RivalGroupId : 0
     };
 
 
     public PlayerRequest ToPlayerRequest() => new(Type, RequesterId, ClusterIndex,
         HasPoolRequest ? PoolRequestId : null,
         PickupLocationId, PickupPosition, DeliverLocationId, DeliverPosition,
-        AcceptedAt, Deadline);
+        AcceptedAt, Deadline, HasRivalGroup ? RivalGroupId : -1);
 }
 
 
