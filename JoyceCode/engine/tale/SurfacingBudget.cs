@@ -50,6 +50,8 @@ public sealed record SurfacingReading(StandingLevel Level, IReadOnlyList<Opportu
 ///   or the player is beyond <see cref="KeepRadius"/>; it is never replaced by a better one.
 /// - One slot is filled per update (the game updates once a second), so markers appear one by one.
 /// - Nothing is surfaced while a request quest runs (S3 D4).
+/// - A change of the standing level chooses again (S5-c, KAR-556): the mix is the level's, so a set
+///   chosen at another level is not kept. The measured level changes rarely (hysteresis).
 /// - The choice: people the player knows, then the standing level's mix, then variety, then distance.
 ///
 /// Pure and in memory: a load starts empty and chooses again. The scan it reads must reach
@@ -134,11 +136,9 @@ public sealed class SurfacingBudget
             foreach (var o in scan.Items)
                 if (!byId.TryGetValue(o.Id, out var had) || o.Distance < had.Distance) byId[o.Id] = o;
 
-            if (requestQuestRunning)
-            {
+            if (requestQuestRunning || level != _current.Level)
                 _surfaced.Clear();
-            }
-            else
+            if (!requestQuestRunning)
             {
                 // Ended, accepted, declined, or left behind: gone.
                 _surfaced.RemoveWhere(id => !byId.TryGetValue(id, out var o) || o.Distance > KeepRadius);

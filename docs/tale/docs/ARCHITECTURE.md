@@ -569,7 +569,8 @@ when talked to (D2); it just gets no marker.
 - **Never a new surfacing while 3 are surfaced within 100 m.** A surfaced opportunity stays until it
   ends (it leaves the scan: done, accepted, declined) or the player is beyond 120 m. It is never
   swapped for a better one. One slot is filled per update, so markers appear one after another.
-- **Nothing is surfaced while a request quest runs.**
+- **Nothing is surfaced while a request quest runs.** A change of the standing level chooses the
+  set again (the mix is the level's; S5-c).
 - **The choice:** NPCs the player knows first (`TaleManager.TraitsOf`: a `Trust[-1]` entry, a favour,
   or the group's standing at the connected threshold), then the standing level's mix
   (`SurfacingBudget.Allowed`, `MixRank`), then variety (no second request of one type while another
@@ -582,6 +583,20 @@ when talked to (D2); it just gets no marker.
 - `TaleManager.StandingOverride` (verb `test.player.standing <level|measured>`) replaces the level
   every standing reading reports, for the dialogue props, the mix and the pane alike. It is never
   saved, and a load clears it and the surfaced set.
+
+**The walk-up with a request** (S5-c, KAR-556). One approach driver (`TaleModule._lookForGrudges`,
+once a second) sends every walk-up: a grudge, the racket's fight, the racket's offer and, last, an
+NPC asking with its own request (`ApproachCode.Ask`, `ApproachChooser`: the nearest within 25 m, no
+fighter preference). `TaleManager.MayAsk` / `AskRules.MayAsk` decide the ask:
+- the NPC's request is surfaced (a latent one never walks up), at Recognised or higher;
+- the NPC knows the player (`Trust[-1]` ≥ 0.30), or the request is trust-gated and the level is
+  Connected;
+- no request quest runs, no fight cooldown, and the rate book allows it.
+`WalkUpRateBook` (`TaleManager.WalkUps`, in memory, cleared on load) holds owner D3: one unsolicited
+walk-up per 2 game hours (the racket's offer is stamped too) and the same NPC once a game day.
+`RequestOfferPurpose` (no script: the NPC's own, as for "E to talk") stamps it when the walk-up
+starts. Declining is declining the request. Verbs: `test.tale.know <selector> <trust>` and
+`test.player.walkNear <selector> <metres>`; game script `tale-ask.json`.
 
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
@@ -674,6 +689,7 @@ TALE `Location`s: homes, workplaces, shops, venues and street junctions.
 | `TaleSpawnOperator`, `TaleEntityStrategy`, `NavMeshRouteGenerator`, `TaleConversationBehavior` | `nogameCode/nogame/characters/citizen/` | Materialisation and in-game behaviour. |
 | `OpportunityScan`, `PressureBook`, `ApproachRules` | same-named files, `Racket.cs` | S5: what the player could act on near a point, whom the society presses, why an NPC walks up. |
 | `SurfacingBudget` | `SurfacingBudget.cs` | S5-b: which of those opportunities are shown (at most 3 within 100 m), and in what order. |
+| `WalkUpRateBook`, `AskRules` | `WalkUpAsk.cs` | S5-c: whether an NPC who knows the player walks up with its request, and how often. |
 | `TaleOverlayText`, `TaleOverlayModule` | `TaleOverlayText.cs`, `nogameCode/nogame/modules/debugger/` | Per-NPC debug overlay (§13). |
 | `TaleDebugSnapshot`, `TaleDebugSnapshotBuilder`, `TaleDebugState`; `joyce.ui.Tale` | `TaleDebugSnapshot*.cs`; `JoyceCode/ui/Tale.cs` | ImGui TALE panel and its snapshot (§13). |
 

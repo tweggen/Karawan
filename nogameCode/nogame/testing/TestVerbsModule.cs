@@ -31,6 +31,8 @@ namespace nogame.testing;
  *   test.quest.arrive     -                            the player is put at the followed quest's goal
  *   test.tale.need        "<request type>"             the nearest NPC ready to talk that could ask it
  *                                                      gets the need; reports test.tale.needs "<npc id>"
+ *   test.tale.know        "<selector> <trust>"         the NPC knows the player at that trust (KAR-556)
+ *   test.player.walkNear  "<selector> <metres>"        the player walks in to that distance of the NPC
  *
  * test.tale.need exists because a new game's NPCs have no needs yet (hunger 0.002-0.08 around the
  * start, against food_delivery's 0.35): without it no script could meet an offer.
@@ -76,6 +78,8 @@ public class TestVerbsModule : AModule
         _on(Click, _ => _onClick());
         _on(Opportunities, _onOpportunities);
         _on(Standing, _onStanding);
+        _on(Know, _onKnow);
+        _on(WalkNear, _onWalkNear);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -334,6 +338,7 @@ public class TestVerbsModule : AModule
             if (tm.FindPlayerOffer(id, now)?.Type == type)
             {
                 Trace($"TestVerbsModule: NPC {id} ({npc.Role}) now needs '{type}'.");
+                _lastNeed = id;
                 _push(Needs, id.ToString());
                 return null;
             }
@@ -618,6 +623,84 @@ public class TestVerbsModule : AModule
         away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
         _approached = p.E;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
+    }
+
+
+    /** The NPC test.tale.need gave a need last (the selector "need"); -1 before. */
+    private int _lastNeed = -1;
+
+
+    /**
+     * KAR-556: the nearest materialised NPC that answers <paramref name="selector"/> (Matches' kinds,
+     * or "need"), or null.
+     */
+    private (int Id, Entity E, NpcSchedule Npc)? _materialised(string selector)
+    {
+        var tm = I.TryGet<TaleManager>();
+        if (tm == null) return null;
+        if (selector == LastNeedSelector)
+        {
+            if (_lastNeed < 0) return null;
+            selector = $"npc:{_lastNeed}";
+        }
+        var now = TaleNarrationBindings.GameNow();
+        Func<int, string> roleOf = id => tm.GetSchedule(id)?.Role;
+        Func<int, string> offerTypeOf = id => tm.FindPlayerOffer(id, now)?.Type;
+        Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        (int, Entity, NpcSchedule)? best = null;
+        float bestSq = float.MaxValue;
+        foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+        {
+            if (!e.IsAlive || !e.Has<Transform3ToWorld>()) continue;
+            if (!Matches(selector, id, roleOf, offerTypeOf)) continue;
+            var npc = tm.GetSchedule(id);
+            if (npc == null) continue;
+            float dSq = Vector3.DistanceSquared(e.Get<Transform3ToWorld>().Matrix.Translation, player);
+            if (dSq < bestSq) { bestSq = dSq; best = (id, e, npc); }
+        }
+        return best;
+    }
+
+
+    /** KAR-556 (S5-c): test.tale.know - declared state, through the one writer of Trust[-1] (rule 6da1a279). */
+    private void _onKnow(string code)
+    {
+        if (!TryParseSelectorNumber(code, out var selector, out float trust) || trust < 0f || trust > 1f)
+        {
+            _fail($"{Know}: '{code}' is not \"<selector> <trust 0..1>\"");
+            return;
+        }
+        if (_materialised(selector) is not { } p)
+        {
+            _fail($"{Know}: no materialised NPC matches '{selector}'");
+            return;
+        }
+        var tm = I.Get<TaleManager>();
+        // A stranger counts from FirstContact: ApplyPlayerTrust starts the entry there (no gameNow, no hearsay).
+        float now = tm.ApplyPlayerTrust(p.Npc, trust - PlayerTrust.Get(p.Npc));
+        Trace(_dcVerbs, $"{Know}: NPC {p.Id} trusts the player {now:F2}");
+        _push(Knows, FormattableString.Invariant($"{p.Id}:{now:F2}"));
+    }
+
+
+    /** KAR-556: test.player.walkNear - the player walks in to a distance of an NPC, facing it. */
+    private void _onWalkNear(string code)
+    {
+        if (!TryParseSelectorNumber(code, out var selector, out float metres) || metres < 0.5f)
+        {
+            _fail($"{WalkNear}: '{code}' is not \"<selector> <metres>\"");
+            return;
+        }
+        if (_materialised(selector) is not { } p)
+        {
+            _fail($"{WalkNear}: no materialised NPC matches '{selector}'");
+            return;
+        }
+        var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
+        var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
+        var away = (player - at) with { Y = 0f };
+        away = away.LengthSquared() > 1e-4f ? Vector3.Normalize(away) : Vector3.UnitX;
+        _walkTo(at + away * metres, at, () => _push(WalkedNear, p.Id.ToString()));
     }
 
 

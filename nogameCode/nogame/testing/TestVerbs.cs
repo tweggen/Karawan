@@ -129,6 +129,35 @@ public static class TestVerbs
         }
     }
 
+    /**
+     * KAR-556 (TALE S5-c, plan §3.6): "&lt;selector&gt; &lt;trust&gt;" - the NPC knows the player at that
+     * trust, through TaleManager.ApplyPlayerTrust with the delta from its current value (FirstContact,
+     * 0.15, for an NPC who does not know the player yet). The selector is one of Matches' or "need",
+     * the NPC test.tale.need gave a need last. Reports Knows "&lt;npc&gt;:&lt;trust&gt;".
+     */
+    public const string Know = "test.tale.know";
+    public const string Knows = "test.tale.knows";
+    /**
+     * KAR-556: "&lt;selector&gt; &lt;metres&gt;" - the player walks in (KAR-538) to that distance of a
+     * materialised NPC, facing it, without talking. Selectors as for Know. Reports WalkedNear "&lt;npc&gt;".
+     */
+    public const string WalkNear = "test.player.walkNear";
+    public const string WalkedNear = "test.player.walkedNear";
+    /** The selector Know and WalkNear take for the NPC test.tale.need picked last. */
+    public const string LastNeedSelector = "need";
+
+    /** "&lt;selector&gt; &lt;number&gt;" (invariant decimals); false when malformed. */
+    public static bool TryParseSelectorNumber(string code, out string selector, out float number)
+    {
+        selector = null;
+        number = 0f;
+        var parts = (code ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2) return false;
+        if (!float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out number)) return false;
+        selector = parts[0];
+        return true;
+    }
+
     /** The code OpportunitiesFound carries for a reading. */
     public static string OpportunityCode(engine.tale.OpportunityReading r) =>
         $"{r.Items.Count} request {r.Count(engine.tale.OpportunityKind.Request)} " +

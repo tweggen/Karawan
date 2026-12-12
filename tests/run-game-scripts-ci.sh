@@ -63,6 +63,8 @@ lane_b() {
     rm -rf "$rw"
     # S4b: the fights, one process; two world generations contend on 4 vCPUs.
     SCRIPT_TIMEOUT=300 run tale-confront tests/game/tale-confront.json
+    # S5-c: an NPC who knows the player walks up with its request; the player accepts.
+    run tale-ask               tests/game/tale-ask.json
 }
 
 rm -f "$LOG_DIR/.failed"

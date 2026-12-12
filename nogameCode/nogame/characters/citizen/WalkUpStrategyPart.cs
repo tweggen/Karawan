@@ -11,7 +11,8 @@ namespace nogame.characters.citizen;
 
 /**
  * Why an NPC walks up to the player, and what follows (KAR-548, plan §2.9): the script it opens
- * with, and what it records. S5 reuses the walk-up with its own purposes.
+ * with (null: the NPC's own, as for "E to talk"), and what it records. S5 reuses the walk-up with
+ * its own purposes.
  */
 public interface IWalkUpPurpose
 {
@@ -35,7 +36,33 @@ public sealed class RacketOfferPurpose : IWalkUpPurpose
     public void OnStarted(NpcSchedule npc)
     {
         if (npc == null || npc.GroupId < 0) return;
-        I.Get<TaleManager>().Racket.StampApproach(npc.ClusterIndex, npc.GroupId, TaleNarrationBindings.GameNow());
+        var tm = I.Get<TaleManager>();
+        var now = TaleNarrationBindings.GameNow();
+        tm.Racket.StampApproach(npc.ClusterIndex, npc.GroupId, now);
+        // S5-c (owner D3): the racket's walk-up counts as the unsolicited approach of its 2 game hours.
+        tm.WalkUps.Stamp(-1, now);
+    }
+
+    public void OnTalking(NpcSchedule npc) { }
+    public void OnEnded(NpcSchedule npc, string reason) { }
+}
+
+
+/**
+ * TALE S5-c (KAR-556; S5 plan §3.5b): an NPC who knows the player walks up with its own request.
+ * The script is the NPC's own (null: resolved as for "E to talk", the offer props injected), so
+ * its offer branch opens; declining it is declining the request (the script's cooldown and, for a
+ * trust-gated one, favour_refused). Stamped on start (owner D3: one unsolicited walk-up per 2 game
+ * hours, the same NPC once a game day), so a walk-up that breaks off is not repeated at once.
+ */
+public sealed class RequestOfferPurpose : IWalkUpPurpose
+{
+    public string Script => null;
+
+    public void OnStarted(NpcSchedule npc)
+    {
+        if (npc == null) return;
+        I.Get<TaleManager>().WalkUps.Stamp(npc.NpcId, TaleNarrationBindings.GameNow());
     }
 
     public void OnTalking(NpcSchedule npc) { }

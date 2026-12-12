@@ -1,0 +1,201 @@
+{
+  "name": "tale-ask",
+  "description": "KAR-556 (TALE S5-c, owner D3): at Recognised, an NPC who knows the player and needs food walks up to the player with its request, and the player accepts (headless, tests/run-game-script.sh)",
+  "globalTimeout": 300,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.world.traffic",
+        "code": "off"
+      },
+      "comment": "no car crashes into the walker or the NPC walking up (as tale-racket)"
+    },
+    {
+      "expect": {
+        "type": "test.world.trafficStopped"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the start"
+    },
+    {
+      "inject": {
+        "type": "test.tale.need",
+        "code": "food_delivery"
+      },
+      "comment": "the nearest NPC ready to talk gets the need (a new game's NPCs are not hungry yet)"
+    },
+    {
+      "expect": {
+        "type": "test.tale.needs"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.tale.know",
+        "code": "need 0.4"
+      },
+      "comment": "it knows the player (>= 0.30: in play, after the player helped it once) - declared state"
+    },
+    {
+      "expect": {
+        "type": "test.tale.knows"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.player.walkNear",
+        "code": "need 10"
+      },
+      "comment": "the player walks in to 10 m of it (KAR-538) - within the walk-up's 25 m, not talking"
+    },
+    {
+      "expect": {
+        "type": "test.player.walkedNear"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.player.standing",
+        "code": "recognised"
+      },
+      "comment": "S5-c needs Recognised; the level change chooses the surfaced set again, the known NPC first"
+    },
+    {
+      "expect": {
+        "type": "test.player.standingIs",
+        "code": "recognised"
+      },
+      "timeout": 10
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.started"
+      },
+      "timeout": 20,
+      "comment": "surfaced within a second, then the driver sends it: it walks up with its request"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.talking"
+      },
+      "timeout": 40,
+      "comment": "it is there and opens its own script - longer than WalkUpBehavior's own 30 s"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer_food"
+      },
+      "timeout": 15,
+      "comment": "the request line: its own script's offer branch"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "a select counts only after a release (KAR-511)"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer_food"
+      },
+      "timeout": 15,
+      "comment": "the choices"
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": "1"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": "1"
+      },
+      "comment": "accept"
+    },
+    {
+      "expect": {
+        "type": "quest.request.phase",
+        "code": "pickup"
+      },
+      "timeout": 15,
+      "comment": "accepting starts the request quest"
+    },
+    {
+      "expect": {
+        "type": "narration.node.reached",
+        "code": "offer_food_yes"
+      },
+      "timeout": 15
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "input.key.pressed",
+        "code": " "
+      }
+    },
+    {
+      "inject": {
+        "type": "input.key.released",
+        "code": " "
+      },
+      "comment": "end the conversation"
+    },
+    {
+      "expect": {
+        "type": "tale.walkup.ended",
+        "codeMatches": ":done$"
+      },
+      "timeout": 15,
+      "comment": "the walk-up ends with the dialogue"
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

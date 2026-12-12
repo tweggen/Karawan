@@ -113,7 +113,7 @@ least once — which the `TestRunner` build above does. A green run is currently
 2117 xUnit + 133 TALE. `ScriptRunner` rejects a script without an `expect` step or with an
 unknown key, and xUnit's `TaleScriptsLoadTests` loads every script (KAR-433). ⚠️ A green TALE
 run says nothing about the conversation system or the spawn operator - those are covered by the
-**game scripts** (`models/tests/game/`, 10 in CI, KAR-528: an NPC's offer, the dialogue, a click on the right NPC (KAR-529), the quest
+**game scripts** (`models/tests/game/`, 13 in CI, KAR-528: an NPC's offer, the dialogue, a click on the right NPC (KAR-529), the quest
 to its end, a lift ride, a save during it), plus their pure parts in xUnit. A game script must
 act as a player does: arrive by walking in, not by being placed (KAR-538).
 Tests tagged `[Trait("Category", "Perf")]` measure and log rather than gate;

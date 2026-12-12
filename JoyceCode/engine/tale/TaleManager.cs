@@ -1427,6 +1427,29 @@ public class TaleManager
         Surfacing.Update(scan, level, TraitsOf, requestQuestRunning);
 
 
+    /// <summary>TALE S5-c (KAR-556): when NPCs last walked up unasked; in memory, cleared on load.</summary>
+    public WalkUpRateBook WalkUps { get; } = new();
+
+
+    /// <summary>
+    /// TALE S5-c (KAR-556, plan §3.5b): may <paramref name="npc"/> walk up to the player with its
+    /// request now (<see cref="AskRules"/> over the surfaced set, the NPC's trust, its request and
+    /// the rate book)? Not while it cools down from a fight. Logical thread.
+    /// </summary>
+    public bool MayAsk(NpcSchedule npc, DateTime gameNow, bool requestQuestRunning)
+    {
+        if (npc == null || Confrontations.InCooldown(npc.NpcId, gameNow)) return false;
+        var surfacing = Surfacing.Current;
+        if (!surfacing.IsSurfaced(npc.NpcId, OpportunityKind.Request)) return false;
+        var offer = FindPlayerOffer(npc.NpcId, gameNow);
+        if (offer == null) return false;
+        bool gated = PlayerRequests.Registry.Get(offer.Type) is { IsTrustGated: true };
+        float? trust = PlayerTrust.Knows(npc) ? PlayerTrust.Get(npc) : null;
+        return AskRules.MayAsk(surfacing.Level, true, gated, trust,
+            WalkUps.RateAllows(gameNow), WalkUps.AskedToday(npc.NpcId, gameNow), requestQuestRunning);
+    }
+
+
     /// <summary>
     /// TALE S5-a: the NPCs of a cluster its schedules put on the street at <paramref name="gameNow"/>
     /// (in transit or at a street segment, <see cref="NpcDensityCounter"/>'s "street"), where they are.

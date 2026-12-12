@@ -192,6 +192,17 @@ public class TaleEntityStrategy : AOneOfStrategy
             _mayWalkUp(new RacketOfferPurpose());
             return;
         }
+        if (ev.Code == AskCode)
+        {
+            // S5-c (KAR-556): still surfaced, known, and the rate allows - the driver checked a frame ago.
+            var asking = _taleManager.GetSchedule(_npcId);
+            if (_taleManager.MayAsk(asking, nogame.modules.tale.TaleNarrationBindings.GameNow(),
+                    nogame.modules.tale.TaleNarrationBindings.PlayerHasRequestQuest()))
+                _mayWalkUp(new RequestOfferPurpose());
+            else
+                Trace(_dc, $"NPC {_npcId} does not ask: no longer surfaced, known or due.");
+            return;
+        }
         var npc = _taleManager.GetSchedule(_npcId);
         var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
         if (!ConfrontationRules.HoldsGrudge(npc, role)) return;
@@ -237,11 +248,13 @@ public class TaleEntityStrategy : AOneOfStrategy
     public const string BackupCode = "backup";
     public const string RacketCode = "racket";
     public const string OfferCode = "offer";
+    /** S5-c (KAR-556): walk up with the NPC's own request. */
+    public const string AskCode = "ask";
 
 
     /*
-     * KAR-548 (plan §2.9): walk up to the player and talk, for a purpose - the racket's offer now,
-     * S5's later. Not while anything talks or another walk-up runs; the player on foot.
+     * KAR-548 (plan §2.9): walk up to the player and talk, for a purpose - the racket's offer, or
+     * (S5-c, KAR-556) the NPC's own request. Not while anything talks or another walk-up runs; the player on foot.
      */
     private bool _mayWalkUp(IWalkUpPurpose purpose)
     {
@@ -257,7 +270,7 @@ public class TaleEntityStrategy : AOneOfStrategy
             Trace(_dc, $"NPC {_npcId} does not walk up: {no}.");
             return false;
         }
-        Trace(_dc, $"NPC {_npcId} walks up to the player: {purpose.Script}.");
+        Trace(_dc, $"NPC {_npcId} walks up to the player: {purpose.Script ?? "its own script"}.");
         _capturePreInterruptStrategy();
         _walkUp.Purpose = purpose;
         TriggerStrategy("walkup");
