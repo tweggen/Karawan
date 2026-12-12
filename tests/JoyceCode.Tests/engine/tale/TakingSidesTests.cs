@@ -112,6 +112,8 @@ public class TakingSidesTests
             tm.ApplyPlayerTrust(s, trust - PlayerTrust.FirstContact, T0);
         }
         tm.StandingOverride = StandingLevel.Entangled;
+        // The paid ask unless a test says otherwise: the day's hashed choice changes with every new ask type.
+        for (int i = 0; i < 4; i++) tm.PlayerRequests.SideOverride[Id(i)] = "side_pay";
         return tm;
     }
 
@@ -456,6 +458,69 @@ public class TakingSidesTests
     }
 
 
+    // ---- S5-e3 (KAR-565): the fight ----
+
+    [Fact]
+    public void TheTarget_IsARivalThePlayerKnows_TheAskerTrustsLeast()
+    {
+        var tm = Setup();
+        var asker = tm.GetSchedule(Id(0));
+        Assert.Equal(Id(2), tm.SideTargetOf(asker, B).NpcId);                 // both known, no trust: the lower id
+        asker.Trust[Id(2)] = 0.6f;
+        asker.Trust[Id(3)] = 0.1f;
+        Assert.Equal(Id(3), tm.SideTargetOf(asker, B).NpcId);                 // the one it trusts least
+        tm.GetSchedule(Id(3)).Trust.Remove(PlayerTrust.Key);
+        tm.GetSchedule(Id(3)).Properties.Clear();
+        tm.GetSchedule(Id(3)).HasPlayerDeviation = false;
+        Assert.Equal(Id(2), tm.SideTargetOf(asker, B).NpcId);                 // a name the player has met first
+        Assert.Null(tm.SideTargetOf(asker, 99));
+    }
+
+
+    [Fact]
+    public void AFightAsk_NamesItsTarget_AndThePunchIsTheLesson()
+    {
+        var tm = Setup();
+        tm.NameProvider = n => n.NpcId == Id(2) ? "Mara Okafor" : "X Y";
+        tm.PlayerRequests.SideOverride[Id(0)] = "side_fight";
+        var offer = tm.FindPlayerOffer(Id(0), T0);
+        Assert.Equal(("side_fight", Id(2), "Mara Okafor"), (offer?.Type, offer?.TargetNpcId ?? -1, offer?.PickupPhrase));
+        Assert.False(string.IsNullOrEmpty(offer.DeliverPhrase));              // where she is
+
+        var request = tm.AcceptPlayerOffer(Id(0), "side_fight", T0);
+        Assert.Equal((Id(2), B), (request.TargetNpcId, request.RivalGroupId));
+        var data = global::nogame.quests.Request.RequestQuestData.From(request);
+        Assert.Equal(Id(2), data.ToPlayerRequest().TargetNpcId);
+        Assert.Equal(-1, default(global::nogame.quests.Request.RequestQuestData).ToPlayerRequest().TargetNpcId);
+
+        // The punch raises PlayerInteracted, which the quest reads; a chat does not teach a lesson.
+        var seen = new List<(int, string)>();
+        tm.PlayerInteracted += (npc, id) => seen.Add((npc, id));
+        tm.ApplyPlayerInteraction(Id(2), "assault", T0.AddMinutes(10));
+        Assert.Contains((Id(2), "assault"), seen);
+        Assert.True(SideRules.TeachesALesson("assault") && SideRules.TeachesALesson("lost_to_player"));
+        Assert.False(SideRules.TeachesALesson("chat"));
+
+        Assert.True(tm.CompletePlayerRequest(request, T0.AddMinutes(10)));
+        Assert.Equal(0.3f + 0.25f + 0.05f, tm.GetSchedule(Id(2)).Properties["fear"], 3);   // +0.25 the punch, +0.05 the war
+        Assert.True(SideRules.HoldsSecret(tm.GetSchedule(Id(0)), T0.AddMinutes(10)));
+    }
+
+
+    [Fact]
+    public void ALapsedFight_ChangesNothing()
+    {
+        var tm = Setup();
+        tm.PlayerRequests.SideOverride[Id(0)] = "side_fight";
+        var request = tm.AcceptPlayerOffer(Id(0), "side_fight", T0);
+        float trust = PlayerTrust.Get(tm.GetSchedule(Id(0)));
+        tm.PlayerRequests.Lapse(request);
+        Assert.Equal(trust, PlayerTrust.Get(tm.GetSchedule(Id(0))));
+        Assert.Equal(0f, PlayerFavours.Count(tm.GetSchedule(Id(0)), PlayerFavours.Done));
+        Assert.False(tm.GetSchedule(Id(0)).Properties.ContainsKey("player_fact.let_me_down"));
+    }
+
+
     // ---- the content ----
 
     public static IEnumerable<object[]> Scripts() => new[]
@@ -488,13 +553,15 @@ public class TakingSidesTests
         Assert.DoesNotContain("tale.request.decline", nodes["offer_side_pay_short"]!.ToJsonString());
 
         // S5-e2: the quest asks, accepted through tale.request.accept.
-        foreach (var type in new[] { "side_drive", "side_inform" })
+        foreach (var type in new[] { "side_drive", "side_inform", "side_fight" })
         {
             Assert.Contains(branches, b => (string)b!["goto"] == "offer_" + type && ((string)b["if"]).Contains($"'{type}'"));
             Assert.Contains("{props.npc.offer.rival_name}", nodes["offer_" + type]!.ToJsonString());
             Assert.Contains("{props.npc.offer.benefit}", nodes["offer_" + type]!.ToJsonString());
         }
         Assert.Contains("\"tale.request.accept\"", nodes["offer_side_quest_yes"]!.ToJsonString());
+        Assert.Contains("{props.npc.offer.target_name}", nodes["offer_side_fight"]!.ToJsonString());
+        Assert.Contains("{props.npc.offer.target_place}", nodes["offer_side_fight"]!.ToJsonString());
     }
 
 

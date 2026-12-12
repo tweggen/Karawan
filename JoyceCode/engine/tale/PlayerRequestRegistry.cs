@@ -102,6 +102,9 @@ public class PlayerRequestPickup
     /// <summary>S5-e2: the hangout of the group a take-sides ask is against.</summary>
     public const string RivalHangout = "rival_hangout";
 
+    /// <summary>S5-e3: a member of the group a take-sides ask is against - the fight's target, followed.</summary>
+    public const string RivalMember = "rival_member";
+
     /// <summary>S5-e2: the hangout of the asker's own group (deliver_to).</summary>
     public const string OwnHangout = "own_hangout";
 

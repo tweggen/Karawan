@@ -704,6 +704,18 @@ public class TestVerbsModule : AModule
     private int _lastKnown = -1;
     private int _lastTold = -1;
     private int _lastAsker = -1;
+
+    /** KAR-565: the NPC the running request quest follows (a fight's target), read from its entity; -1 if none. */
+    private int _fightTarget()
+    {
+        foreach (var e in _engine.GetEcsWorld().GetEntities().With<nogame.quests.Request.RequestQuestData>().AsEnumerable())
+        {
+            var data = e.Get<nogame.quests.Request.RequestQuestData>();
+            if (data.HasTarget) return data.TargetNpcId;
+        }
+        return -1;
+    }
+
     private int _lastRival = -1;
 
 
@@ -717,6 +729,7 @@ public class TestVerbsModule : AModule
             LastToldSelector => _lastTold,
             LastAskerSelector => _lastAsker,
             LastRivalSelector => _lastRival,
+            FightTargetSelector => _fightTarget(),
             _ => int.MinValue
         };
         if (id == int.MinValue) return selector;
@@ -1232,6 +1245,8 @@ public class TestVerbsModule : AModule
 
     private void _onPunch(string code)
     {
+        // KAR-565: a selector such as "target" names the NPC ("npc:<id>"), as for the other verbs.
+        if (code != null && !code.StartsWith("npc:")) code = _resolveSelector(code) ?? code;
         Entity target = _approached;
         if (code != null && code.StartsWith("npc:") && int.TryParse(code[4..], out int id))
             foreach (var (nid, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))

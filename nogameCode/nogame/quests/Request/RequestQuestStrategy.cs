@@ -29,6 +29,7 @@ public class RequestQuestStrategy : AOneOfStrategy
     private enum Ride { None, AwaitConversationEnd, AwaitSchedule, Riding }
     private Ride _ride = Ride.None;
     private readonly bool _isLift;
+    private readonly int _targetNpcId = -1;      // S5-e3: a fight's target; -1 for every other quest
     private readonly int _requesterId;
     private readonly int _clusterIndex;
     private readonly int _deliverLocationId;
@@ -119,6 +120,22 @@ public class RequestQuestStrategy : AOneOfStrategy
     }
 
 
+    /**
+     * S5-e3: where an NPC is - its entity when materialised, else where its schedule puts it (a
+     * location's door); null when it has no schedule. Logical thread.
+     */
+    public static System.Numerics.Vector3? PositionOf(int npcId)
+    {
+        foreach (var e in I.Get<Engine>().GetEcsWorld().GetEntities().With<engine.tale.components.TaleNpcId>().AsEnumerable())
+        {
+            if (e.Get<engine.tale.components.TaleNpcId>().NpcId != npcId) continue;
+            if (e.Has<engine.joyce.components.Transform3ToWorld>()) return e.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+        }
+        var tm = I.Get<engine.tale.TaleManager>();
+        return tm.GetSchedule(npcId) == null ? null : tm.GetWorldPosition(npcId, nogame.modules.tale.TaleNarrationBindings.GameNow());
+    }
+
+
     private System.Numerics.Vector3? _entityPositionOf(int npcId)
     {
         foreach (var e in _engine.GetEcsWorld().GetEntities().With<engine.tale.components.TaleNpcId>().AsEnumerable())
@@ -182,9 +199,16 @@ public class RequestQuestStrategy : AOneOfStrategy
         _deliverLocationId = data.DeliverLocationId;
         _deliverPosition = data.DeliverPosition;
         var pickupIcon = data.Type == "food_delivery" ? MapIcon.IconCode.Eat : MapIcon.IconCode.TaxiTarget;
+        IStrategyPart pickup = new GoToStrategy { Controller = this, Position = data.PickupPosition, Icon = pickupIcon };
+        if (data.HasTarget)
+        {
+            // S5-e3: a fight - the marker follows the target; the lesson ends the quest, not the arrival.
+            _targetNpcId = data.TargetNpcId;
+            pickup = new FollowNpcStrategy { Controller = this, NpcId = data.TargetNpcId, Start = data.PickupPosition };
+        }
         Strategies = new()
         {
-            { "pickup", new GoToStrategy { Controller = this, Position = data.PickupPosition, Icon = pickupIcon } },
+            { "pickup", pickup },
             { "deliver", new GoToStrategy { Controller = this, Position = data.DeliverPosition } }
         };
     }
@@ -210,7 +234,15 @@ public class RequestQuestStrategy : AOneOfStrategy
     public void GiveUp() => _end(false);
 
 
-    private void _end(bool success)
+    /* S5-e3: the player's interaction with the fight's target - a punch or a fight won is the lesson. */
+    private void _onPlayerInteracted(int npcId, string interactionId)
+    {
+        if (npcId != _targetNpcId || !engine.tale.SideRules.TeachesALesson(interactionId)) return;
+        _end(true);
+    }
+
+
+    private void _end(bool success, bool lapsed = false)
     {
         if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
         _ended = true;
@@ -224,6 +256,7 @@ public class RequestQuestStrategy : AOneOfStrategy
             tm.CompletePlayerRequest(request, now);
             _seenAtDelivery(tm, request, now);
         }
+        else if (lapsed) tm.PlayerRequests.Lapse(request);
         else tm.FailPlayerRequest(request, now);
         Trace(_dc, $"Request quest {request.Type} for npc={request.RequesterId} {(success ? "fulfilled" : "failed")}.");
         TriggerStrategy(null);
@@ -246,7 +279,9 @@ public class RequestQuestStrategy : AOneOfStrategy
         if (_sinceCheck < 1f) return;
         _sinceCheck = 0f;
         if (_ended || !_entity.IsAlive || !_entity.Has<RequestQuestData>()) return;
-        if (RequestQuestRules.IsOverdue(_entity.Get<RequestQuestData>(), nogame.modules.tale.TaleNarrationBindings.GameNow()))
+        if (_targetNpcId >= 0 && I.Get<engine.tale.TaleManager>().GetSchedule(_targetNpcId) == null)
+            _end(false, lapsed: true);   // S5-e3: the target is gone - nobody's fault
+        else if (RequestQuestRules.IsOverdue(_entity.Get<RequestQuestData>(), nogame.modules.tale.TaleNarrationBindings.GameNow()))
             _end(false);
         else
             _updateCountdown();
@@ -257,6 +292,7 @@ public class RequestQuestStrategy : AOneOfStrategy
     {
         base.OnAttach(engine0, entity);
         _engine.OnLogicalFrame += _onLogicalFrame;
+        if (_targetNpcId >= 0 && I.TryGet<engine.tale.TaleManager>() is { } tmFight) tmFight.PlayerInteracted += _onPlayerInteracted;
         _sinceCheck = 1f;   // show the countdown on the first frame, not a second later
         if (_isLift) _ride = Ride.AwaitConversationEnd;
         RequestQuestEvents.Push(RequestQuestEvents.Phase, _startPhase);
@@ -266,6 +302,7 @@ public class RequestQuestStrategy : AOneOfStrategy
     public override void OnDetach(in DefaultEcs.Entity entity)
     {
         if (_engine != null) _engine.OnLogicalFrame -= _onLogicalFrame;
+        if (_targetNpcId >= 0 && I.TryGet<engine.tale.TaleManager>() is { } tmFight) tmFight.PlayerInteracted -= _onPlayerInteracted;
         _removeCountdown();
         /*
          * KAR-527: the quest went away without ending (a new game, a load). The ownerless
