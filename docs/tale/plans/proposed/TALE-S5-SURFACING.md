@@ -623,7 +623,11 @@ through the leak. A fight is therefore never free with B; drive, inform and pay 
 interaction `sided_against_us` (trust −0.25, `anger` +0.1, fact `sided_against_us`; cooldown a
 game day, so two leaks on one day cost once), through `ApplyPlayerInteraction` (rule 6da1a279).
 The secret is cleared on the asker: one deed is found out once. The trust loss usually costs the
-player B's standing, and with it Entangled. That is the dilemma's price.
+player B's standing, and with it Entangled. **And B's fighters come after the traitor** (owner,
+2026-12-12): `sided_against_us` counts in `ConfrontationRules.HoldsGrudge`
+(`Confrontation.cs:110-114`) as `hit_me` and `ran_me_over` do, so a member of B whose role fights
+back, whose trust fell to 0.05 or below and who is not too afraid confronts the player (S4b T2).
+That is the dilemma's price.
 
 **What the rest hear.** `player_fact.sided_against_us` travels as heard fact `takes_sides`
 (`PlayerGossip._factMap`, and `HeardFacts`, `PlayerGossip.cs:36-37`, so narration publishes
@@ -671,9 +675,7 @@ target's id. A target whose schedule is gone ends the quest without the player's
 - **The numbers** (B fear +0.1, A fear −0.05, tension +0.1, `fund_war` +0.2, 60 cash,
   `LeakChance` 0.3 over 7 days, `sided_against_us` −0.25) are first guesses, tuned in play and by
   S5-e1b's leak measurement.
-- **Found out makes no grudge.** A grudge that confronts the player (S4b T2) needs a hit
-  (`ConfrontationRules.HoldsGrudge`, `Confrontation.cs:110-114`). If the owner wants B's fighters
-  to come after a player found out, `sided_against_us` would count there too; not in S5-e as
-  written.
+- ~~Found out makes no grudge.~~ **Decided (owner, 2026-12-12):** B's fighters come after the
+  traitor; `sided_against_us` counts as a grudge (§11.5), in S5-e1b.
 - **One asker holds the secret**, not the whole of A. If leaks prove too rare, A's other members
   can hold it too.

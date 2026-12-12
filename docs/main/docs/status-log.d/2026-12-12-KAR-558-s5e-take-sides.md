@@ -31,8 +31,8 @@ timing, the leak site lacking group data, the rival's id not carried by the ques
 asks (e2, e3). Like every other NPC-to-NPC property change in the live game, the fear given to a
 group's members is lost for NPCs that are regenerated after their cluster depopulates.
 
-**Open owner point:** being found out lowers trust but makes no grudge (`HoldsGrudge` needs a hit);
-whether the rival's fighters should come after a player found out is the owner's call (§11.9).
+**Owner, 2026-12-12:** a player found out is a traitor, and the rival's fighters come after them:
+`sided_against_us` will count as a grudge (`HoldsGrudge`), in S5-e1b (KAR-563).
 
 **Gates:** xUnit 2668 pass, 53 fail (the known `engine.streets` set, as on master); new
 `TakingSidesTests` (8 cases + content over the 7 scripts). TALE 133/133, bugfix pass, game scripts
