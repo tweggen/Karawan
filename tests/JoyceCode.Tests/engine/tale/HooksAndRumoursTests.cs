@@ -11,7 +11,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S5-d (KAR-557; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.4, §3.5c, §3.5d): NPC names,
+ * TALE S5-d (KAR-557; docs/tale/plans/done/TALE-S5-SURFACING.md §3.4, §3.5c, §3.5d): NPC names,
  * the place phrase, hooks H1-H3 over people the player knows, and which rumour a speaker tells.
  */
 public class HooksAndRumoursTests

@@ -536,7 +536,7 @@ the NPC quiet for 120 game minutes. Favours owed, by distinct groups, are the st
 Reachability (Ufyo): a visible NPC with a request within 100 m of 80 % of street points from
 10:00 to 20:00.
 
-**Opportunities near the player** (S5-a, KAR-554; plan `../plans/proposed/TALE-S5-SURFACING.md`).
+**Opportunities near the player** (S5-a, KAR-554; plan `../plans/done/TALE-S5-SURFACING.md`).
 An opportunity is something the player can act on now, traceable to TALE state.
 `OpportunityScan.Scan` (pure) takes the NPCs that can be met around a point (visible ones) and
 returns those within 100 m, nearest first, each with its source:

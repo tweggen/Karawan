@@ -1,10 +1,12 @@
 # TALE S5 — Surfacing what matters (stage plan)
 
-> Stage S5 of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-444). Depends on S3 (NPCs
+> Stage S5 of [TALE-EMERGENT-STORIES.md](../proposed/TALE-EMERGENT-STORIES.md) (KAR-444). Depends on S3 (NPCs
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
-> **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a done** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects); **S5-e1b done** 2026-12-12 (KAR-563: the secret, the leak, the cost, the traitor grudge, game script `tale-sides`); **S5-e2 done** 2026-12-12 (KAR-564: `side_drive`, `side_inform`, `InterruptNpc`, game script `tale-sides-drive`); **S5-e3 built** 2026-12-12 (KAR-565: `side_fight`, `FollowNpcStrategy`, `PlayerInteracted`, the lapsed ending, game script `tale-sides-fight`) · **Written:** 2026-12-08 · Line references are from
+> **Status:** done 2026-12-13 (S5-a…e3: KAR-554…558, KAR-563…565; measured again at close-out, §12);
+> **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings worked in, §10; §11
+> GREEN in round 6); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11). The owner's
+> in-play check (§6, last point) is still open · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,
@@ -691,3 +693,26 @@ B is fear +0.05 for the group; the punch brings its own.
 - ~~Found out makes no grudge.~~ **Decided (owner, 2026-12-12):** B's fighters come after the
   traitor; `sided_against_us` counts as a grudge (§11.5), in S5-e1b.
 - ~~One asker holds the secret.~~ Leaks proved too rare: the group holds it (§11.5, S5-e1b).
+
+## 12. Close-out (2026-12-13, KAR-444)
+
+All work packages are merged: S5-a (KAR-554), S5-b (KAR-555), S5-c (KAR-556), S5-d (KAR-557),
+S5-e1a (KAR-558), S5-e1b (KAR-563), S5-e2 (KAR-564), S5-e3 (KAR-565). Game scripts in CI for S5:
+`tale-ask`, `tale-rumour`, `tale-sides`, `tale-sides-drive`, `tale-sides-fight`.
+
+**Measured again on `origin/master` at `4b5ee436`** (`OpportunityDensityPerfTests`, all 8 baked
+medium scenarios in Ufyo, 400 street points per sampled hour, anonymous level; numbers unchanged
+from S5-b, so S5-c…e moved nothing at that level, as intended):
+- every point with any opportunity got at least one surfaced, at every hour, in every scenario;
+- at least one surfaced 10:00-20:00: 73-76 % of street points (medium/0..7: 75, 76, 73, 76, 74,
+  74, 75, 75 %); the misses are points where nobody within 100 m offers anything (KAR-503);
+- mean opportunities within 100 m 1.0-2.5 (p90 3-5), latent share 3-25 %, highest at 16:00 and
+  20:00; walk-ups and situations stay rare (means ≤ 0.05).
+
+**Open after S5:**
+- The owner's check in play (§6, last point): two or three markers in a busy street, not seven; a
+  known NPC walks up now and then; the pane's line matches.
+- The numbers of §11.9 and D3's walk-up rate are first guesses, tuned in play.
+- Members of groups at war rarely meet, so the baked wars decay within 7 days (found in S5-e1b,
+  logged on KAR-553); taking sides needs a war, so this decides how often it is offered.
+- KAR-503 (how often NPCs need something, against the help's size) stays open (§7).

@@ -41,7 +41,7 @@ public sealed record SurfacingReading(StandingLevel Level, IReadOnlyList<Opportu
 
 
 /// <summary>
-/// TALE S5-b (KAR-555; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.2, §3.3): choose, don't add.
+/// TALE S5-b (KAR-555; docs/tale/plans/done/TALE-S5-SURFACING.md §3.2, §3.3): choose, don't add.
 /// Of the opportunities around the player at most <see cref="Capacity"/> are surfaced within
 /// <see cref="CountRadius"/>; the rest stay latent (they still ask when talked to, owner D2).
 ///

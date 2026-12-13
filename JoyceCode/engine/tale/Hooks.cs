@@ -5,7 +5,7 @@ using System.Linq;
 namespace engine.tale;
 
 
-/// <summary>The hooks S5-d knows (docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.4).</summary>
+/// <summary>The hooks S5-d knows (docs/tale/plans/done/TALE-S5-SURFACING.md §3.4).</summary>
 public enum HookKind
 {
     /// <summary>H1: a known NPC's pool request nobody has claimed for half its lifetime.</summary>

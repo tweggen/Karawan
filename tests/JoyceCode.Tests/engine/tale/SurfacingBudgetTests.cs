@@ -8,7 +8,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S5-b (KAR-555; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.2, §3.3, §4): the budget
+ * TALE S5-b (KAR-555; docs/tale/plans/done/TALE-S5-SURFACING.md §3.2, §3.3, §4): the budget
  * chooses at most N within 100 m and never surfaces anew while N are surfaced; it chooses known
  * people first, then the standing level's mix, then variety, then distance; and a player standing
  * still sees no change unless an opportunity ends.

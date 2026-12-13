@@ -5,7 +5,7 @@ namespace engine.tale;
 
 
 /// <summary>
-/// TALE S5-c (KAR-556; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.5b, owner D3): how often
+/// TALE S5-c (KAR-556; docs/tale/plans/done/TALE-S5-SURFACING.md §3.5b, owner D3): how often
 /// NPCs walk up to the player unasked. At most one unsolicited walk-up per <see cref="GapGameHours"/>
 /// game hours (the racket's offer counts too, it is stamped as well), and the same NPC asks by
 /// walking up at most once per game day. Stamped when the walk-up starts, so one that breaks off is

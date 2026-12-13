@@ -5,7 +5,7 @@ namespace engine.tale;
 
 
 /// <summary>
-/// One NPC pressing another (TALE S5-a, KAR-554; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.1):
+/// One NPC pressing another (TALE S5-a, KAR-554; docs/tale/plans/done/TALE-S5-SURFACING.md §3.1):
 /// <paramref name="AggressorNpcId"/> ran <paramref name="Storylet"/> against the encounter partner
 /// <paramref name="TargetNpcId"/>, and the storylet's matching branch acted on the partner. The groups are
 /// as they were at that moment (-1: none). For raid_rival and contest_territory the target group is the
