@@ -33,8 +33,9 @@ public class DriveCarCollisionsController : AController
     private DefaultEcs.Entity _ePlayer;
     private Vector3 _v3Player;
     
-    private void _decreaseHealth(int less)
+    private void _decreaseHealth(int less, engine.tale.KnockoutCause.Kind cause)
     {
+        nogame.modules.fight.KnockoutModule.NoteHit(new engine.tale.KnockoutCause.Hit(cause));
         lock (_lo)
         {
             var gameState = M<AutoSave>().GameState;
@@ -103,7 +104,7 @@ public class DriveCarCollisionsController : AController
         var cev = ev as ContactEvent;
         _createCollisionParticles(cev);
         _playCollisionSound();
-        _decreaseHealth(14);
+        _decreaseHealth(14, engine.tale.KnockoutCause.Kind.ShipWall);
     }
 
 
@@ -148,7 +149,7 @@ public class DriveCarCollisionsController : AController
         _playCollisionSound();
         
         // TXWTODO: This shall be dependent on the person you are in the moment.
-        _decreaseHealth(17);
+        _decreaseHealth(17, engine.tale.KnockoutCause.Kind.ShipCar);
     }
     
     
@@ -162,7 +163,7 @@ public class DriveCarCollisionsController : AController
         _playCollisionSound();
         
         // TXWTODO: This shall be dependent on the person you are in the moment.
-        _decreaseHealth(2);
+        _decreaseHealth(2, engine.tale.KnockoutCause.Kind.ShipPedestrian);
     }
     
     
