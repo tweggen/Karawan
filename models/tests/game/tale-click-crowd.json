@@ -8,7 +8,7 @@
     { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
     { "sleep": 15000, "comment": "let TALE NPCs materialise around the start" },
     { "inject": { "type": "test.tale.pair" }, "comment": "A alone in range first, then the player beside B" },
-    { "expect": { "type": "test.tale.pairReady" }, "timeout": 10 },
+    { "expect": { "type": "test.tale.pairReady" }, "timeout": 45, "comment": "KAR-573: NPCs that spawned mid-walk walk on now instead of standing frozen, so a standing pair can take a while; the verb looks for 40 s" },
     { "inject": { "type": "test.tale.click" }, "comment": "a finger on the prompt that shows - B's" },
     { "expect": { "type": "test.tale.talking" }, "timeout": 5 },
     { "action": "quit", "result": "pass" }

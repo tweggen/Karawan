@@ -883,13 +883,36 @@ public class TaleEntityStrategy : AOneOfStrategy
     }
 
 
-    private void _setupActivity()
+    /**
+     * KAR-573, test state (like a provoke): stand where it is, ready to talk, for
+     * <paramref name="seconds"/>, then go on with its life. For a game script that needs NPCs
+     * standing at a known distance: since NPCs that materialise mid-walk walk on rather than
+     * stand frozen, standing NPCs are too few to wait for. Logical thread.
+     */
+    public void HoldForTest(float seconds)
+    {
+        _stayAt.IsIndoorActivity = false;
+        _stayAt.ActivityBehavior = new TaleConversationBehavior(_npcId, this) { CharacterModelDescription = _cmd };
+        _stayAt.StayDurationSeconds = seconds;
+        Trace(_dc, $"NPC {_npcId} held standing for {seconds} s (test state).");
+        TriggerStrategy("activity");
+    }
+
+
+    /**
+     * @param arrived the NPC is at its destination: its transit phase is over. False only from
+     *     OnEnter, which sets the activity up before the NPC has arrived anywhere (KAR-573): it
+     *     used to clear the transit phase there, so SpawnInTravel - which comes after OnEnter -
+     *     found every NPC materialised mid-walk "not in transit", and each one stood frozen where
+     *     it was placed (172 of 172 in one measured run), visible, for an indoor activity.
+     */
+    private void _setupActivity(bool arrived = true)
     {
         var schedule = _taleManager.GetSchedule(_npcId);
         if (schedule == null) return;
 
         // Clear transit phase on arrival at destination
-        schedule.IsInTransit = false;
+        if (arrived) schedule.IsInTransit = false;
 
         // Convert game-time duration to real-time seconds
         float gameMinutes = (float)(schedule.CurrentEnd - schedule.CurrentStart).TotalMinutes;
@@ -1064,7 +1087,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         // Configure initial activity BEFORE base.OnEnter triggers the start strategy,
         // so StayAtStrategyPart.OnEnter has ActivityBehavior (TaleConversationBehavior) set.
         Trace(_dc, $"NPC {_npcId} OnEnter: calling _setupActivity before base.OnEnter");
-        _setupActivity();
+        _setupActivity(arrived: false);
         Trace(_dc, $"NPC {_npcId} OnEnter: ActivityBehavior={_stayAt.ActivityBehavior?.GetType().Name ?? "null"}");
         base.OnEnter();
         var sm = I.Get<SubscriptionManager>();

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Numerics;
 using engine.tale;
@@ -31,7 +33,9 @@ public static class TestVerbs
     public const string PairReady = "test.tale.pairReady";
     /** KAR-529: click the prompt that shows, as a finger or the mouse does; reports Talking, or fails naming both NPCs. */
     public const string Click = "test.tale.click";
-    public const float PairMin = 5f, PairMax = 12.5f, PairWaitSeconds = 20f;
+    public const float PairMin = 5f, PairMax = 12.5f, PairWaitSeconds = 40f;
+    /** KAR-573: how long a held pair stands (test state) - long enough for the click and the talk. */
+    public const float PairHoldSeconds = 90f;
 
     /**
      * KAR-541 (S4b): walk the player up to an NPC, facing it, within punching reach; a fighting
@@ -296,6 +300,27 @@ public static class TestVerbs
         selector = parts[0];
         return true;
     }
+
+    /**
+     * KAR-573: how many materialised TALE NPCs stand on their floor, and how many are sunk below
+     * it (feet more than SunkBelow under the built surface or, without one, the terrain walking
+     * height). Reports FeetMeasured "&lt;npcs&gt; sunk &lt;n&gt; worst &lt;metres&gt;".
+     */
+    public const string Feet = "test.tale.feet";
+    public const string FeetMeasured = "test.tale.feetMeasured";
+
+    /** Feet this far below the floor count as sunk (metres). */
+    public const float SunkBelow = 0.3f;
+
+    /** The code FeetMeasured carries: offsets are feet minus floor (negative: below). */
+    public static string FeetCode(IReadOnlyCollection<float> offsets)
+    {
+        int sunk = offsets.Count(o => o < -SunkBelow);
+        float worst = offsets.Count > 0 ? offsets.Min() : 0f;
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{offsets.Count} sunk {sunk} worst {worst:F2}");
+    }
+
 
     /** The code OpportunitiesFound carries for a reading. */
     public static string OpportunityCode(engine.tale.OpportunityReading r) =>

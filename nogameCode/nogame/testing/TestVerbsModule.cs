@@ -76,6 +76,7 @@ public class TestVerbsModule : AModule
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
         _on(SetCash, _onSetCash);
+        _on(Feet, _ => _onFeet());
         _on(Health, _onHealth);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
@@ -391,6 +392,7 @@ public class TestVerbsModule : AModule
     private void _onPair()
     {
         float waited = 0f;
+        bool held = false;
         if (_tryPair()) return;
         EventHandler<float> retry = null;
         retry = (_, dt) =>
@@ -402,6 +404,10 @@ public class TestVerbsModule : AModule
             {
                 _engine.OnLogicalFrame -= retry;
             }
+            else if (!held && waited >= PairWaitSeconds / 2f)
+            {
+                held = _holdAPair();   // made-up state: two ready NPCs stand still for the test
+            }
             else if (waited >= PairWaitSeconds)
             {
                 _engine.OnLogicalFrame -= retry;
@@ -409,6 +415,35 @@ public class TestVerbsModule : AModule
             }
         };
         _engine.OnLogicalFrame += retry;
+    }
+
+
+    /**
+     * KAR-573: no two standing NPCs at a pair's distance - hold two ready ones (walking or
+     * standing) that are, so they stand where they are (TaleEntityStrategy.HoldForTest).
+     */
+    private bool _holdAPair()
+    {
+        var ready = new List<(int Id, Vector3 Pos, nogame.characters.citizen.TaleEntityStrategy Tes)>();
+        foreach (var (id, e, _) in _readyNpcs())
+        {
+            if (e.Has<engine.behave.components.Strategy>()
+                && e.Get<engine.behave.components.Strategy>().EntityStrategy is nogame.characters.citizen.TaleEntityStrategy tes)
+                ready.Add((id, e.Get<Transform3ToWorld>().Matrix.Translation, tes));
+        }
+        foreach (var a in ready)
+        foreach (var b in ready)
+        {
+            if (a.Id == b.Id) continue;
+            float d = Vector3.Distance(a.Pos with { Y = 0f }, b.Pos with { Y = 0f });
+            // Inside the band by a margin: a walker moves a little before it stops.
+            if (d < PairMin + 1f || d > PairMax - 1f) continue;
+            a.Tes.HoldForTest(PairHoldSeconds);
+            b.Tes.HoldForTest(PairHoldSeconds);
+            Warning($"TestVerbsModule: {Pair} - no standing pair, NPCs {a.Id} and {b.Id} ({d:F1} m apart) held standing (test state).");
+            return true;
+        }
+        return false;
     }
 
 
@@ -1129,6 +1164,71 @@ public class TestVerbsModule : AModule
         tm.StandingOverride = level;
         Trace(_dcVerbs, $"{Standing}: {(level is { } l ? engine.tale.PlayerStandingLevel.Name(l) : "measured")}");
         _push(StandingIs, level is { } v ? engine.tale.PlayerStandingLevel.Name(v) : "measured");
+    }
+
+
+    /**
+     * KAR-573: every visible materialised TALE NPC's feet against the floor below it - the built
+     * surface (as the walking player stands on), else the terrain walking height. The worst are
+     * traced with what the NPC is doing, so a sunk NPC says where its height came from.
+     */
+    private void _onFeet()
+    {
+        var physics = I.Get<engine.physics.API>();
+        var loader = I.Get<engine.world.MetaGen>().Loader;
+        var tm = I.Get<TaleManager>();
+        var rows = new List<(float Offset, string Text)>();
+        foreach (var (npcId, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+        {
+            if (!e.IsAlive || !e.Has<Transform3ToWorld>()) continue;
+            var t = e.Get<Transform3ToWorld>();
+            if (!t.IsVisible) continue;   // indoors: hidden on purpose
+            var feet = t.Matrix.Translation;
+            /*
+             * The floor: the walking height of the nearest pedestrian lane where there is one -
+             * the same source every routed walk takes its heights from - else the built surface
+             * under the NPC (a ray from above that starts inside a building is no floor: hits at
+             * its very start are ignored), else the terrain.
+             */
+            float? laneFloor = null;
+            var cursorTask = I.TryGet<builtin.modules.satnav.desc.NavMap>()?.TopCluster
+                ?.TryCreateCursor(feet, engine.navigation.TransportationType.Pedestrian);
+            if (cursorTask is { IsCompletedSuccessfully: true } && cursorTask.Result is { } cur && !cur.IsNil() && cur.Lane != null)
+            {
+                var w = builtin.modules.satnav.PedestrianRoute.EndWaypointFor(cur.Lane, feet);
+                if (Vector2.Distance(new(w.X, w.Z), new(feet.X, feet.Z)) < 1e-3f) laneFloor = w.Y;
+            }
+            float? surface = null;
+            {
+                var origin = feet with { Y = feet.Y + 3f };
+                float closest = float.MaxValue;
+                physics.RayCastSync(origin, -Vector3.UnitY, 33f, (cRef, props, dist, _) =>
+                {
+                    bool st = cRef.Mobility is BepuPhysics.Collidables.CollidableMobility.Static
+                        or BepuPhysics.Collidables.CollidableMobility.Kinematic;
+                    if (dist > 0.05f && dist < closest && engine.physics.HoverSurfaceProbe.IsProbeSurface(props, st, e))
+                        closest = dist;
+                });
+                if (closest != float.MaxValue) surface = origin.Y - closest;
+            }
+            float floor = laneFloor ?? engine.physics.HoverSurfaceProbe.WalkingFloorHeight(
+                loader.GetWalkingHeightAt(feet), surface);
+            string floorKind = laneFloor != null ? "lane" : surface != null ? "built" : "terrain";
+            float offset = feet.Y - floor;
+            string part = e.Has<engine.behave.components.Strategy>()
+                && e.Get<engine.behave.components.Strategy>().EntityStrategy is nogame.characters.citizen.TaleEntityStrategy tes
+                ? tes.ActivePartName : "?";
+            var npc = tm.GetSchedule(npcId);
+            var loc = npc == null ? null : tm.GetSpatialModel(npc.ClusterIndex)?.GetLocation(npc.CurrentLocationId);
+            rows.Add((offset, $"NPC {npcId} {npc?.Role} part {part} at {feet} floor {floor:F2} "
+                + $"({floorKind}; surface {surface?.ToString("F2") ?? "-"}) offset {offset:F2}; location {npc?.CurrentLocationId} "
+                + $"{loc?.Type} entry {loc?.EntryPositionFor(npcId)}, storylet {tm.GetCurrentStorylet(npcId)?.Id}"));
+        }
+        foreach (var r in rows.OrderBy(r => r.Offset).Take(8))
+            Trace(_dcVerbs, $"{Feet}: {r.Text}");
+        string code = FeetCode(rows.Select(r => r.Offset).ToList());
+        Trace(_dcVerbs, $"{Feet}: {code}");
+        _push(FeetMeasured, code);
     }
 
 

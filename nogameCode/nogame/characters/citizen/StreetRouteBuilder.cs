@@ -135,9 +135,18 @@ public static class StreetRouteBuilder
             // In this case, use the closest lanes from the cursors themselves
             if (lanes == null || lanes.Count == 0)
             {
-                // Check if both cursors are on lanes (not at junctions)
+                /*
+                 * Only where the two lanes really meet (KAR-573). This fallback used to apply
+                 * whenever the cursors' lanes differed - also when there is NO path at all - and
+                 * then built a "route" of two lanes hundreds of metres apart: a straight line
+                 * through buildings with heights blended between its ends (measured: 21 such
+                 * routes in one run, 240 to 815 m long; the NPCs on them walked through the city
+                 * and under its streets). Without a path the answer is no route; the callers then
+                 * stay put rather than walk a straight line further than 10 m.
+                 */
                 if (startCursor.Lane != null && endCursor.Lane != null &&
-                    startCursor.Lane != endCursor.Lane)
+                    startCursor.Lane != endCursor.Lane &&
+                    builtin.modules.satnav.PedestrianRoute.LanesMeet(startCursor.Lane, endCursor.Lane))
                 {
                     // Build a minimal route using the two closest lanes
                     lanes = new List<NavLane> { startCursor.Lane, endCursor.Lane };
