@@ -360,6 +360,10 @@ opportunity can be traced to TALE state.
 
 ## S6 — Beyond one cluster
 
+> Stage plan: [TALE-S6-CROSS-CLUSTER.md](TALE-S6-CROSS-CLUSTER.md) (KAR-445, review GREEN 2026-12-13).
+> Surveyed there: per-city standing and groups that remember the player already hold by
+> construction; S6 adds the decay on return and the tests that prove all three.
+
 - Standing per cluster, decaying over time; arriving in a new city starts
   the player as anonymous there (NPC_STORIES "geography as pacing", §9).
 - Groups and their opinion of the player persist across visits (snapshots
