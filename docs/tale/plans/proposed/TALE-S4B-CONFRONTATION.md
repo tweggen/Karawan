@@ -575,8 +575,11 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
   logically (the attacker within 1.6 m, ±60° in front of the player) - the only source of hits in
   a fight. A landed punch: `tale.confront.hit`, `defend_self` (fear +0.25, no trust change, no
   `hit_me`, cooldown 0, witnesses `saw_fight`), a 0.4 s stagger 0.5 m back; above fear 0.5 the
-  attacker flees - **away from the player** (a 30 m straight route; also for anyone the player
-  punches, who used to run along a fixed route from its start position).
+  attacker flees - **away from the player** (also for anyone the player punches, who used to run
+  along a fixed route from its start position). Since KAR-571 along the pavement lanes
+  (`builtin.modules.satnav.FleeWalk`, ~40 m, waypoints at the lanes' walking heights); the 30 m
+  straight route it replaced ran through buildings and under rising streets, and is left only
+  for an NPC with no walking lane near it.
 - **Outcomes:** `beat_player` (with the mugged cash, `cashPaid` now carried through
   `Report`/`ReportPlayerAction`), `lost_to_player`, `fight_broken_off`; the attacker's facts
   `beat_him` / `lost_to_player` travel as `got_beaten` / `fights_back`; greetings gated before

@@ -133,29 +133,141 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (active == _confront) _confront.NoteEnd(ConfrontEvents.ReasonFled);
         _capturePreInterruptStrategy();
         if (ev.Code == CitizenCollisionRouter.PlayerCode) _fleeFromPlayer();
+        else _prepareFlee(null);   // KAR-571: along the lanes too, forward
         TriggerStrategy("flee");
     }
 
 
     /*
-     * TALE S4b (KAR-546): flee AWAY from the player. The fallback flee route runs from the NPC's
-     * start position to a fixed point beside it and back - possibly toward the player. From a
-     * hit by the player or a lost fight the NPC now runs 30 m straight away from it.
+     * TALE S4b (KAR-546): flee AWAY from the player - from a hit by the player or a lost fight.
      */
     private void _fleeFromPlayer()
     {
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
-        if (gameState == null || !_entity.IsAlive || !_entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
-        Vector3 from = _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
-        Vector3 player = gameState.PlayerPosition;
-        var away = (from - player) with { Y = 0f };
-        away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : Vector3.UnitX;
+        if (gameState == null) return;
+        _prepareFlee(gameState.PlayerPosition);
+    }
 
+
+    /** The latest flee prepared; a route that arrives for an older one is dropped (logical thread). */
+    private int _fleeGeneration;
+
+
+    /*
+     * KAR-571: the flee runs along the pavement, away from <paramref name="threat"/> (null: from
+     * behind the NPC - a hit that is not the player's). It used to be a straight line 30 m away at
+     * the NPC's own height, through buildings, and under the road where the street rises.
+     *
+     * The route is builtin.modules.satnav.FleeWalk over the pedestrian NavMap, waypoints at the
+     * lanes' walking heights. Finding the lane the NPC stands beside is a Task: complete at once
+     * in the usual case, and then the route is set before the flee starts. Otherwise the flee
+     * starts on a straight line and the lane route replaces it on the logical thread when it
+     * arrives - only while this flee is still the active part.
+     */
+    private void _prepareFlee(Vector3? threat)
+    {
+        if (!_entity.IsAlive || !_entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
+        var m = _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix;
+        Vector3 from = m.Translation;
+        Vector3 t = threat ?? from - Vector3.Transform(-Vector3.UnitZ, Quaternion.CreateFromRotationMatrix(m));
+
+        int generation = ++_fleeGeneration;
+        var flee = (FleeStrategy)Strategies["flee"];
         var pod = new PositionDescription(_startPosition) { Position = from };
+        float offset = _routingPreferences?.SidewalkOffset ?? builtin.modules.satnav.PedestrianRoute.SidewalkOffset;
+        flee.Navigator = _straightFlee(from, t, pod);
+
+        System.Threading.Tasks.Task<builtin.modules.satnav.desc.NavCursor> task;
+        try
+        {
+            var top = I.TryGet<builtin.modules.satnav.desc.NavMap>()?.TopCluster;
+            if (top == null)
+            {
+                Trace(_dc, $"NPC {_npcId} flees in a straight line: no NavMap.");
+                return;
+            }
+            task = top.TryCreateCursor(from, TransportationType.Pedestrian);
+        }
+        catch (Exception e)
+        {
+            Trace(_dc, $"NPC {_npcId} flees in a straight line: {e.Message}");
+            return;
+        }
+
+        if (task.IsCompleted)
+        {
+            if (task.IsCompletedSuccessfully && _laneFlee(task.Result, from, t, pod, offset) is { } nav)
+                flee.Navigator = nav;
+            return;
+        }
+
+        var engine = _engine;
+        task.ContinueWith(tk =>
+        {
+            if (!tk.IsCompletedSuccessfully) return;
+            engine?.QueueMainThreadAction(() =>
+            {
+                if (generation != _fleeGeneration || !_entity.IsAlive || GetActiveStrategy() != flee) return;
+                if (_laneFlee(tk.Result, from, t, pod, offset) is { } nav) flee.ReplaceNavigator(nav);
+            });
+        });
+    }
+
+
+    /** The flee along the lanes, or null when there is no lane to run along. */
+    private SegmentNavigator _laneFlee(builtin.modules.satnav.desc.NavCursor cursor, Vector3 from,
+        Vector3 threat, PositionDescription pod, float sidewalkOffset)
+    {
+        if (cursor == null || cursor.IsNil() || cursor.Lane == null)
+        {
+            Trace(_dc, $"NPC {_npcId} flees in a straight line: no walking lane near {from}.");
+            return null;
+        }
+        var points = builtin.modules.satnav.FleeWalk.Waypoints(cursor.Lane, from, threat, sidewalkOffset);
+        if (points.Count < 2)
+        {
+            Trace(_dc, $"NPC {_npcId} flees in a straight line: nowhere to run along the lanes.");
+            return null;
+        }
+        float run = 0f;
+        for (int i = 1; i < points.Count; ++i) run += Vector3.Distance(points[i - 1], points[i]);
+        static float flat(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
+        Trace(_dc, $"NPC {_npcId} flees along {points.Count - 1} lane waypoints, {run:F0} m: "
+                   + $"{flat(from, threat):F1} m -> {flat(points[^1], threat):F1} m from the threat, "
+                   + $"height {points[0].Y:F2} -> {points[^1].Y:F2} (stood at {from.Y:F2}).");
+        return new SegmentNavigator { SegmentRoute = _routeThrough(points, pod), Position = new PositionDescription(pod) { Position = points[0] } };
+    }
+
+
+    /** The old flee: 30 m straight away from the threat. Only without a lane, or until one arrives. */
+    private static SegmentNavigator _straightFlee(Vector3 from, Vector3 threat, PositionDescription pod)
+    {
+        var away = (from - threat) with { Y = 0f };
+        away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : Vector3.UnitX;
+        return new SegmentNavigator
+        {
+            SegmentRoute = _routeThrough(new() { from, from + away * 30f }, pod),
+            Position = pod
+        };
+    }
+
+
+    private static SegmentRoute _routeThrough(System.Collections.Generic.List<Vector3> points, PositionDescription pod)
+    {
         var route = new SegmentRoute { LoopSegments = false };
-        route.Segments.Add(new SegmentEnd { Position = from, Up = Vector3.UnitY, Right = Vector3.UnitX, PositionDescription = pod });
-        route.Segments.Add(new SegmentEnd { Position = from + away * 30f, Up = Vector3.UnitY, Right = Vector3.UnitX });
-        ((FleeStrategy)Strategies["flee"]).Navigator = new SegmentNavigator { SegmentRoute = route, Position = pod };
+        for (int i = 0; i < points.Count; ++i)
+        {
+            var dir = (points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]) with { Y = 0f };
+            var right = dir.LengthSquared() > 1e-6f
+                ? Vector3.Normalize(Vector3.Cross(Vector3.Normalize(dir), Vector3.UnitY))
+                : Vector3.UnitX;
+            route.Segments.Add(new SegmentEnd
+            {
+                Position = points[i], Up = Vector3.UnitY, Right = right,
+                PositionDescription = i == 0 ? pod : null
+            });
+        }
+        return route;
     }
 
 
