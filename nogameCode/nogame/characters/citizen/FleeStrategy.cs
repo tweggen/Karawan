@@ -61,6 +61,23 @@ public class FleeStrategy : AEntityStrategyPart
         }
     }
 
+    /**
+     * KAR-571: a better route arrived while fleeing (the lane route of a TALE NPC, found
+     * asynchronously): run on along it. Logical thread, while this part is active.
+     */
+    public void ReplaceNavigator(INavigator navigator)
+    {
+        Navigator = navigator;
+        Navigator.Speed = CharacterState.BasicSpeed * 2f;
+        _walkBehavior = new WalkBehavior()
+        {
+            CharacterModelDescription = CharacterModelDescription,
+            Navigator = navigator
+        };
+        if (_entity.IsAlive) _entity.Set(new engine.behave.components.Behavior(_walkBehavior));
+    }
+
+
     #region IStrategyPart
     
     /**
