@@ -13,8 +13,10 @@ namespace nogame.modules.fight;
  * happens when the player's health reaches 0 - before this, nothing did.
  *
  * Checked once per logical frame, in one place for every source of damage (fists, vehicle
- * contacts - those only lower the number). The screen fades for three seconds ("You were knocked
- * out."), whoever fights the player breaks off (ConfrontBehavior reads IsKnockedOut), and the
+ * contacts - those only lower the number and note themselves with NoteHit). For three seconds a
+ * see-through band says "You were knocked out." and, under it, what the last hit was (KAR-570:
+ * a black screen hid the scene and the cause), whoever fights the player breaks off
+ * (ConfrontBehavior reads IsKnockedOut), and the
  * player gets up where they fell with 300 health. On foot the attacker takes 20 % of the player's
  * cash - a mugging; in the ship nothing is taken, there is no one to take it. No game over.
  */
@@ -28,8 +30,25 @@ public class KnockoutModule : AModule
     /** What the last mugging took, for the outcome in TALE (B-c): the attacker and the amount. */
     public static (int NpcId, int Cash)? LastMugging { get; private set; }
 
+    /** KAR-570: the last thing that lowered the player's health (any thread; read at the knockout). */
+    private static KnockoutCause.Hit? _lastHit;
+    private static readonly object _loHit = new();
+
+    /** Note what just lowered the player's health. */
+    public static void NoteHit(KnockoutCause.Hit hit)
+    {
+        lock (_loHit) _lastHit = hit;
+    }
+
+    /** What the knockout screen says under its headline, for the last knockout (tests, debug). */
+    public static string LastCauseText { get; private set; }
+
+    /** KAR-570: a band across the screen, not a black screen - the scene stays visible. */
+    private const uint BandFill = 0x99000000;
+
     private float _since;
     private Entity _eOverlay;
+    private Entity _eCause;
 
 
     /** A short red line at the centre of the screen - a strike landed. */
@@ -88,10 +107,23 @@ public class KnockoutModule : AModule
             }
         }
 
+        KnockoutCause.Hit? hit;
+        lock (_loHit)
+        {
+            hit = _lastHit;
+            _lastHit = null;
+        }
+        LastCauseText = KnockoutCause.Describe(hit);
+        Trace(_dc, $"Knocked out ({(onFoot ? "on foot" : "in the ship")}): {KnockoutCause.ForLog(hit)}");
+
         _eOverlay = _engine.CreateEntity("nogame.fight.knockout");
         _eOverlay.Set(new engine.draw.components.OSDText(
-            new Vector2(0f, 0f), new Vector2(786f, 442f),
-            "You were knocked out.", 32, 0xffffffff, 0xee000000, engine.draw.HAlign.Center));
+            new Vector2(0f, 150f), new Vector2(786f, 50f),
+            "You were knocked out.", 32, 0xffffffff, BandFill, engine.draw.HAlign.Center));
+        _eCause = _engine.CreateEntity("nogame.fight.knockout.cause");
+        _eCause.Set(new engine.draw.components.OSDText(
+            new Vector2(0f, 200f), new Vector2(786f, 34f),
+            LastCauseText, 18, 0xffdddddd, BandFill, engine.draw.HAlign.Center));
 
         nogame.characters.citizen.ConfrontEvents.Push(
             nogame.characters.citizen.ConfrontEvents.PlayerKnockedOut, onFoot ? "walk" : "ship");
@@ -102,15 +134,24 @@ public class KnockoutModule : AModule
     {
         IsKnockedOut = false;
         gameState.Health = ConfrontationRules.HealthAfterKnockout;
-        if (_eOverlay.IsAlive) _eOverlay.Dispose();
-        _eOverlay = default;
+        _removeOverlay();
         Trace(_dc, $"The player gets up with {gameState.Health} health.");
+    }
+
+
+    private void _removeOverlay()
+    {
+        if (_eOverlay.IsAlive) _eOverlay.Dispose();
+        if (_eCause.IsAlive) _eCause.Dispose();
+        _eOverlay = default;
+        _eCause = default;
     }
 
 
     protected override void OnModuleActivate()
     {
         IsKnockedOut = false;
+        lock (_loHit) _lastHit = null;
         _engine.OnLogicalFrame += _onLogicalFrame;
     }
 
@@ -118,7 +159,7 @@ public class KnockoutModule : AModule
     protected override void OnModuleDeactivate()
     {
         _engine.OnLogicalFrame -= _onLogicalFrame;
-        if (_eOverlay.IsAlive) _eOverlay.Dispose();
+        _removeOverlay();
         IsKnockedOut = false;
     }
 }

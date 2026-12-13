@@ -268,6 +268,7 @@ public class ConfrontBehavior : ABehavior
             if (gameState.PlayerEntity == 1 && ConfrontationRules.StrikeLands(_position, forward, player))
             {
                 gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
+                nogame.modules.fight.KnockoutModule.NoteHit(_punchHit());
                 ConfrontEvents.Push(ConfrontEvents.PlayerHit, ConfrontationRules.StrikeDamage.ToString());
                 nogame.modules.fight.KnockoutModule.Flash($"-{ConfrontationRules.StrikeDamage}");
             }
@@ -279,6 +280,16 @@ public class ConfrontBehavior : ABehavior
             _clip = null;          // back to idle on the next frame
             _driver.Reset();
         }
+    }
+
+
+    /** KAR-570: who punched, for the knockout screen - role and group, as the player could see them. */
+    private KnockoutCause.Hit _punchHit()
+    {
+        var tm = I.TryGet<TaleManager>();
+        var npc = tm?.GetSchedule(_npcId);
+        var group = npc == null ? null : tm.GetGroup(npc.ClusterIndex, npc.GroupId);
+        return new KnockoutCause.Hit(KnockoutCause.Kind.Punch, _npcId, npc?.Role, group?.Name);
     }
 
 

@@ -560,7 +560,9 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
   collections grew from 28.8 MB to 30.8 MB (+2.0 MB, +7 %). `AnimationPackCompletenessTests`
   requires a strike clip in every pack.
 - **The knockout:** `nogame.modules.fight.KnockoutModule` (root scene) watches the health once per
-  logical frame for every source; at 0 the screen goes dark for 3 s ("You were knocked out."),
+  logical frame for every source; at 0 a see-through band shows for 3 s ("You were knocked out."
+  and, under it, the last hit - KAR-570: a dark screen hid the scene and said nothing of the cause;
+  every damage site notes itself with `KnockoutModule.NoteHit`, `engine.tale.KnockoutCause` words it),
   attackers break off (`knockout`), the player gets up with 300, and on foot the first attacker
   takes 20 % of the cash (`LastMugging`, for B-c's outcome). `player.knockedOut` reports where.
 - **Script:** `tale-confront.json` part 1 (punch, stand still, knocked out) and part 3 (provoke,
