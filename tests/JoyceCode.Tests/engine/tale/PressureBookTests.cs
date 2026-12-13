@@ -7,7 +7,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S5-a (KAR-554; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.1, §7): the PressureBook is
+ * TALE S5-a (KAR-554; docs/tale/plans/done/TALE-S5-SURFACING.md §3.1, §7): the PressureBook is
  * stamped where an encounter's conditional postconditions act on the partner - for each named
  * storylet of the shipped content, with the branch that presses, and not for the branch that does
  * not. Rules without a book (the DES, the orphan rules, the bake) stamp nothing.

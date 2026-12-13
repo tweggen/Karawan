@@ -7,7 +7,7 @@ using System.Numerics;
 namespace engine.tale;
 
 
-/// <summary>The kinds of opportunity S5 knows (docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.1).</summary>
+/// <summary>The kinds of opportunity S5 knows (docs/tale/plans/done/TALE-S5-SURFACING.md §3.1).</summary>
 public enum OpportunityKind
 {
     /// <summary>An NPC would ask the player (S3): its offer.</summary>

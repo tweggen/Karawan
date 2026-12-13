@@ -8,7 +8,7 @@ namespace nogame.modules.tale;
 
 
 /**
- * TALE S5-a (KAR-554; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.1, §3.6, §7): the opportunity
+ * TALE S5-a (KAR-554; docs/tale/plans/done/TALE-S5-SURFACING.md §3.1, §3.6, §7): the opportunity
  * scan around the player, as the game sees it - over the materialised NPCs (where their entities
  * stand), or over the NPCs their schedules put on the street (what the Perf test counts). The debug
  * pane, the overlay, the hourly metrics line and test.tale.opportunities all read it here, so they

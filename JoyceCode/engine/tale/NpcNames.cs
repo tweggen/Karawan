@@ -6,7 +6,7 @@ namespace engine.tale;
 
 
 /// <summary>
-/// TALE S5-d (KAR-557; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.5d): which character model an
+/// TALE S5-d (KAR-557; docs/tale/plans/done/TALE-S5-SURFACING.md §3.5d): which character model an
 /// NPC wears. The one pick of the model, shared by the game's citizen factory and the name, so the
 /// name always fits the model (and the lift passenger's stand-in, KAR-526, still looks the same).
 /// </summary>

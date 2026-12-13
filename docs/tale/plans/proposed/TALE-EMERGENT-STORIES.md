@@ -320,8 +320,12 @@ with S5.
 
 ## S5 — Surfacing what matters
 
-> Stage plan: [TALE-S5-SURFACING.md](TALE-S5-SURFACING.md) (KAR-444, review GREEN 2026-12-08). Measured
-> there: the 4-5 target is already met in numbers, so S5 chooses what to show.
+> Stage plan: [TALE-S5-SURFACING.md](../done/TALE-S5-SURFACING.md) (KAR-444, done 2026-12-13; reviewed
+> GREEN 2026-12-08). Measured there: the 4-5 target is already met in numbers, so S5 chooses what to
+> show. Built: the opportunity scan and `PressureBook`, a budget of at most 3 surfaced within 100 m
+> with a mix by standing level, a known NPC walking up with its request, generated names, hooks and
+> rumour lines, and taking sides between two groups at war (pay, drive, scout, fight; the rival finds
+> out through gossip and hunts the player). The owner's in-play check is still open.
 
 TALE still authors no story; S5 decides **which** of the society's
 situations are worth showing the player and how.

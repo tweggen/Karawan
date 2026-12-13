@@ -8,7 +8,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S5-a (KAR-554; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.1): the scan finds within its
+ * TALE S5-a (KAR-554; docs/tale/plans/done/TALE-S5-SURFACING.md §3.1): the scan finds within its
  * radius what NPCs would offer, who would walk up, and the pressure records with a side in reach -
  * every item with its source - and no request while a request quest runs (S3 D4).
  */

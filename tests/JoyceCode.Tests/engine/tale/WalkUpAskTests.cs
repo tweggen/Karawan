@@ -7,7 +7,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S5-c (KAR-556; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.3, §3.5b, owner D3): an
+ * TALE S5-c (KAR-556; docs/tale/plans/done/TALE-S5-SURFACING.md §3.3, §3.5b, owner D3): an
  * NPC who knows the player walks up with its request - only a surfaced one, from Recognised on,
  * one unsolicited walk-up per 2 game hours and the same NPC once a game day, after every other
  * reason to walk up.

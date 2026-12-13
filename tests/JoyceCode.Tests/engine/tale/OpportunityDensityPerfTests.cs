@@ -13,7 +13,7 @@ namespace JoyceCode.Tests.engine.tale;
 
 
 /**
- * KAR-554 (TALE S5-a; docs/tale/plans/proposed/TALE-S5-SURFACING.md §2, §4, §7), a measurement, not
+ * KAR-554 (TALE S5-a; docs/tale/plans/done/TALE-S5-SURFACING.md §2, §4, §7), a measurement, not
  * a gate (CI excludes Category=Perf): around random street points of Ufyo, what the opportunity scan
  * finds within 100 m - offers, the racket's walk-ups, situations - over every baked medium scenario.
  *

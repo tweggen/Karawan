@@ -5,7 +5,7 @@ namespace engine.tale;
 
 
 /// <summary>
-/// TALE S5-d (KAR-557; docs/tale/plans/proposed/TALE-S5-SURFACING.md §3.5c): how a speaker names a
+/// TALE S5-d (KAR-557; docs/tale/plans/done/TALE-S5-SURFACING.md §3.5c): how a speaker names a
 /// place, since places have no names: what it is (its Type/ShopType), the compass direction from the
 /// speaker, and a coarse distance - "down at the bar a few streets north". +Z is north, +X east (as
 /// nogame.intercity names its stations). Pure; the phrase table is S5-d content.
