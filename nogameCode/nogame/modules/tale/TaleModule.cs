@@ -280,6 +280,8 @@ public class TaleModule : AModule
         _taleManager.WalkUps.Clear();
         _taleManager.Sides.Clear();
         _taleManager.PlayerRequests.SideOverride.Clear();
+        // S6-a: the leave and return rules start again from the loaded position.
+        _awayRestart = true;
         if (objGameState is not GameState gs) return;
 
         if (!string.IsNullOrEmpty(gs.TaleDeviations))
@@ -304,6 +306,7 @@ public class TaleModule : AModule
         // PopulateCluster of each cluster overlays the contained snapshots
         // onto its regenerated schedules (snapshot wins over the baked
         // scenario). Old saves have an empty string here — skipped.
+        var savedClusters = new HashSet<int>();
         if (!string.IsNullOrEmpty(gs.TaleSocialState))
         {
             try
@@ -318,6 +321,7 @@ public class TaleModule : AModule
                         if (social != null)
                         {
                             _taleManager.ReplaceSocialState(social);
+                            savedClusters.Add(social.ClusterIndex);
                             count++;
                         }
                     }
@@ -329,6 +333,8 @@ public class TaleModule : AModule
                 Warning($"TALE: Failed to load social state: {e.Message}");
             }
         }
+        // S6-a: a city's away stamp is the save's; a city the save does not carry has none.
+        _taleManager.ClearPlayerLeftAtExcept(savedClusters);
     }
 
 
@@ -647,7 +653,6 @@ public class TaleModule : AModule
         if ((now - _lastResidencyCheck).TotalSeconds < 1.0) return;
         _lastResidencyCheck = now;
 
-        if (Is(_dcMetrics)) _logPlayerClusterChange();
 
         var due = _taleManager.Residency.DueForDepopulate(
             _taleManager.GetPopulatedClusters(), now, TimeSpan.FromSeconds(DepopulateGraceSeconds));
@@ -723,28 +728,54 @@ public class TaleModule : AModule
     }
 
 
-    /**
-     * S0 W9: log a cluster's arrival metrics when the player enters it.
+    /*
+     * TALE S6-a (KAR-566; docs/tale/plans/proposed/TALE-S6-CROSS-CLUSTER.md §3.1): the one reading of
+     * the player's city, once a real second. PlayerClusterIndex is -1 between cities; standing and
+     * surfacing keep the last city (_standingClusterIndex). The reading drives the leave and return
+     * rules (PlayerAwayTracker): leaving stamps the city, coming back after a while decays what its
+     * NPCs think of the player. It also logs a city's arrival metrics (S0 W9).
+     *
+     * As built: ClusterWatch is itself a per-frame poll of ClusterList.GetClusterAt; polling the
+     * same call here gives the same answer and needs no event ordering at activation and load.
      */
     private int _playerClusterIndex = -1;
+    private int _standingClusterIndex = -1;
+    private PlayerAwayTracker _away;
+    private bool _awayRestart = true;
+    private DateTime _lastClusterTrack;
 
-    private void _logPlayerClusterChange()
+    /// <summary>The city the player is in, or -1 between cities.</summary>
+    public int PlayerClusterIndex => _playerClusterIndex;
+
+    private void _trackPlayerCluster(DateTime gameNow)
     {
-        var playerPos = M<nogame.modules.AutoSave>().GameState.PlayerPosition;
-        int found = -1;
-        foreach (var cd in _clusterList.GetClusterList())
+        var now = DateTime.UtcNow;
+        if ((now - _lastClusterTrack).TotalSeconds < 1.0) return;
+        _lastClusterTrack = now;
+
+        if (!_engine.Player.TryGet(out var ePlayer) || !ePlayer.IsAlive
+            || !ePlayer.Has<engine.joyce.components.Transform3ToWorld>()) return;
+        var playerPos = ePlayer.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+        int found = _clusterList?.GetClusterAt(playerPos)?.Index ?? -1;
+
+        _away ??= new PlayerAwayTracker(_taleManager.GetPlayerLeftAt, _taleManager.SetPlayerLeftAt,
+            (cluster, away, at) => _taleManager.DecayPlayerTrust(cluster, away, at));
+        if (_awayRestart)
         {
-            var aabb = cd.AABB;
-            if (playerPos.X >= aabb.AA.X && playerPos.X <= aabb.BB.X
-                && playerPos.Z >= aabb.AA.Z && playerPos.Z <= aabb.BB.Z)
-            {
-                found = cd.Index;
-                break;
-            }
+            // At activation and after a load: here without having left anywhere (plan §3.1).
+            _awayRestart = false;
+            _away.Start(found, gameNow);
         }
+        else
+        {
+            _away.MovedTo(found, gameNow);
+        }
+        _away.Tick(gameNow);
+
+        if (found >= 0) _standingClusterIndex = found;
         if (found == _playerClusterIndex) return;
         _playerClusterIndex = found;
-        if (found >= 0 && _taleManager.IsClusterPopulated(found))
+        if (Is(_dcMetrics) && found >= 0 && _taleManager.IsClusterPopulated(found))
         {
             Trace(_dcMetrics, $"Player entered cluster {found}: " +
                               $"{_taleManager.ComputeSocialMetrics(found).ToLogLine()}");
@@ -755,10 +786,10 @@ public class TaleModule : AModule
     /*
      * S1-f: once a real second, read the player's standing level in the
      * cluster the player was last inside (between clusters, the last one
-     * stays) and publish it to the dialogue props if it changed.
+     * stays; _trackPlayerCluster finds it) and publish it to the dialogue props
+     * if it changed.
      */
     private DateTime _lastStandingPublish;
-    private int _standingClusterIndex = -1;
 
     private void _publishPlayerStanding()
     {
@@ -766,13 +797,6 @@ public class TaleModule : AModule
         if ((now - _lastStandingPublish).TotalSeconds < 1.0) return;
         _lastStandingPublish = now;
 
-        if (_engine.Player.TryGet(out var ePlayer)
-            && ePlayer.IsAlive && ePlayer.Has<engine.joyce.components.Transform3ToWorld>())
-        {
-            var playerPos = ePlayer.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
-            int found = _clusterList?.GetClusterAt(playerPos)?.Index ?? -1;
-            if (found >= 0) _standingClusterIndex = found;
-        }
         if (_standingClusterIndex < 0 || !_taleManager.IsClusterPopulated(_standingClusterIndex)) return;
 
         TaleNarrationBindings.PublishStanding(_taleManager.GetPlayerStanding(_standingClusterIndex,
@@ -948,6 +972,7 @@ public class TaleModule : AModule
         _taleManager.TickLiveSocial(gameNow);
         _lookForGrudges(dt, gameNow);
         _rollSocialMetricsDay(gameNow);
+        _trackPlayerCluster(gameNow);
         _publishPlayerStanding();
         _updateSurfacing();
         _buildDebugSnapshot(gameNow);

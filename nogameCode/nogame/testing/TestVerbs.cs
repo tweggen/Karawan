@@ -13,6 +13,7 @@ namespace nogame.testing;
  */
 public static class TestVerbs
 {
+    /** "x,y,z", or (KAR-566, S6) a selector: the ship 40 m from that NPC, toward its city's centre. */
     public const string Teleport = "test.player.teleport";
     public const string Mode = "test.player.mode";
     /*
@@ -134,6 +135,9 @@ public static class TestVerbs
      * trust, through TaleManager.ApplyPlayerTrust with the delta from its current value (FirstContact,
      * 0.15, for an NPC who does not know the player yet). The selector is one of Matches' or "need",
      * the NPC test.tale.need gave a need last. Reports Knows "&lt;npc&gt;:&lt;trust&gt;".
+     * KAR-566 (S6-a): "&lt;selector&gt; &lt;trust&gt; &lt;count&gt;" makes that many NPCs know the player: the
+     * selected one, its group's other members, then the nearest NPCs of its city - so the result does
+     * not depend on group sizes (rule c024cefd). One Knows per NPC; "known" names the selected one.
      */
     public const string Know = "test.tale.know";
     public const string Knows = "test.tale.knows";
@@ -184,6 +188,67 @@ public static class TestVerbs
     public const string SideIs = "test.tale.sideIs";
     /** KAR-563: "&lt;selector&gt;" - the asker's secret leaks now, to its group's rival; the game reports tale.side.foundOut. */
     public const string Leak = "test.tale.leak";
+
+    /**
+     * KAR-566 (TALE S6-a, plan §3.6): "&lt;days&gt; [cluster]" - the away stamp of that city (default: the
+     * city the player left last) moves back by that many game days. Declared test state; the game
+     * clock stays. Reports AwayIs "&lt;cluster&gt; &lt;days away&gt;".
+     */
+    public const string Away = "test.tale.away";
+    public const string AwayIs = "test.tale.awayIs";
+    /**
+     * KAR-566: the player's city and its measured standing level. Reports ClusterIs
+     * "&lt;index&gt; &lt;level&gt; true", or "&lt;index&gt; - false" while the city is not populated (-1 between
+     * cities). Match it with codeMatches.
+     */
+    public const string Cluster = "test.tale.cluster";
+    public const string ClusterIs = "test.tale.clusterIs";
+    /** KAR-566: "&lt;selector&gt;" - reads an NPC's trust in the player. Reports TrustIs "&lt;npc&gt;:&lt;trust&gt;" or "&lt;npc&gt;:-". */
+    public const string Trust = "test.tale.trust";
+    public const string TrustIs = "test.tale.trustIs";
+
+    /** test.tale.know's code: "&lt;selector&gt; &lt;trust&gt; [count]" (count at least 1, default 1); false when malformed. */
+    public static bool TryParseKnow(string code, out string selector, out float trust, out int count)
+    {
+        selector = null;
+        trust = 0f;
+        count = 1;
+        var parts = (code ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 2 or > 3) return false;
+        if (!float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out trust)) return false;
+        if (parts.Length == 3 && (!int.TryParse(parts[2], out count) || count < 1)) return false;
+        selector = parts[0];
+        return true;
+    }
+
+    /** test.tale.away's code: "&lt;days&gt; [cluster]" (cluster -1 when not given); false when malformed. */
+    public static bool TryParseAway(string code, out float days, out int cluster)
+    {
+        days = 0f;
+        cluster = -1;
+        var parts = (code ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length is < 1 or > 2) return false;
+        if (!float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out days) || days < 0f) return false;
+        if (parts.Length == 2 && (!int.TryParse(parts[1], out cluster) || cluster < 0)) return false;
+        return true;
+    }
+
+    /** The code ClusterIs carries. */
+    public static string ClusterCode(int cluster, engine.tale.StandingLevel? level) =>
+        level is { } l ? $"{cluster} {engine.tale.PlayerStandingLevel.Name(l)} true" : $"{cluster} - false";
+
+    /**
+     * Where test.player.teleport with a selector puts the ship: <paramref name="metres"/> from the NPC,
+     * toward its city's centre, so the ship lands inside the city (a beam just outside would read as
+     * "between cities"). The height is the NPC's.
+     */
+    public static Vector3 TowardCentre(Vector3 npc, Vector3 centre, float metres)
+    {
+        var d = new Vector3(centre.X - npc.X, 0f, centre.Z - npc.Z);
+        float len = d.Length();
+        if (len < 0.001f) return npc + new Vector3(metres, 0f, 0f);
+        return npc + d / len * Math.Min(metres, len);
+    }
 
     /** "&lt;a&gt; &lt;b&gt;": two selectors; false when malformed. */
     public static bool TryParsePair(string code, out string a, out string b)

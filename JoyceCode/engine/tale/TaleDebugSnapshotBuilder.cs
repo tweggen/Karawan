@@ -89,7 +89,15 @@ public static class TaleDebugSnapshotBuilder
             Opportunities: opportunities,
             OpportunitiesBySchedule: opportunitiesBySchedule,
             Surfacing: manager.Surfacing.Current,
-            Secrets: secrets);
+            Secrets: secrets,
+            // S6-a (KAR-566): the cities the player has left, read from memory (no populate needed).
+            Away: manager.GetPlayerLeftCities().Select(c =>
+            {
+                double days = Math.Max(0.0, (gameNow - c.LeftAt).TotalDays);
+                return new TaleDebugAway(c.ClusterIndex, c.LeftAt, (float)days,
+                    PlayerAway.Factor(days), manager.CountKnownToPlayer(c.ClusterIndex));
+            }).ToList(),
+            LastAwayDecay: manager.LastAwayDecay);
     }
 
 

@@ -86,6 +86,9 @@ public class TestVerbsModule : AModule
         _on(War, _onWar);
         _on(Side, _onSide);
         _on(Leak, _onLeak);
+        _on(Away, _onAway);
+        _on(Cluster, _ => _onCluster());
+        _on(Trust, _onTrust);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
         Subscribe(MainPlayModule.EventTypeIsPersonDeactivated, _ => _settle(null));
@@ -149,13 +152,32 @@ public class TestVerbsModule : AModule
 
     private void _onTeleport(string code)
     {
-        var v = ParseVector(code);
+        var v = ParseVector(code) ?? _nearNpc(code);
         if (v == null)
         {
-            _fail($"{Teleport}: '{code}' is not x,y,z");
+            _fail($"{Teleport}: '{code}' is neither x,y,z nor a selector of a known NPC");
             return;
         }
         if (!_putPlayerAt(v.Value, out var reason)) _fail($"{Teleport}: {reason}");
+    }
+
+
+    /**
+     * KAR-566 (S6-a): 40 m from the NPC a selector names, toward its city's centre. Read from the
+     * schedule, not the entity: after a trip the NPC is not materialised yet. Only "npc:<id>" and the
+     * last-picked selectors ("known", ...) name an NPC without its entity.
+     */
+    private Vector3? _nearNpc(string selector)
+    {
+        var tm = I.TryGet<TaleManager>();
+        var resolved = _resolveSelector(selector);
+        if (tm == null || resolved == null || !resolved.StartsWith("npc:")
+            || !int.TryParse(resolved[4..], out int id)) return null;
+        var npc = tm.GetSchedule(id);
+        if (npc == null) return null;
+        var at = tm.GetWorldPosition(id, TaleNarrationBindings.GameNow());
+        var city = I.Get<engine.world.ClusterList>().GetCluster(npc.ClusterIndex);
+        return TowardCentre(at, city?.Pos ?? at, 40f);
     }
 
 
@@ -953,12 +975,17 @@ public class TestVerbsModule : AModule
     }
 
 
-    /** KAR-556 (S5-c): test.tale.know - declared state, through the one writer of Trust[-1] (rule 6da1a279). */
+    /**
+     * KAR-556 (S5-c): test.tale.know - declared state, through the one writer of Trust[-1] (rule
+     * 6da1a279). Without a time: a stranger then starts exactly at FirstContact, not from hearsay, so the
+     * trust is the one asked for - and the write does not restart a city's away clock (S6-a).
+     * KAR-566: with a count, the selected NPC's group and then its city's nearest NPCs too.
+     */
     private void _onKnow(string code)
     {
-        if (!TryParseSelectorNumber(code, out var selector, out float trust) || trust < 0f || trust > 1f)
+        if (!TryParseKnow(code, out var selector, out float trust, out int count) || trust < 0f || trust > 1f)
         {
-            _fail($"{Know}: '{code}' is not \"<selector> <trust 0..1>\"");
+            _fail($"{Know}: '{code}' is not \"<selector> <trust 0..1> [count]\"");
             return;
         }
         if (_materialised(selector) is not { } p)
@@ -967,11 +994,105 @@ public class TestVerbsModule : AModule
             return;
         }
         var tm = I.Get<TaleManager>();
-        // A stranger counts from FirstContact: ApplyPlayerTrust starts the entry there (no gameNow, no hearsay).
-        float now = tm.ApplyPlayerTrust(p.Npc, trust - PlayerTrust.Get(p.Npc));
+        var who = new List<NpcSchedule> { p.Npc };
+        if (count > 1)
+        {
+            var gameNow = TaleNarrationBindings.GameNow();
+            var group = tm.GetGroup(p.Npc.ClusterIndex, p.Npc.GroupId);
+            if (group != null)
+            {
+                foreach (int id in group.MemberIds.OrderBy(id => id))
+                {
+                    if (who.Count >= count) break;
+                    if (id != p.Id && tm.GetSchedule(id) is { } member) who.Add(member);
+                }
+            }
+            if (who.Count < count)
+            {
+                var at = tm.GetWorldPosition(p.Id, gameNow);
+                foreach (var other in tm.GetNpcsInCluster(p.Npc.ClusterIndex)
+                             .Where(n => who.All(w => w.NpcId != n.NpcId))
+                             .OrderBy(n => Vector3.DistanceSquared(tm.GetWorldPosition(n.NpcId, gameNow), at))
+                             .ThenBy(n => n.NpcId)
+                             .Take(count - who.Count))
+                {
+                    who.Add(other);
+                }
+            }
+            if (who.Count < count)
+            {
+                _fail($"{Know}: only {who.Count} NPCs in cluster {p.Npc.ClusterIndex}, {count} asked");
+                return;
+            }
+        }
         _lastKnown = p.Id;
-        Trace(_dcVerbs, $"{Know}: NPC {p.Id} trusts the player {now:F2}");
-        _push(Knows, FormattableString.Invariant($"{p.Id}:{now:F2}"));
+        foreach (var npc in who)
+        {
+            // A stranger counts from FirstContact: ApplyPlayerTrust starts the entry there (no gameNow, no hearsay).
+            float now = tm.ApplyPlayerTrust(npc, trust - PlayerTrust.Get(npc));
+            Trace(_dcVerbs, $"{Know}: NPC {npc.NpcId} trusts the player {now:F2}");
+            _push(Knows, FormattableString.Invariant($"{npc.NpcId}:{now:F2}"));
+        }
+    }
+
+
+    /** KAR-566 (S6-a): test.tale.trust - reads an NPC's trust in the player, writes nothing. */
+    private void _onTrust(string code)
+    {
+        var tm = I.TryGet<TaleManager>();
+        if (tm == null || _materialised(code?.Trim()) is not { } p)
+        {
+            _fail($"{Trust}: no materialised NPC matches '{code}'");
+            return;
+        }
+        string value = PlayerTrust.Knows(p.Npc)
+            ? FormattableString.Invariant($"{PlayerTrust.Get(p.Npc):F2}") : "-";
+        _push(TrustIs, $"{p.Id}:{value}");
+    }
+
+
+    /** KAR-566 (S6-a): test.tale.away - declared state: a city's away stamp moves back. */
+    private void _onAway(string code)
+    {
+        var tm = I.TryGet<TaleManager>();
+        if (tm == null || !TryParseAway(code, out float days, out int cluster))
+        {
+            _fail($"{Away}: no TaleManager, or '{code}' is not \"<days> [cluster]\"");
+            return;
+        }
+        var left = tm.GetPlayerLeftCities();
+        if (cluster < 0)
+        {
+            if (left.Count == 0)
+            {
+                _fail($"{Away}: the player has left no city");
+                return;
+            }
+            cluster = left.OrderByDescending(c => c.LeftAt).First().ClusterIndex;
+        }
+        if (tm.GetPlayerLeftAt(cluster) is not { } at)
+        {
+            _fail($"{Away}: the player is not away from cluster {cluster}");
+            return;
+        }
+        var moved = at - TimeSpan.FromDays(days);
+        tm.SetPlayerLeftAt(cluster, moved);
+        double awayDays = (TaleNarrationBindings.GameNow() - moved).TotalDays;
+        Trace(_dcVerbs, $"{Away}: cluster {cluster} left at {moved}, {awayDays:F1} game days ago");
+        _push(AwayIs, FormattableString.Invariant($"{cluster} {awayDays:F1}"));
+    }
+
+
+    /** KAR-566 (S6-a): test.tale.cluster - the player's city and its measured standing level. */
+    private void _onCluster()
+    {
+        var tm = I.TryGet<TaleManager>();
+        Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        int cluster = I.Get<engine.world.ClusterList>().GetClusterAt(player)?.Index ?? -1;
+        StandingLevel? level = null;
+        if (tm != null && cluster >= 0 && tm.IsClusterPopulated(cluster))
+            level = tm.GetPlayerStanding(cluster, TaleNarrationBindings.GameNow()).Level;
+        _push(ClusterIs, ClusterCode(cluster, level));
     }
 
 

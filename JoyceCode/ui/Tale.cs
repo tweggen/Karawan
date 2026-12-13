@@ -238,6 +238,19 @@ public class Tale : APart
         }
 
         // TALE S5-e1b: who holds a secret of the player's, and how long it can still leak.
+        // S6-a (KAR-566): the cities the player has left, and the last return.
+        if (snap.LastAwayDecay is { } back)
+            ImGui.Text($"Last return: cluster {back.ClusterIndex} after {back.AwayDays:0.0} d, " +
+                       $"x{back.Factor:0.00}, {back.Npcs} NPCs");
+        var away = snap.Away ?? System.Array.Empty<TaleDebugAway>();
+        if (away.Count > 0 && ImGui.TreeNode($"Away from ({away.Count})###away"))
+        {
+            foreach (var a in away)
+                ImGui.Text($"cluster {a.ClusterIndex}: left {a.LeftAt:MM-dd HH:mm}, away {a.AwayDays:0.0} d, " +
+                           $"would decay x{a.WouldDecay:0.00}, {a.KnownNpcs} know the player");
+            ImGui.TreePop();
+        }
+
         var secrets = snap.Secrets ?? System.Array.Empty<TaleDebugSecret>();
         if (secrets.Count > 0 && ImGui.TreeNode($"Secrets ({secrets.Count})###secrets"))
         {
