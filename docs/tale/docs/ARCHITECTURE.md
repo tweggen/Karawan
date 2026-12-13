@@ -480,6 +480,42 @@ the remembered levels are transient, so after a load only the enter conditions a
 and a conversation publishes its NPC's cluster when it starts, as `props.player.standing`
 (name) and `props.player.standing_rank` (0–3), only on a transition.
 
+**Away from a city** (S6-a, KAR-566; plan `../plans/proposed/TALE-S6-CROSS-CLUSTER.md`). A new
+city knows nothing of the player: trust, hearsay and favours live on its NPCs, and the bake writes
+trust only between one city's NPCs. While the player is away, what a city's NPCs think of the player
+fades, once, when the player comes back.
+- `TaleModule._trackPlayerCluster` reads the player's city once a real second (`PlayerClusterIndex`,
+  −1 between cities; standing and surfacing keep the last city). It feeds `PlayerAwayTracker`
+  (`PlayerAway.cs`, pure).
+- Leaving a city stamps `ClusterSocialState.PlayerLeftAt`, the game time, saved.
+- A return at least `PlayerAway.AwayMin` (2 game hours) later clears the stamp and calls
+  `TaleManager.DecayPlayerTrust`. A shorter return keeps the stamp:
+  - a leave within `AwayMin` of it keeps the earlier stamp, so edge-crossing counts from the
+    first crossing;
+  - a stay of `AwayMin` inside clears it.
+- The decay pulls every in-memory NPC of the city that knows the player toward `FirstContact`.
+  - The formula is `0.15 + (t − 0.15) · 0.5^(days / 7)` (owner D1, D2: good and bad alike; a hit
+    grudge cools after about 4 game days).
+  - The write goes through `ApplyPlayerTrust`, without a time. A known NPC is never regenerated,
+    so the NPCs in memory are the ones the city remembers the player by.
+  - Passengers in the ship are skipped.
+  - The NPC's snapshot, the saved second copy, is rewritten.
+  - No entry is removed, so a fully decayed city reads `anonymous` while its NPCs still know the
+    player.
+- Favours and facts do not fade (D3). The old city stays frozen (D4).
+- `ApplyPlayerTrust` **with** a time re-stamps the NPC's city if it carries a stamp: dealing with a
+  city restarts its away clock.
+- A load starts the tracker again from the loaded position: a stamp on that city counts as a
+  return, and stamps of cities the save does not carry are dropped.
+- The TALE pane shows "Away from" (left cities, days away, the would-be factor, how many know the
+  player) and the last return.
+- Verbs:
+  - `test.tale.away <days> [cluster]` (→ `test.tale.awayIs`) moves a stamp back;
+  - `test.tale.cluster` (→ `test.tale.clusterIs "<index> <level> true"` or `"<index> - false"`);
+  - `test.tale.trust <selector>` (→ `test.tale.trustIs "<npc>:<trust|->"`);
+  - `test.tale.know <selector> <trust> [count]` (the group, then the city's nearest);
+  - `test.player.teleport <selector>` (40 m from the NPC toward its city's centre).
+
 **Taxi fares** (S1-g, KAR-459). A finished taxi run adds `30 + metres/10` to
 `GameState.Cash` (`nogame.quests.Taxi.TaxiFare`), the money `tale.pay` spends; the distance
 (pickup to destination) is stored in `TaxiQuestData.FareDistance` when the quest starts. The
@@ -715,7 +751,7 @@ TALE `Location`s: homes, workplaces, shops, venues and street junctions.
 | Where | What |
 |---|---|
 | `GameState.TaleDeviations` (`nogameCode/nogame/GameState.cs:62`) | JSON array of deviated schedules (`System.Text.Json` `JsonObject`), written and read by `TaleModule`. |
-| `GameState.TaleSocialState` (`:70`) | `ClusterSocialState.ToJson()` per cluster, including player trust. `TaleModule._onBeforeSaveGame` snapshots the populated clusters first; `_onAfterLoadGame` restores with `ReplaceSocialState`. |
+| `GameState.TaleSocialState` (`:70`) | `ClusterSocialState.ToJson()` per cluster, including player trust. `TaleModule._onBeforeSaveGame` snapshots the populated clusters first; `_onAfterLoadGame` restores with `ReplaceSocialState`. Since S6-a also `playerLeftAt` (ticks, 0 = here or never left). |
 
 ## 10. Configuration
 

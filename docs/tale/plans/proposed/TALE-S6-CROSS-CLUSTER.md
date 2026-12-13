@@ -4,7 +4,8 @@
 > (standing; done), S0 (snapshots on depopulate; done) and S5 (done 2026-12-13; the ticket asks
 > to start once S5 is playable).
 > **Status:** draft; **review GREEN** (Fable, round 4, 2026-12-13; rounds 1-3 YELLOW, all findings
-> worked in, §10); owner decisions D1-D6 taken 2026-12-13 (§5) ·
+> worked in, §10); owner decisions D1-D6 taken 2026-12-13 (§5); **S6-a built** 2026-12-13 (KAR-566,
+> as-built notes in §11) ·
 > **Written:** 2026-12-13 · Line references are from `origin/master` at `089dfc07`.
 
 The roadmap's S6 asks for three things (§S6, §9; NPC_STORIES "Geography as Pacing"):
@@ -205,8 +206,9 @@ trust = FirstContact + (trust − FirstContact) · 0.5^(away / HalfLife)     Fir
 What the decay moves, in consequence:
 - **Group standing** falls with its members' trust, so Connected and Entangled fade too.
 - **Grudges:**
-  - A hit or run-over grudge (trust near 0) cools once trust climbs above 0.05, after about 11
-    game days with the recommended half-life.
+  - A hit or run-over grudge (trust near 0) cools once trust climbs above 0.05, after about 4
+    game days with the recommended half-life (0.15 · (1 − f) > 0.05 needs f < 2/3). Corrected in
+    S6-a (§11): the review's and this plan's earlier "11 days" was wrong.
   - The traitor (`sided_against_us`, trust < 0.30) stays hunted, because 0.15 < 0.30. See D2.
 
 **HalfLife** (D1): recommended 7 game days, which is 3.5 real hours, the same as group
@@ -342,7 +344,8 @@ Taken on 2026-12-13:
 - **D1 half-life of an opinion while away: 7 game days** (3.5 real hours), like group relations.
   The alternatives were 3 days (like hearsay) and 30 days.
 - **D2 which opinions fade: good and bad**, toward neutral. Leaving is the pressure valve, and a
-  hit grudge cools after about 11 game days. The traitor from taking sides stays hunted.
+  hit grudge cools after about 4 game days (the question to the owner said 11; corrected, §11).
+  The traitor from taking sides stays hunted.
 - **D3 favours stay.** A debt is remembered.
 - **D4 the old city is frozen for S6** (§3.4). A catch-up simulation becomes its own ticket if play
   shows the old city feels static.
@@ -442,3 +445,22 @@ Taken on 2026-12-13:
 - **R4-1:** `test.tale.trust` reports `-` without an entry; step 6 proves knowledge and step 7
   presence.
 - **R4-2:** the teleport offset points toward the city's centre, so the ship lands inside the box.
+
+## 11. As built
+
+**S6-a (KAR-566, 2026-12-13):**
+- **No ClusterWatch subscription.** `ClusterWatch` is itself a per-frame poll of
+  `ClusterList.GetClusterAt`. `TaleModule._trackPlayerCluster` polls the same call once a real
+  second, replacing the two old polls. The answer is the same, and no event ordering is needed at
+  activation and load (review B3). It begins again on activation and after a load
+  (`PlayerAwayTracker.Start`).
+- **The verbs stay without a time.** `test.tale.know` and `test.tale.war` still write without a
+  game time (§3.2 said they would pass one). With a time, a stranger's first contact would start
+  from hearsay, and the trust would not be the one the script asked for. The guard
+  `gameNow != default` alone keeps them from re-stamping.
+- **The pane.** It shows an "Away from" node and a "last return" line, instead of listing left
+  cities in the cluster combo. The combo's views need a populated city (review B6).
+- **The grudge figure.** A hit grudge (trust 0) climbs above 0.05 after about 4.1 game days, not 11
+  (`PlayerAwayTests`). The figure is corrected in §3.2 and §5.
+- **No cross-cluster tie.** `ScenarioApplicator` maps ranks only onto the NPC list it is given, so
+  the bake cannot write a tie to another city. The test pins that property.

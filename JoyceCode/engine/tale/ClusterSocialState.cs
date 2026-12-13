@@ -94,6 +94,12 @@ public class ClusterSocialState
     /// </summary>
     public SocialMetricsHistory MetricsHistory = new();
 
+    /// <summary>
+    /// TALE S6-a (KAR-566): when the player left this city (game time), or null while the player
+    /// is here or has never left. Saved as ticks; a save from before S6 reads as "not away".
+    /// </summary>
+    public DateTime? PlayerLeftAt;
+
 
     /// <summary>
     /// Capture one NPC's social state into the snapshot table.
@@ -186,7 +192,8 @@ public class ClusterSocialState
             ["nextGroupId"] = NextGroupId,
             ["groups"] = jGroups,
             ["snapshots"] = jSnapshots,
-            ["relations"] = Relations.ToJson()
+            ["relations"] = Relations.ToJson(),
+            ["playerLeftAt"] = PlayerLeftAt?.Ticks ?? 0L
         };
     }
 
@@ -204,6 +211,8 @@ public class ClusterSocialState
             NextGroupId = jo["nextGroupId"]?.GetValue<int>() ?? 1
         };
         if (social.ClusterIndex < 0) return null;
+        long leftTicks = jo["playerLeftAt"]?.GetValue<long>() ?? 0L;
+        if (leftTicks > 0) social.PlayerLeftAt = new DateTime(leftTicks);
 
         if (jo["groups"] is JsonArray jGroups)
         {

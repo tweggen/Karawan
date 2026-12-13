@@ -1406,7 +1406,128 @@ public class TaleManager
         float next = PlayerTrust.Apply(schedule, delta, gameNow);
         MarkPlayerContact(schedule);
         Interlocked.Increment(ref _playerTrustVersion);
+        // S6-a: dealing with a city the player has left restarts its away clock (plan §3.2).
+        // Only with a time: a write without one must not stamp the year 1.
+        if (gameNow != default) _restampIfAway(schedule.ClusterIndex, gameNow);
         return next;
+    }
+
+
+    /*
+     * TALE S6-a (KAR-566; docs/tale/plans/proposed/TALE-S6-CROSS-CLUSTER.md §3.1, §3.2): the away
+     * stamps live in each city's ClusterSocialState, which is saved; the leave and return rules
+     * are PlayerAwayTracker's.
+     */
+
+    /// <summary>When the player left this city, or null.</summary>
+    public DateTime? GetPlayerLeftAt(int clusterIndex)
+    {
+        lock (_loSocial)
+        {
+            return _socialStates.TryGetValue(clusterIndex, out var social) ? social.PlayerLeftAt : null;
+        }
+    }
+
+
+    /// <summary>Stamp (or with null clear) the time the player left this city.</summary>
+    public void SetPlayerLeftAt(int clusterIndex, DateTime? at)
+    {
+        if (clusterIndex < 0) return;
+        lock (_loSocial)
+        {
+            if (!_socialStates.TryGetValue(clusterIndex, out var social))
+            {
+                if (at == null) return;
+                social = new ClusterSocialState { ClusterIndex = clusterIndex };
+                _socialStates[clusterIndex] = social;
+            }
+            social.PlayerLeftAt = at;
+        }
+    }
+
+
+    /// <summary>The cities the player has left and not come back to, with their stamps.</summary>
+    public List<(int ClusterIndex, DateTime LeftAt)> GetPlayerLeftCities()
+    {
+        lock (_loSocial)
+        {
+            return _socialStates.Values.Where(s => s.PlayerLeftAt != null)
+                .OrderBy(s => s.ClusterIndex)
+                .Select(s => (s.ClusterIndex, s.PlayerLeftAt.Value)).ToList();
+        }
+    }
+
+
+    /// <summary>After a load: the stamps are the save's - drop those of cities the save did not carry.</summary>
+    public void ClearPlayerLeftAtExcept(ICollection<int> savedClusters)
+    {
+        lock (_loSocial)
+        {
+            foreach (var social in _socialStates.Values)
+            {
+                if (!savedClusters.Contains(social.ClusterIndex)) social.PlayerLeftAt = null;
+            }
+        }
+    }
+
+
+    private void _restampIfAway(int clusterIndex, DateTime gameNow)
+    {
+        lock (_loSocial)
+        {
+            if (_socialStates.TryGetValue(clusterIndex, out var social)
+                && social.PlayerLeftAt != null && gameNow > social.PlayerLeftAt.Value)
+            {
+                social.PlayerLeftAt = gameNow;
+            }
+        }
+    }
+
+
+    /// <summary>NPCs of a city held in memory that know the player (populated or not).</summary>
+    public int CountKnownToPlayer(int clusterIndex)
+        => _schedules.Values.Count(n => n.ClusterIndex == clusterIndex && PlayerTrust.Knows(n));
+
+
+    /// <summary>The last decay on a return, for the TALE pane. Transient.</summary>
+    public record AwayDecay(int ClusterIndex, double AwayDays, float Factor, int Npcs, DateTime At);
+
+    public AwayDecay LastAwayDecay { get; private set; }
+
+
+    /// <summary>
+    /// S6-a: the player is back in <paramref name="clusterIndex"/> after <paramref name="away"/>.
+    /// Every NPC of the city held in memory that knows the player - the NPCs the city remembers the
+    /// player by: a known NPC is never regenerated - has its trust pulled toward first contact
+    /// (PlayerAway.Decay), through the one writer and without a time, so the writes do not stamp the
+    /// city again. A passenger in the ship is skipped. Its snapshot, the saved second copy, is
+    /// rewritten so the two agree. The caller clears the stamp first. Returns the NPCs decayed.
+    /// </summary>
+    public int DecayPlayerTrust(int clusterIndex, TimeSpan away, DateTime gameNow)
+    {
+        double days = away.TotalDays;
+        float factor = PlayerAway.Factor(days);
+        int count = 0;
+        foreach (var npc in _schedules.Values)
+        {
+            if (npc.ClusterIndex != clusterIndex || !PlayerTrust.Knows(npc)) continue;
+            if (npc.HeldByPlayer || _heldByPlayer.ContainsKey(npc.NpcId)) continue;
+            float trust = PlayerTrust.Get(npc);
+            ApplyPlayerTrust(npc, PlayerAway.Decay(trust, days) - trust);
+            lock (_loSocial)
+            {
+                if (_socialStates.TryGetValue(clusterIndex, out var social)
+                    && social.Snapshots.ContainsKey(npc.NpcId))
+                {
+                    social.SnapshotNpc(npc);
+                }
+            }
+            count++;
+        }
+        LastAwayDecay = new AwayDecay(clusterIndex, days, factor, count, gameNow);
+        Trace(_dc, $"S6: back in cluster {clusterIndex} after {days:0.0} game days: " +
+                   $"{count} NPCs' trust in the player x{factor:0.00} toward first contact.");
+        return count;
     }
 
 
