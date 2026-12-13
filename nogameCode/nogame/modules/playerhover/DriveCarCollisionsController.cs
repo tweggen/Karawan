@@ -33,6 +33,26 @@ public class DriveCarCollisionsController : AController
     private DefaultEcs.Entity _ePlayer;
     private Vector3 _v3Player;
     
+    /**
+     * KAR-572: for this long after the ship appears, its contacts cost no health and make no
+     * crash: getting in should not hurt, whatever the new ship settles against.
+     */
+    public const float BoardingGraceSeconds = 1.5f;
+
+    private float _graceLeft;
+
+    /** The ship has just appeared (HoverModule, logical thread). */
+    public void StartBoardingGrace()
+    {
+        lock (_lo) _graceLeft = BoardingGraceSeconds;
+    }
+
+    private bool _inGrace
+    {
+        get { lock (_lo) return _graceLeft > 0f; }
+    }
+
+
     private void _decreaseHealth(int less, engine.tale.KnockoutCause.Kind cause)
     {
         nogame.modules.fight.KnockoutModule.NoteHit(new engine.tale.KnockoutCause.Hit(cause));
@@ -101,6 +121,7 @@ public class DriveCarCollisionsController : AController
 
     private void _onAnonymousCollision(engine.news.Event ev)
     {
+        if (_inGrace) return;
         var cev = ev as ContactEvent;
         _createCollisionParticles(cev);
         _playCollisionSound();
@@ -141,6 +162,7 @@ public class DriveCarCollisionsController : AController
 
     private void _onCarCollision(engine.news.Event ev)
     {
+        if (_inGrace) return;
         var cev = ev as ContactEvent;
         _createCollisionParticles(cev);
 
@@ -155,6 +177,7 @@ public class DriveCarCollisionsController : AController
     
     private void _onCitizenCollision(engine.news.Event ev)
     {
+        if (_inGrace) return;
         var cev = ev as ContactEvent;
         // _createCollisionParticles(cev);
 
@@ -183,6 +206,11 @@ public class DriveCarCollisionsController : AController
     
     protected override void OnLogicalFrame(object? sender, float dt)
     {
+        lock (_lo)
+        {
+            if (_graceLeft > 0f) _graceLeft -= dt;
+        }
+
         if (_ePlayer == default)
         {
             return;

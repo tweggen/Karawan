@@ -76,6 +76,7 @@ public class TestVerbsModule : AModule
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
         _on(SetCash, _onSetCash);
+        _on(Health, _onHealth);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
         _on(Opportunities, _onOpportunities);
@@ -1141,6 +1142,28 @@ public class TestVerbsModule : AModule
         }
         gameState.Cash = cash;
         _push(CashIs, cash.ToString());
+    }
+
+
+    private void _onHealth(string code)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null)
+        {
+            _fail($"{Health}: no game state");
+            return;
+        }
+        if (!string.IsNullOrEmpty(code))
+        {
+            if (!int.TryParse(code, out int health) || health < 0)
+            {
+                _fail($"{Health}: '{code}' is no health value");
+                return;
+            }
+            gameState.Health = health;
+        }
+        Trace(_dcVerbs, $"{Health}: {gameState.Health}");
+        _push(HealthIs, gameState.Health.ToString());
     }
 
 
