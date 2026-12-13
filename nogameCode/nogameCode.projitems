@@ -158,6 +158,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Taxi\TaxiQuestCreator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Taxi\TaxiQuestStrategy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\GoToStrategy.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\FollowNpcStrategy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\RequestQuestCreator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\RequestQuestData.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\quests\Request\RequestQuestModule.cs" />

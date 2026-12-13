@@ -661,6 +661,15 @@ the interrupt and raises `OnInterruptSet`; only a storylet the role may run). `s
 (`seen_at_delivery`): rival members who see the player at the drop-off (25 m, line of sight,
 `PlayerActionReporter.SeenBy`) find out at once. Game script `tale-sides-drive.json`.
 
+**The fight** (S5-e3, KAR-565). `side_fight`'s pickup and destination are `rival_member`:
+`TaleManager.SideTargetOf` picks a member of the rival the player knows first, then the one the asker
+trusts least, then the lower id. The quest saves it (`RequestQuestData.HasTarget`/`TargetNpcId`); its
+leg is `FollowNpcStrategy`, a marker that follows the NPC. `PlayerInteractions.Apply` raises
+`TaleManager.PlayerInteracted`; an `assault` or `lost_to_player` on the target
+(`SideRules.TeachesALesson`) completes the quest. A target whose schedule is gone *lapses* the quest
+(`PlayerRequests.Lapse`: no outcome). Selector `target` (the running quest's), which
+`test.player.punch` takes too. Game script `tale-sides-fight.json`.
+
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and
 trigger quests. History: `../plans/done/PHASE_C-NPC-CONVERSATIONS.md`,

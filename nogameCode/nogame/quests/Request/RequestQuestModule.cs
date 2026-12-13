@@ -34,6 +34,18 @@ public class RequestQuestModule : AModule
     public bool HasActiveQuest => _findQuest() != default;
 
 
+    /** S5-e3 (KAR-565): the NPC the running quest follows (a fight's target), or -1. */
+    public int ActiveTargetNpcId
+    {
+        get
+        {
+            var e = _findQuest();
+            return e != default && e.Has<RequestQuestData>() && e.Get<RequestQuestData>().HasTarget
+                ? e.Get<RequestQuestData>().TargetNpcId : -1;
+        }
+    }
+
+
     /**
      * Start the quest for an accepted request (logical thread). False if one already runs.
      * The factory takes the pending request before its first await, so no autosave can

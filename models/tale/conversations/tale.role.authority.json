@@ -1,6 +1,22 @@
 {
   "start": "entry",
   "nodes": {
+    "offer_side_fight": {
+      "flow": [
+        {
+          "texts": [
+            "{props.npc.offer.target_name} of {props.npc.offer.rival_name} has it coming. Teach them a lesson - {props.npc.offer.target_place}.",
+            "Someone needs to put {props.npc.offer.target_name} in their place - {props.npc.offer.rival_name} will get the message. You'll find them {props.npc.offer.target_place}."
+          ]
+        },
+        {
+          "choices": [
+            { "text": "Consider it done. {props.npc.offer.benefit}", "goto": "offer_side_quest_yes" },
+            { "text": "Leave me out of it.", "goto": "offer_side_no" }
+          ]
+        }
+      ]
+    },
     "offer_side_drive": {
       "flow": [
         {
@@ -149,6 +165,7 @@
             { "if": "props.npc.offer.type == 'side_pay' && props.player.has_delivery == 'false'", "goto": "offer_side_pay" },
             { "if": "props.npc.offer.type == 'side_drive' && props.player.has_delivery == 'false'", "goto": "offer_side_drive" },
             { "if": "props.npc.offer.type == 'side_inform' && props.player.has_delivery == 'false'", "goto": "offer_side_inform" },
+            { "if": "props.npc.offer.type == 'side_fight' && props.player.has_delivery == 'false'", "goto": "offer_side_fight" },
             { "if": "props.npc.rumour.kind == 'pressure'", "goto": "rumour_pressure" },
             { "if": "props.npc.rumour.kind == 'unclaimed'", "goto": "rumour_unclaimed" },
             { "if": "props.npc.rumour.kind == 'war'", "goto": "rumour_war" },

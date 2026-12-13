@@ -14,7 +14,7 @@ public sealed record PlayerOffer(
     int RequesterId, string Type, int? PoolRequestId,
     int PickupLocationId, Vector3 PickupPosition, string PickupPhrase,
     int DeliverLocationId, Vector3 DeliverPosition, string DeliverPhrase = "home",
-    int RivalGroupId = -1, int Amount = 0)
+    int RivalGroupId = -1, int Amount = 0, int TargetNpcId = -1)
 {
     /// <summary>S5-e: an ask to take sides against <see cref="RivalGroupId"/>.</summary>
     public bool IsTakeSides => RivalGroupId >= 0;
@@ -29,7 +29,7 @@ public sealed record PlayerRequest(
     string Type, int RequesterId, int ClusterIndex, int? PoolRequestId,
     int PickupLocationId, Vector3 PickupPosition,
     int DeliverLocationId, Vector3 DeliverPosition,
-    DateTime AcceptedAt, DateTime Deadline, int RivalGroupId = -1);
+    DateTime AcceptedAt, DateTime Deadline, int RivalGroupId = -1, int TargetNpcId = -1);
 
 
 /// <summary>
@@ -167,6 +167,21 @@ public class PlayerRequests
 
         var model = _manager.GetSpatialModel(npc.ClusterIndex);
         if (model == null || def.Pickup == null) return null;
+
+        // S5-e3 (KAR-565, §11.2): a member of the rival to teach a lesson - the quest follows it.
+        if (def.Pickup.Location == PlayerRequestPickup.RivalMember)
+        {
+            var target = _manager.SideTargetOf(npc, rival);
+            if (target == null) return null;
+            var at = _manager.GetWorldPosition(target.NpcId, now);
+            var where = target.CurrentLocationId >= 0 ? model.GetLocation(target.CurrentLocationId) : null;
+            string name = target.IsKnownToPlayer ? _manager.NameOf(target) : "";
+            if (string.IsNullOrEmpty(name)) name = $"their {target.Role ?? "man"}";
+            string place = where != null ? PlacePhrase.Of(where, _manager.GetWorldPosition(npc.NpcId, now)) : "around";
+            return new PlayerOffer(npc.NpcId, def.Type, null, -1, at, name, -1, at, place,
+                RivalGroupId: rival, TargetNpcId: target.NpcId);
+        }
+
         Location HangoutOf(int group)
         {
             int id = _manager.GetGroupHangout(npc.ClusterIndex, group);
@@ -450,7 +465,7 @@ public class PlayerRequests
                    + $"pickup {offer.PickupLocationId}, deliver {offer.DeliverLocationId}, deadline {deadline:HH:mm}");
         return new PlayerRequest(def.Type, npc.NpcId, npc.ClusterIndex, null,
             offer.PickupLocationId, offer.PickupPosition, offer.DeliverLocationId, offer.DeliverPosition,
-            now, deadline, offer.RivalGroupId);
+            now, deadline, offer.RivalGroupId, offer.TargetNpcId);
     }
 
 
@@ -528,6 +543,16 @@ public class PlayerRequests
         });
         Trace(_dc, $"player fulfilled {request.Type} for npc={request.RequesterId}");
         return true;
+    }
+
+
+    /// <summary>
+    /// S5-e3 (KAR-565, §11.6): the quest could not go on through nobody's fault (a fight's target whose
+    /// schedule is gone): no outcome at all, neither favour nor let-down.
+    /// </summary>
+    public void Lapse(PlayerRequest request)
+    {
+        Trace(_dc, $"player request {request.Type} for npc={request.RequesterId} lapsed (target {request.TargetNpcId} gone)");
     }
 
 

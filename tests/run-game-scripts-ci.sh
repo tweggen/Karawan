@@ -71,6 +71,8 @@ lane_b() {
     run tale-ask               tests/game/tale-ask.json
     # S5-e: two groups at war; the player takes a side, and the rival finds out.
     run tale-sides             tests/game/tale-sides.json
+    # S5-e3: the player teaches a named member of the rival a lesson.
+    run tale-sides-fight       tests/game/tale-sides-fight.json
 }
 
 rm -f "$LOG_DIR/.failed"

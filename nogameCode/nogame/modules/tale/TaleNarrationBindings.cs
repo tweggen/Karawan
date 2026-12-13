@@ -342,8 +342,14 @@ public static class TaleNarrationBindings
             }
             Props.Set("npc.offer.rival_name", sideRival);
             Props.Set("npc.offer.amount", (float)(offer?.Amount ?? 0));
+            // TALE S5-e3 (KAR-565): a fight names its target and where it is.
+            bool fight = offer is { TargetNpcId: >= 0 };
+            Props.Set("npc.offer.target_name", fight ? offer.PickupPhrase ?? "" : "");
+            Props.Set("npc.offer.target_place", fight ? offer.DeliverPhrase ?? "" : "");
             _injectedKeys.Add("npc.offer.rival_name");
             _injectedKeys.Add("npc.offer.amount");
+            _injectedKeys.Add("npc.offer.target_name");
+            _injectedKeys.Add("npc.offer.target_place");
             Props.Set("player.has_delivery", busy ? "true" : "false");
             _injectedKeys.Add("npc.offer.type");
             _injectedKeys.Add("npc.offer.pickup");

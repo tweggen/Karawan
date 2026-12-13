@@ -4,7 +4,7 @@
 > ask the player; done) and S4 (groups with aims; done); S4b (confrontation, the walk-up) is done
 > too and is reused here. Owner, 2026-12-08: S5 before S6.
 > **Status:** draft; **review GREEN** (Fable, round 3, 2026-12-08; rounds 1-2 YELLOW, all findings
-> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a done** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects); **S5-e1b done** 2026-12-12 (KAR-563: the secret, the leak, the cost, the traitor grudge, game script `tale-sides`); **S5-e2 built** 2026-12-12 (KAR-564: `side_drive`, `side_inform`, `InterruptNpc`, game script `tale-sides-drive`) · **Written:** 2026-12-08 · Line references are from
+> worked in, §10); owner decisions D1-D4 taken 2026-12-09 (§5), D5 2026-12-12 (§11; review GREEN, Fable round 6); **S5-a done** 2026-12-11 (KAR-554: scan, PressureBook, views, Perf test; numbers in the status fragment); **S5-b done** 2026-12-11 (KAR-555: budget, mix, markers, `test.player.standing`); **S5-c done** 2026-12-12 (KAR-556: walk-up with a request, rate book, `test.tale.know`, game script `tale-ask`); **S5-d done** 2026-12-12 (KAR-557: names, hooks H1-H3, `PlacePhrase`, rumour lines, `test.tale.pressure`, game script `tale-rumour`); **S5-e1a done** 2026-12-12 (KAR-558: the take-sides ask, `side_pay`, the war effects); **S5-e1b done** 2026-12-12 (KAR-563: the secret, the leak, the cost, the traitor grudge, game script `tale-sides`); **S5-e2 done** 2026-12-12 (KAR-564: `side_drive`, `side_inform`, `InterruptNpc`, game script `tale-sides-drive`); **S5-e3 built** 2026-12-12 (KAR-565: `side_fight`, `FollowNpcStrategy`, `PlayerInteracted`, the lapsed ending, game script `tale-sides-fight`) · **Written:** 2026-12-08 · Line references are from
 > `origin/master` at `dbb31054`.
 
 TALE authors no story. S5 decides **which** of the society's situations the player gets to see,
@@ -657,6 +657,10 @@ knocked out does not end it; the deadline (180 game minutes) does. The quest dat
 target's id. A target whose schedule is gone ends the quest without the player's fault: no
 `let_down`. Today every failed ending applies `on_fail` (`RequestQuestStrategy.cs:194-204`,
 `PlayerRequests.cs:362-368`), so S5-e3 adds a third ending, *lapsed*, that applies nothing.
+*As built, S5-e3:* the leg is `FollowNpcStrategy` (the marker moves after the target once it is 8 m
+off); the asker names the target `npc.offer.target_name` (its name if the player knows it, else
+"their <role>") and `npc.offer.target_place` (`PlacePhrase` from the asker). The fight's war effect on
+B is fear +0.05 for the group; the punch brings its own.
 
 ### 11.7 Debug views and test verbs
 

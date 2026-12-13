@@ -41,6 +41,10 @@ public struct RequestQuestData
     [JsonInclude] public bool HasRivalGroup;
     [JsonInclude] public int RivalGroupId;
 
+    /** TALE S5-e3 (KAR-565): a fight - the rival member the quest follows, until the player teaches it a lesson. */
+    [JsonInclude] public bool HasTarget;
+    [JsonInclude] public int TargetNpcId;
+
 
     public static RequestQuestData From(PlayerRequest r, bool isLift = false) => new()
     {
@@ -58,14 +62,16 @@ public struct RequestQuestData
         IsLift = isLift,
         Phase = isLift ? (byte)1 : (byte)0,
         HasRivalGroup = r.RivalGroupId >= 0,
-        RivalGroupId = r.RivalGroupId >= 0 ? r.RivalGroupId : 0
+        RivalGroupId = r.RivalGroupId >= 0 ? r.RivalGroupId : 0,
+        HasTarget = r.TargetNpcId >= 0,
+        TargetNpcId = r.TargetNpcId >= 0 ? r.TargetNpcId : 0
     };
 
 
     public PlayerRequest ToPlayerRequest() => new(Type, RequesterId, ClusterIndex,
         HasPoolRequest ? PoolRequestId : null,
         PickupLocationId, PickupPosition, DeliverLocationId, DeliverPosition,
-        AcceptedAt, Deadline, HasRivalGroup ? RivalGroupId : -1);
+        AcceptedAt, Deadline, HasRivalGroup ? RivalGroupId : -1, HasTarget ? TargetNpcId : -1);
 }
 
 

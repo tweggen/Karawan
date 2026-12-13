@@ -52,6 +52,23 @@
     "on_fail": { "interaction": "let_down" },
     "on_decline": { "interaction": "refused_me" }
   },
+  "side_fight": {
+    "kind": "take_sides",
+    "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },
+    "quest": "fight",
+    "pickup": { "location": "rival_member" },
+    "deliver_to": "rival_member",
+    "deadline_game_minutes": 180,
+    "on_success": {
+      "interaction": "help",
+      "favour": true,
+      "rival_properties": { "fear": 0.05 },
+      "own_properties": { "fear": -0.05 },
+      "tension": 0.1
+    },
+    "on_fail": { "interaction": "let_down" },
+    "on_decline": { "interaction": "refused_me" }
+  },
   "help_request": {
     "kind": "trust_gated",
     "gate": { "trust_min": 0.3, "group_standing_min": 0.15 },
