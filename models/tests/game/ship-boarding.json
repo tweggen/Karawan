@@ -1,0 +1,19 @@
+{
+  "name": "ship-boarding",
+  "description": "KAR-572: getting out of the ship and back in costs no health - the new ship used to be created at the walker's position, inside the pavement or a wall, and every contact while the physics pushed it out cost 14",
+  "globalTimeout": 180,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.player.mode", "code": "walk" }, "comment": "waits until the ship is set up, then gets out" },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "sleep": 3000, "comment": "stand on the pavement" },
+    { "inject": { "type": "test.player.health", "code": "1000" } },
+    { "expect": { "type": "test.player.healthIs", "code": "1000" }, "timeout": 5 },
+    { "inject": { "type": "test.player.mode", "code": "drive" } },
+    { "expect": { "type": "test.player.inMode", "code": "drive" }, "timeout": 30 },
+    { "sleep": 4000, "comment": "the ship settles at its hover height" },
+    { "inject": { "type": "test.player.health" } },
+    { "expect": { "type": "test.player.healthIs", "code": "1000" }, "timeout": 5, "comment": "boarding cost nothing" },
+    { "action": "quit", "result": "pass" }
+  ]
+}

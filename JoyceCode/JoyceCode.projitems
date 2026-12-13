@@ -491,6 +491,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\DefaultRayHitHandler.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\HoverHeightServo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\HoverSurfaceProbe.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\physics\ShipPlacement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\Manager.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\NarrowPhaseCallbacks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\physics\PoseIntegratorCallbacks.cs" />

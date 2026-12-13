@@ -49,6 +49,12 @@ public static class TestVerbs
     public const string SetCash = "test.player.setCash";
     public const string CashIs = "test.player.cashIs";
     /**
+     * KAR-572: the player's health - with a number, set it first; without, report it. Reports
+     * HealthIs "&lt;health&gt;" (getting into the ship must not cost any).
+     */
+    public const string Health = "test.player.health";
+    public const string HealthIs = "test.player.healthIs";
+    /**
      * KAR-548 (S4b T4): walk the player to NearGangDistance of a ready fighting-role member of a
      * criminal group whose racket is due, with no other gang member within NearGangIsolation of
      * it (so it is the one the driver sends); its fear pinned. Reports GangNear "&lt;npc&gt;".

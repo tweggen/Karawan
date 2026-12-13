@@ -171,6 +171,54 @@ public class HoverModule : AModule, IInputPart
     }
 
 
+    /**
+     * KAR-572: where the new ship goes - the hover controller's own target height there, and pushed
+     * away from walls within its radius (horizontal probes at that height). Logical thread.
+     */
+    private static readonly engine.Dc _dcPlace = engine.Dc.Physics;
+
+    private Vector3 _placeShip(Vector3 v3Stood, float radius)
+    {
+        try
+        {
+            var physics = I.Get<engine.physics.API>();
+            var loader = I.Get<engine.world.MetaGen>().Loader;
+            float HoverHeightAt(Vector3 p) => engine.physics.HoverSurfaceProbe.VehicleTargetHeight(
+                loader.GetNavigationHeightAt(p),
+                engine.physics.HoverSurfaceProbe.SurfaceBelow(physics, p, default, 2f, 24f));
+
+            var lifted = v3Stood with { Y = Single.Max(v3Stood.Y, HoverHeightAt(v3Stood)) };
+            var placed = engine.physics.ShipPlacement.Place(lifted, radius, centre =>
+            {
+                var hits = new List<(Vector3, float)>();
+                foreach (var dir in engine.physics.ShipPlacement.ProbeDirections())
+                {
+                    float nearest = Single.MaxValue;
+                    physics.RayCastSync(centre, dir, radius + engine.physics.ShipPlacement.Margin,
+                        (BepuPhysics.Collidables.CollidableReference cRef, engine.physics.CollisionProperties props, float t, Vector3 _) =>
+                        {
+                            bool isStaticOrKinematic = cRef.Mobility is BepuPhysics.Collidables.CollidableMobility.Static
+                                or BepuPhysics.Collidables.CollidableMobility.Kinematic;
+                            if (engine.physics.HoverSurfaceProbe.IsProbeSurface(props, isStaticOrKinematic, default)
+                                && t < nearest) nearest = t;
+                        });
+                    if (nearest != Single.MaxValue) hits.Add((dir, nearest));
+                }
+                return hits;
+            });
+            // Only ever up: a ship above its hover height (a new game starts high) descends as it always did.
+            placed.Y = Single.Max(v3Stood.Y, HoverHeightAt(placed));
+            Trace(_dcPlace, $"Ship placed at {placed} (stood at {v3Stood}, moved {Vector2.Distance(new(placed.X, placed.Z), new(v3Stood.X, v3Stood.Z)):F2} m, lifted {placed.Y - v3Stood.Y:F2} m).");
+            return placed;
+        }
+        catch (Exception e)
+        {
+            Warning(_dcPlace, $"Could not place the ship ({e.Message}); it appears where the player stood.");
+            return v3Stood;
+        }
+    }
+
+
     private async Task _setupPlayer()
     {
         _aTransform = I.Get<engine.joyce.TransformApi>();
@@ -284,6 +332,13 @@ public class HoverModule : AModule, IInputPart
                     SensitiveLayerMask = CollisionProperties.Layers.PlayerSensitive,
                     Friction = FrictionShip
                 };
+            /*
+             * KAR-572: getting in costs nothing - the ship appears at its hover height, clear of
+             * any wall, rather than at the walker's feet beside it (engine.physics.ShipPlacement).
+             * Outside the simulation lock: the probes take it themselves.
+             */
+            v3Ship = _placeShip(v3Ship, Single.Max(1.4f, bodyRadius));
+
             engine.physics.Object po;
             lock (_engine.Simulation)
             {
@@ -387,6 +442,7 @@ public class HoverModule : AModule, IInputPart
             }
 
             _eShip.Set(new engine.physics.components.Body(po, _prefShip));
+            M<DriveCarCollisionsController>().StartBoardingGrace();
             _eShip.Set(new engine.behave.components.Behavior(new HoverBehavior() { MassTarget = MassShip }));
 
             /*
