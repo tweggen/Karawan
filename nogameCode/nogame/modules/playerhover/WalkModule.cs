@@ -185,6 +185,7 @@ public class WalkModule : AModule, IInputPart
 
     protected override void OnModuleActivate()
     {
+        M<DriveCarCollisionsController>().OnFoot = true;   // KAR-575: walking costs no health
         _engine.Run(_setupPlayer);
     }
 }
