@@ -32,6 +32,8 @@
     { "inject": { "type": "input.key.pressed", "code": " " } },
     { "inject": { "type": "input.key.released", "code": " " }, "comment": "end the conversation" },
     { "expect": { "type": "tale.walkup.ended", "codeMatches": ":done$" }, "timeout": 15 },
+    { "inject": { "type": "test.tale.hold", "code": "target" }, "comment": "KAR-569 test state: the target stands outdoors - one staying inside a venue is hidden and a punch lands on nothing" },
+    { "expect": { "type": "test.tale.held" }, "timeout": 10 },
     { "inject": { "type": "test.player.walkNear", "code": "target 0.8" }, "comment": "to the target the quest follows (KAR-538: walking in), within a punch's reach" },
     { "expect": { "type": "test.player.walkedNear" }, "timeout": 10 },
     { "inject": { "type": "test.player.punch", "code": "target" } },

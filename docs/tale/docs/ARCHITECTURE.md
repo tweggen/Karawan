@@ -704,7 +704,12 @@ leg is `FollowNpcStrategy`, a marker that follows the NPC. `PlayerInteractions.A
 `TaleManager.PlayerInteracted`; an `assault` or `lost_to_player` on the target
 (`SideRules.TeachesALesson`) completes the quest. A target whose schedule is gone *lapses* the quest
 (`PlayerRequests.Lapse`: no outcome). Selector `target` (the running quest's), which
-`test.player.punch` takes too. Game script `tale-sides-fight.json`.
+`test.player.punch` takes too. Game script `tale-sides-fight.json`. A target staying inside a venue
+is hidden and has no behaviour, so a punch there lands on nothing (no hit reaches
+`CitizenCollisionRouter`): the player waits for it to come out. The script holds it outdoors first
+(`test.tale.hold <selector>`, test state, `TaleEntityStrategy.HoldForTest`; KAR-569). An NPC with
+no path to its destination stays outdoors where it stands, never in the destination's indoor stay
+(`_stayOutdoorsWhereItStands`, KAR-569).
 
 The narration functions include `npcGroupType()` and `npcGroupName()`.
 Dialogue can gate on trust, remember player facts (`tale.npc.remember`) and

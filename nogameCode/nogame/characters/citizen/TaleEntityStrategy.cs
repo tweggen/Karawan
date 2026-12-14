@@ -357,6 +357,13 @@ public class TaleEntityStrategy : AOneOfStrategy
     }
 
 
+    /**
+     * KAR-569: staying inside a venue - hidden, and with no behaviour, so no contact reaches it
+     * (a punch lands on nothing). Hidden is not the test: out of a behaviour's range any NPC is.
+     */
+    public bool IsIndoors => GetActiveStrategy() == _stayAt && _stayAt.IsIndoorActivity;
+
+
     public const string BackupCode = "backup";
     public const string RacketCode = "racket";
     public const string OfferCode = "offer";
@@ -824,6 +831,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         {
             Trace(_dc, $"NPC {_npcId} destination '{locationName}' unreachable (distance={distToDestination:F0}m but no path). Staying at current location instead.");
             _setupActivity();
+            _stayOutdoorsWhereItStands();
             _triggerUnlessInterrupted("activity");
             return;
         }
@@ -896,6 +904,22 @@ public class TaleEntityStrategy : AOneOfStrategy
         _stayAt.StayDurationSeconds = seconds;
         Trace(_dc, $"NPC {_npcId} held standing for {seconds} s (test state).");
         TriggerStrategy("activity");
+    }
+
+
+    /**
+     * KAR-569: an NPC with no path to its destination stays where it stands - in the street, not
+     * inside the destination. _setupActivity sets up the destination's stay; for a venue that is
+     * an indoor one, which hid the NPC where it stood and gave it no behaviour, so nothing could
+     * touch it (a fight's target took no punch). It stands
+     * outdoors, ready to talk, instead.
+     */
+    private void _stayOutdoorsWhereItStands()
+    {
+        if (!_stayAt.IsIndoorActivity) return;
+        _stayAt.IsIndoorActivity = false;
+        _stayAt.ActivityBehavior = new TaleConversationBehavior(_npcId, this) { CharacterModelDescription = _cmd };
+        Trace(_dc, $"NPC {_npcId} stays outdoors where it stands, not in its venue (no path).");
     }
 
 
@@ -1050,6 +1074,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         {
             Trace(_dc, $"NPC {_npcId} SpawnInTravel destination unreachable (distance={distToDestination:F0}m, no path). Staying.");
             _setupActivity();
+            _stayOutdoorsWhereItStands();
             TriggerStrategyOnLogicalThread("activity");
             return;
         }

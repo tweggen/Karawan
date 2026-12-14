@@ -40,6 +40,9 @@ public class StayAtStrategyPart : AEntityStrategyPart
     public IBehavior ActivityBehavior { get; set; } = null;
 
     private IdleBehavior _idleBehavior;
+
+    /** This stay hid the NPC (an indoor one); its OnExit shows it again. */
+    private bool _hidden;
     private Timer _stayTimer;
     private int _timerGeneration = 0;
 
@@ -78,6 +81,7 @@ public class StayAtStrategyPart : AEntityStrategyPart
             Trace(_dc, $"StayAtStrategyPart: Hiding entity (indoor activity)");
             var transformApi = I.Get<engine.joyce.TransformApi>();
             transformApi.SetVisible(_entity, false, false);
+            _hidden = true;
         }
 
         int milliseconds = (int)(StayDurationSeconds * 1000f);
@@ -102,12 +106,17 @@ public class StayAtStrategyPart : AEntityStrategyPart
         if (_entity.IsAlive && _entity.Has<engine.behave.components.Behavior>())
             _entity.Remove<engine.behave.components.Behavior>();
 
-        // Restore visibility for indoor NPCs
-        if (IsIndoorActivity && _entity.IsAlive)
+        /*
+         * Restore visibility for indoor NPCs - for the stay that hid it, not by the flag: the flag
+         * may have been set to outdoor meanwhile, for the next stay (KAR-569: a held or stranded
+         * NPC stayed hidden).
+         */
+        if (_hidden && _entity.IsAlive)
         {
             var transformApi = I.Get<engine.joyce.TransformApi>();
             transformApi.SetVisible(_entity, true, false);
         }
+        _hidden = false;
 
         _idleBehavior = null;
     }
