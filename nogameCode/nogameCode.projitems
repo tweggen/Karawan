@@ -105,6 +105,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\HandBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\HoverBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\DriveCarCollisionsController.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\CarHitsWalker.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\HoverTouchButton.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\IdentifyCameraFocusModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\playerhover\MainPlayModule.cs" />

@@ -6,13 +6,14 @@ namespace engine.tale;
  * three times in a row and could not tell by what: the screen was black and said nothing more.
  *
  * Every source of damage notes itself as the last hit (an NPC's punch on foot; the ship's contacts
- * with a car, a pedestrian, or a wall or the ground); the knockout screen reads the last one.
+ * with a car, a pedestrian, or a wall or the ground; a car hitting the walker, KAR-576); the
+ * knockout screen reads the last one.
  * No hit noted at all means the health was already gone - from a save, or before the player got up.
  * Pure, so the text is testable without the game.
  */
 public static class KnockoutCause
 {
-    public enum Kind { None, Punch, ShipCar, ShipPedestrian, ShipWall }
+    public enum Kind { None, Punch, ShipCar, ShipPedestrian, ShipWall, CarHitWalker }
 
     public readonly record struct Hit(Kind Kind, int NpcId = -1, string Role = null, string Group = null);
 
@@ -27,6 +28,7 @@ public static class KnockoutCause
             Kind.ShipCar => "Last hit: your ship crashed into a car.",
             Kind.ShipPedestrian => "Last hit: your ship ran into a pedestrian.",
             Kind.ShipWall => "Last hit: your ship scraped a wall or the ground.",
+            Kind.CarHitWalker => "Last hit: a car hit you.",
             _ => "Your health had already run out."
         };
     }
