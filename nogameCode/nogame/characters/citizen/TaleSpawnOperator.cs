@@ -150,6 +150,25 @@ public class TaleSpawnOperator : ISpawnOperator
     }
 
 
+    /** KAR-573: the pavement beside the nearest pedestrian lane, or null without one. */
+    private static async Task<Vector3?> _onPavement(Vector3 position, float? sidewalkOffset)
+    {
+        try
+        {
+            var top = I.TryGet<builtin.modules.satnav.desc.NavMap>()?.TopCluster;
+            if (top == null) return null;
+            var cursor = await top.TryCreateCursor(position, engine.navigation.TransportationType.Pedestrian);
+            if (cursor == null || cursor.IsNil() || cursor.Lane == null) return null;
+            return builtin.modules.satnav.PedestrianRoute.OnPavementBeside(cursor.Lane, position,
+                sidewalkOffset ?? builtin.modules.satnav.PedestrianRoute.SidewalkOffset);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+
     private static async Task<Vector3?> _tryComputeRoadAwarePosition(
         NpcSchedule schedule, SpatialModel spatialModel, DateTime gameTime, ClusterDesc cd)
     {
@@ -490,6 +509,20 @@ public class TaleSpawnOperator : ISpawnOperator
                     {
                         spawnPosition = roadPos.Value;
                         Trace(_dc, $"NPC {npcId} placed on road path at {spawnPosition}");
+                    }
+
+                    /*
+                     * KAR-573: somewhere along the way means on the pavement. The chord between
+                     * two entries (no road path) runs through buildings at a height blended from
+                     * two places that can be 20 m apart in height; the road path's own sample
+                     * was measured up to 0.46 m below the lane. Both NPCs stood sunk into the
+                     * street. The nearest pedestrian lane gives the pavement and its height.
+                     */
+                    var onPavement = await _onPavement(spawnPosition, schedule.RoutingPreferences?.SidewalkOffset);
+                    if (onPavement.HasValue)
+                    {
+                        Trace(_dc, $"NPC {npcId} put on the pavement at {onPavement.Value} (was {spawnPosition}).");
+                        spawnPosition = onPavement.Value;
                     }
                 }
                 else if (schedule.IsInTransit)

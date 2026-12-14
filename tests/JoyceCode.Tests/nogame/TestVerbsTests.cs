@@ -200,4 +200,12 @@ public class TestVerbsTests
         Assert.False(TestVerbs.TryParsePressure("", out _, out _, out _));
         Assert.True(TestVerbs.Matches("any:", 5, _ => null, _ => null));
     }
+
+    [Fact]
+    public void FeetCode_CountsTheSunk_AndNamesTheWorst()
+    {
+        // KAR-573: offsets are feet minus floor; more than 0.3 m below counts as sunk.
+        Assert.Equal("4 sunk 2 worst -1.18", TestVerbs.FeetCode(new[] { 0f, -0.29f, -0.45f, -1.18f }));
+        Assert.Equal("0 sunk 0 worst 0.00", TestVerbs.FeetCode(System.Array.Empty<float>()));
+    }
 }

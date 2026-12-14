@@ -87,6 +87,46 @@ public static class PedestrianRoute
      * only along it - so a destination beside the middle of a lane gets the middle of the
      * lane's height rather than one of its ends.
      */
+    /**
+     * KAR-573: the point on the pavement beside <paramref name="lane"/> nearest to
+     * <paramref name="v3Position"/> - projected onto the lane in plan, stepped
+     * <paramref name="sidewalkOffset"/> onto its own kerb side like WaypointAt, at the lane's
+     * walking height there. For an NPC that has to appear somewhere along its way (spawned
+     * mid-walk) rather than at a place: on the pavement, never inside a building or below the
+     * street.
+     */
+    public static Vector3 OnPavementBeside(NavLane lane, in Vector3 v3Position, float sidewalkOffset = SidewalkOffset)
+    {
+        if (null == lane || null == lane.Start || null == lane.End)
+        {
+            return v3Position;
+        }
+
+        Vector3 v3A = lane.Start.Position;
+        Vector3 v3B = lane.End.Position;
+        Vector2 a = new(v3A.X, v3A.Z);
+        Vector2 ab = new(v3B.X - v3A.X, v3B.Z - v3A.Z);
+        float l2 = Vector2.Dot(ab, ab);
+        float t = l2 > 1e-6f
+            ? float.Clamp(Vector2.Dot(new Vector2(v3Position.X, v3Position.Z) - a, ab) / l2, 0f, 1f)
+            : 0f;
+        Vector2 p = a + ab * t;
+        float y = desc.NavJunction.WalkingHeightOf(float.Lerp(lane.Start.GroundHeight, lane.End.GroundHeight, t));
+        return new Vector3(p.X, y, p.Y) + lane.KerbSide * sidewalkOffset;
+    }
+
+
+    /**
+     * KAR-573: do two lanes share a junction? A route made of just these two lanes is a walk
+     * only if they do; otherwise it is a jump between them.
+     */
+    public static bool LanesMeet(NavLane a, NavLane b)
+    {
+        if (a?.Start == null || a.End == null || b?.Start == null || b.End == null) return false;
+        return a.Start == b.Start || a.Start == b.End || a.End == b.Start || a.End == b.End;
+    }
+
+
     public static Vector3 EndWaypointFor(NavLane lane, in Vector3 v3Position)
     {
         if (null == lane || null == lane.Start || null == lane.End)
