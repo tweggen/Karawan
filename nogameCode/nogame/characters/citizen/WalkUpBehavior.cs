@@ -81,6 +81,15 @@ public class WalkUpBehavior : ABehavior
             Vector3 from = gameState.PlayerPosition;
             float startDistance = ((from - _position) with { Y = 0f }).Length();
             Trace(_dc, $"NPC {_npcId} walk-up starts {startDistance:F1} m from the player, at {_position}.");
+            // KAR-577: from a lane with no floor under it, the first step would sink it to the
+            // street below - under the deck, out of the player's sight. It does not walk up.
+            string nothing = PlayerApproach.StandsOnNothing(_position, entity);
+            if (nothing != null)
+            {
+                Trace(_dc, $"NPC {_npcId} walk-up cannot start: {nothing}.");
+                _part.BreakOff(ConfrontEvents.ReasonBlocked);
+                return;
+            }
         }
 
         Vector3 player = gameState.PlayerPosition;
