@@ -1327,8 +1327,9 @@ public class TestVerbsModule : AModule
             ++grouped;
             string type = tm.GetGroup(npc.ClusterIndex, npc.GroupId)?.Type ?? "(none)";
             types.Add(type);
-            // "make" (made-up state, like provoke): measured, the start city has no criminal group
-            // at all (KAR-548) - the test makes this fighter's group one.
+            // "make" (declared test state, like provoke): the test makes this fighter's group a
+            // criminal one. Every city has a gang (KAR-549), but no ready, lone fighter of it need
+            // stand near the player in time, and the racket script's part 2 needs a second gang.
             if (type != "criminal" && !make) continue;
             ++gangs;
             if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
