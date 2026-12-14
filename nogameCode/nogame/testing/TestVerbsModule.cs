@@ -77,6 +77,7 @@ public class TestVerbsModule : AModule
         _on(Traffic, _onTraffic);
         _on(SetCash, _onSetCash);
         _on(Feet, _ => _onFeet());
+        _on(Hold, _onHold);
         _on(Health, _onHealth);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
@@ -1483,6 +1484,30 @@ public class TestVerbsModule : AModule
     }
 
 
+    /** KAR-569: hold the NPC a selector names outdoors, standing (test state, TestVerbs.Hold). */
+    private void _onHold(string selector)
+    {
+        string resolved = selector != null && selector.StartsWith("npc:") ? selector : _resolveSelector(selector);
+        if (resolved == null || !resolved.StartsWith("npc:") || !int.TryParse(resolved[4..], out int id))
+        {
+            _fail($"{Hold}: '{selector}' names no NPC");
+            return;
+        }
+        foreach (var (nid, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
+        {
+            if (nid != id || !e.IsAlive || !e.Has<engine.behave.components.Strategy>()
+                || e.Get<engine.behave.components.Strategy>().EntityStrategy is not nogame.characters.citizen.TaleEntityStrategy tes)
+                continue;
+            string was = $"{tes.ActivePartName}{(tes.IsIndoors ? ", indoors" : "")}";
+            tes.HoldForTest(HoldSeconds);
+            Trace(_dcVerbs, $"TestVerbsModule: {Hold}: NPC {id} held standing outdoors (it was in {was}).");
+            _push(Held, id.ToString());
+            return;
+        }
+        _fail($"{Hold}: NPC {id} is not materialised");
+    }
+
+
     private Entity _approached;
 
     private static readonly Dc _dcVerbs = Dc.TaleEntity;
@@ -1546,7 +1571,10 @@ public class TestVerbsModule : AModule
                             var fwd = -new Vector3(pm.M31, 0f, pm.M33);
                             float cos = d.LengthSquared() > 1e-6f && fwd.LengthSquared() > 1e-6f
                                 ? Vector3.Dot(Vector3.Normalize(d), Vector3.Normalize(fwd)) : float.NaN;
-                            geo = $"distance {d.Length():F2} m, facing cos {cos:F2}";
+                            // KAR-569: an NPC hidden indoors has no behaviour - a contact reaches nothing.
+                            geo = $"distance {d.Length():F2} m, facing cos {cos:F2}, target visible {target.Get<Transform3ToWorld>().IsVisible}, "
+                                  + $"indoors {(target.Has<engine.behave.components.Strategy>() && target.Get<engine.behave.components.Strategy>().EntityStrategy is nogame.characters.citizen.TaleEntityStrategy ts && ts.IsIndoors)}, "
+                                  + $"behaviour {(target.Has<engine.behave.components.Behavior>() ? target.Get<engine.behave.components.Behavior>().Provider?.GetType().Name : "none")}";
                         }
                         Trace(_dcVerbs, $"TestVerbsModule: {Punch} try {tries}: {thrown} punch(es) thrown, {hits} hit(s), fight started {fightStarted}; {geo}.");
                     }

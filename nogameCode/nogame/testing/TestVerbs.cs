@@ -322,6 +322,18 @@ public static class TestVerbs
     }
 
 
+    /**
+     * KAR-569, test state (like a provoke): the NPC a selector names ("target", "npc:&lt;id&gt;")
+     * stands outdoors where it is, ready to talk, for HoldSeconds. An NPC staying inside a venue
+     * is hidden and has no behaviour to take a contact, so a punch there lands on nothing - a
+     * fight's target that happened to be indoors made tale-sides-fight flake. Reports Held
+     * "&lt;npcId&gt;".
+     */
+    public const string Hold = "test.tale.hold";
+    public const string Held = "test.tale.held";
+    public const float HoldSeconds = 60f;
+
+
     /** The code OpportunitiesFound carries for a reading. */
     public static string OpportunityCode(engine.tale.OpportunityReading r) =>
         $"{r.Items.Count} request {r.Count(engine.tale.OpportunityKind.Request)} " +
