@@ -57,7 +57,7 @@
         "type": "test.tale.nearGang",
         "code": "make"
       },
-      "comment": "walk to a fighting member of a criminal gang, alone, its racket due - made one: the start city has no criminal group (measured, KAR-548)"
+      "comment": "walk to a fighting member of a criminal gang, alone, its racket due - made one as declared test state: the city has a gang (KAR-549), but no ready, lone fighter of it need stand near the player in time"
     },
     {
       "expect": {
@@ -210,7 +210,7 @@
         "type": "test.tale.nearGang",
         "code": "make"
       },
-      "comment": "walk to a fighting member of a criminal gang, alone, its racket due - made one: the start city has no criminal group (measured, KAR-548)"
+      "comment": "walk to a fighting member of another criminal gang, alone, its racket due - made one as declared test state: the first gang was approached today, and a bake guarantees only one gang (KAR-549)"
     },
     {
       "expect": {
