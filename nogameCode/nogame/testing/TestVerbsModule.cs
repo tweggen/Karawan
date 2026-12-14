@@ -655,6 +655,20 @@ public class TestVerbsModule : AModule
      */
     private static Vector3 _approachDirection(Vector3 npcAt, Vector3 player, float distance, Entity npc)
     {
+        if (_clearApproach(npcAt, player, distance, npc, out var dir, out var why)) return dir;
+        Warning($"TestVerbsModule: no clear straight walk to the NPC at {npcAt} from any side ({why}); standing toward the player.");
+        return dir;
+    }
+
+
+    /**
+     * The search behind <see cref="_approachDirection"/>: true and the direction when one is clear,
+     * else false, the direction toward the player and why the first try was not clear. KAR-577: an
+     * NPC standing on nothing (a lane with no floor under it) is clear from no side.
+     */
+    private static bool _clearApproach(Vector3 npcAt, Vector3 player, float distance, Entity npc,
+        out Vector3 direction, out string firstWhy)
+    {
         var toward = (player - npcAt) with { Y = 0f };
         toward = toward.LengthSquared() > 1e-4f ? Vector3.Normalize(toward) : Vector3.UnitX;
         string first = null;
@@ -671,12 +685,15 @@ public class TestVerbsModule : AModule
             if (why == null)
             {
                 if (k != 0) Trace(_dcVerbs, $"stand {k * 45} degrees round the NPC (toward the player: {first})");
-                return dir;
+                direction = dir;
+                firstWhy = null;
+                return true;
             }
             first ??= why;
         }
-        Warning($"TestVerbsModule: no clear straight walk to the NPC at {npcAt} from any side ({first}); standing toward the player.");
-        return toward;
+        direction = toward;
+        firstWhy = first;
+        return false;
     }
 
 
@@ -1297,8 +1314,10 @@ public class TestVerbsModule : AModule
         var now = TaleNarrationBindings.GameNow();
         var ready = _readyNpcs();
         (int Id, Entity E, NpcSchedule Npc)? pick = null;
-        int fighters = 0, grouped = 0, gangs = 0, free = 0, due = 0, alone = 0, grudged = 0;
+        int fighters = 0, grouped = 0, gangs = 0, free = 0, due = 0, alone = 0, grudged = 0, unreachable = 0;
         var types = new SortedSet<string>();
+        var playerNow = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        string unreachableWhy = null;
         foreach (var (id, e, _) in ready)
         {
             var npc = tm.GetSchedule(id);
@@ -1342,6 +1361,16 @@ public class TestVerbsModule : AModule
             }
             if (crowded) continue;
             ++alone;
+            // KAR-577: and one that can walk straight up to where the player will stand. CI sent
+            // one standing on a lane with nothing under it; it sank to the street below and lost
+            // sight of the player at once.
+            if (!_clearApproach(at, playerNow, NearGangDistance, e, out _, out var why))
+            {
+                ++unreachable;
+                unreachableWhy ??= $"NPC {id}: {why}";
+                Trace(_dcVerbs, $"{NearGang}: NPC {id} at {at} cannot walk up from any side: {why}.");
+                continue;
+            }
             pick = (id, e, npc);
             break;
         }
@@ -1358,7 +1387,7 @@ public class TestVerbsModule : AModule
         {
             if (waited < ProvokeWaitSeconds) { _after(1f, () => _onNearGang(make, waited + 1f)); return; }
             _fail($"{NearGang}: no ready fighting member of a criminal group, alone, with its racket due, after {ProvokeWaitSeconds} s; "
-                  + $"ready {ready.Count}, fighters {fighters}, grouped {grouped} ({string.Join(",", types)}), in gangs {gangs}, not fighting {free}, due {due}, near a grudge {grudged}; "
+                  + $"ready {ready.Count}, fighters {fighters}, grouped {grouped} ({string.Join(",", types)}), in gangs {gangs}, not fighting {free}, due {due}, near a grudge {grudged}, alone {alone}, no straight walk {unreachable} ({unreachableWhy}); "
                   + $"the cluster's groups: {_groupCensus()}");
             return;
         }

@@ -436,6 +436,10 @@ is dispatched and again right before `Start`.
   "stops at a ledge". Walking straight at the player, an NPC once walked off a 3.8 m block edge in
   CI; from below the floor probe (2 m up) never found the way back, and the edge hid the player.
   The test verbs that walk the player up to an NPC choose a side the NPC can walk straight from;
+- (KAR-577) nor does it start from a spot with **no floor under it** (`PlayerApproach.StandsOnNothing`:
+  feet more than 1 m above the walking floor). It breaks off as `blocked`, traced as "walk-up
+  cannot start". The first step would otherwise sink it to the floor below, under a deck and out of
+  sight (CI: 4.7 m; why such spots exist is KAR-578). `test.tale.nearGang` picks no such NPC;
 - **breaks off** before talking if: the player boards the ship, is knocked out, is > 30 m away, a
   conversation or narration starts (the test above), or 30 s pass;
 - **during** the dialogue it keeps the NPC standing facing the player and ends it itself - the

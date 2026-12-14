@@ -33,6 +33,28 @@ internal static class PlayerApproach
     public static bool IsLedge(float here, float next) => System.MathF.Abs(next - here) > MaxStep;
 
 
+    /**
+     * KAR-577: how far an NPC's feet may be above the walking floor under it and still count as
+     * standing on it. Measured: NPCs stand up to about 0.5 m above the probed floor (a kerb, the
+     * lane's own height); one on a pedestrian lane with no collider under it stood 4.7 m (CI)
+     * and 13-15 m (locally) above the street below.
+     */
+    public const float StandTolerance = 1f;
+
+    /**
+     * KAR-577: does an NPC whose feet are at <paramref name="feet"/> stand on nothing a walker can
+     * walk on? Null if it stands on its floor, else how far above it. A straight-line walker
+     * starting there would drop to the floor below on its first step - under a deck, out of sight.
+     */
+    public static string StandsOnNothing(in Vector3 feet, in Entity self)
+    {
+        float floor = FloorAt(feet, self);
+        return feet.Y - floor > StandTolerance
+            ? $"its feet are {feet.Y - floor:F1} m above the floor under it ({floor:F1})"
+            : null;
+    }
+
+
     /** How far apart WalkableStraight samples the floor. */
     public const float SampleSpacing = 0.25f;
 
@@ -42,6 +64,8 @@ internal static class PlayerApproach
      */
     public static string LedgeOnTheWay(in Vector3 from, in Vector3 to, in Entity self)
     {
+        string nothing = StandsOnNothing(from, self);
+        if (nothing != null) return nothing;
         var flat = (to - from) with { Y = 0f };
         float length = flat.Length();
         int n = System.Math.Max(1, (int)System.MathF.Ceiling(length / SampleSpacing));
