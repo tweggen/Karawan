@@ -75,6 +75,16 @@ public static class TestVerbs
      * any vehicle touches the attacker (crash) - measured, a passing car ended a scripted fight
      * in 1 of ~25 runs. Reports TrafficStopped "&lt;cars removed&gt;".
      */
+    /**
+     * KAR-576: the walker steps into the way of the nearest moving car, a few metres ahead of it
+     * on its path, and waits to be hit - up to InFrontOfCarTries cars. Reports HitByCar
+     * "&lt;health&gt;" once health has dropped.
+     */
+    public const string InFrontOfCar = "test.player.inFrontOfCar";
+    public const string HitByCar = "test.player.hitByCar";
+    public const int InFrontOfCarTries = 5;
+
+
     public const string Traffic = "test.world.traffic";
     public const string TrafficStopped = "test.world.trafficStopped";
     /**

@@ -1,0 +1,16 @@
+{
+  "name": "walk-car-hit",
+  "description": "KAR-576: a moving car hitting the walking player costs health (owner, 2026-12-14) - walking into a standing car stays free (walk-health)",
+  "globalTimeout": 180,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "sleep": 5000, "comment": "traffic spawns around the walker" },
+    { "inject": { "type": "test.player.health", "code": "1000" } },
+    { "expect": { "type": "test.player.healthIs", "code": "1000" }, "timeout": 5 },
+    { "inject": { "type": "test.player.inFrontOfCar" }, "comment": "into the way of a moving car" },
+    { "expect": { "type": "test.player.hitByCar" }, "timeout": 60, "comment": "the car hit: health dropped" },
+    { "action": "quit", "result": "pass" }
+  ]
+}

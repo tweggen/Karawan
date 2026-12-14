@@ -50,6 +50,7 @@ lane_a() {
     run test-verbs-smoke       tests/game/test-verbs-smoke.json
     run ship-boarding          tests/game/ship-boarding.json   # KAR-572: getting in costs no health
     run walk-health            tests/game/walk-health.json     # KAR-575: walking costs no health
+    run walk-car-hit           tests/game/walk-car-hit.json    # KAR-576: a moving car hitting the walker costs health
     run request-food-delivery  tests/game/request-food-delivery.json
     run tale-click-crowd       tests/game/tale-click-crowd.json
     # S4b T4: the racket - a walk-up, a refusal and its enforcer, a payment.

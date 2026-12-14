@@ -27,6 +27,14 @@ public class KnockoutCauseTests
     }
 
 
+    [Fact]
+    public void ACarHittingTheWalker_SaysSo_NotTheShip()
+    {
+        Assert.Equal("Last hit: a car hit you.",
+            KnockoutCause.Describe(new KnockoutCause.Hit(KnockoutCause.Kind.CarHitWalker)));
+    }
+
+
     [Theory]
     [InlineData(KnockoutCause.Kind.ShipCar, "car")]
     [InlineData(KnockoutCause.Kind.ShipPedestrian, "pedestrian")]

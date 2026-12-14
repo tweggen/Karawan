@@ -61,7 +61,7 @@ public class DriveCarCollisionsController : AController
      * pavement piece or a kerb cost 14 as if the ship had scraped a wall, walking into a parked
      * car 17 (measured: 1000 -> 927 in 14 s at the owner's spot). On foot a contact costs nothing,
      * makes no crash and no sound; picking up cubes and polytopes still counts. Damage on foot
-     * comes only from an NPC's strike (S4b).
+     * comes only from an NPC's strike (S4b) and, since KAR-576, a moving car (CarHitsWalker).
      */
     public bool OnFoot { get; set; }
 
@@ -182,10 +182,45 @@ public class DriveCarCollisionsController : AController
     }
 
 
+    /**
+     * KAR-576: how fast a car moves (m/s). A driving traffic car is kinematic and its body's
+     * velocity says nothing (measured: 137 cars, all 0.0 m/s): it moves at its navigator's speed,
+     * 30-50+ km/h, and does not stop. A wrecked one is dynamic, and its body's velocity is real.
+     */
+    public static float SpeedOf(engine.Engine engine, DefaultEcs.Entity car)
+    {
+        if (car == default || !car.IsAlive) return 0f;
+        if (car.Has<engine.behave.components.Behavior>()
+            && car.Get<engine.behave.components.Behavior>().Provider is builtin.tools.SimpleNavigationBehavior { Navigator: { } nav })
+            return nav.Speed;
+        if (!car.Has<engine.physics.components.Body>()) return 0f;
+        lock (engine.Simulation)
+        {
+            var pref = car.Get<engine.physics.components.Body>().Reference;
+            return pref.Exists ? pref.Velocity.Linear.Length() : 0f;
+        }
+    }
+
+
     private void _onCarCollision(engine.news.Event ev)
     {
-        if (_inGrace || OnFoot) return;
+        if (_inGrace) return;
         var cev = ev as ContactEvent;
+        if (OnFoot)
+        {
+            /*
+             * KAR-576: a moving car hitting the walker costs health (owner); walking into one that
+             * stands - a wreck - costs nothing.
+             */
+            float speed = SpeedOf(_engine, cev?.ContactInfo?.PropertiesB?.Entity ?? default);
+            int less = CarHitsWalker.DamageAt(speed);
+            engine.Logger.Trace(_dcHealth, $"DriveCarCollisionsController: a car at {speed:F1} m/s touched the walker: {(less > 0 ? $"a hit, -{less}" : "walked into, free")}.");
+            if (less == 0) return;
+            _createCollisionParticles(cev);
+            _playCollisionSound();
+            _decreaseHealth(less, engine.tale.KnockoutCause.Kind.CarHitWalker, cev);
+            return;
+        }
         _createCollisionParticles(cev);
 
         var other = cev.ContactInfo.PropertiesB;

@@ -75,6 +75,7 @@ public class TestVerbsModule : AModule
         _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
+        _on(InFrontOfCar, _ => _inFrontOfCar(0, 0));
         _on(SetCash, _onSetCash);
         _on(Feet, _ => _onFeet());
         _on(Hold, _onHold);
@@ -1367,6 +1368,61 @@ public class TestVerbsModule : AModule
         var away = _approachDirection(target, player, NearGangDistance, p.E);
         _walkTo(target + away * NearGangDistance, target, () => _push(GangNear, p.Id.ToString()));
     }
+
+
+    /** KAR-576: test.player.inFrontOfCar - into the way of a moving car (TestVerbs.InFrontOfCar). */
+    private void _inFrontOfCar(int tries, int waited)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || !_engine.Player.Value.IsAlive) { _fail($"{InFrontOfCar}: no walking player"); return; }
+        var player = (Vector3)gameState.PlayerPosition;
+        var carType = typeof(nogame.characters.car3.Behavior);
+        Entity best = default;
+        float bestDistance = 150f;
+        int cars = 0;
+        foreach (var e in _engine.GetEcsWorld().GetEntities()
+                     .With<engine.behave.components.Behavior>().With<Transform3ToWorld>().AsEnumerable())
+        {
+            if (!e.IsAlive || e.Get<engine.behave.components.Behavior>().Provider?.GetType() != carType) continue;
+            ++cars;
+            // Well above the hit threshold, so the rule - not a slow car - decides.
+            if (nogame.modules.playerhover.DriveCarCollisionsController.SpeedOf(_engine, e) < CarHitsWalkerMinSpeedForTest) continue;
+            float d = Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, player);
+            if (d < bestDistance) { best = e; bestDistance = d; }
+        }
+        if (best == default)
+        {
+            // Traffic needs a moment to spawn after the game starts.
+            if (waited < 30) { _after(1f, () => _inFrontOfCar(tries, waited + 1)); return; }
+            _fail($"{InFrontOfCar}: no car moving at {CarHitsWalkerMinSpeedForTest} m/s or more within 150 m after {waited} s ({cars} cars)");
+            return;
+        }
+        // Which way it drives: where it is a moment later.
+        var car = best;
+        var was = car.Get<Transform3ToWorld>().Matrix.Translation;
+        _after(0.25f, () =>
+        {
+            if (!car.IsAlive || !car.Has<Transform3ToWorld>()) { _inFrontOfCar(tries + 1, 0); return; }
+            var now = car.Get<Transform3ToWorld>().Matrix.Translation;
+            var dir = (now - was) with { Y = 0f };
+            if (dir.LengthSquared() < 1e-4f) { _inFrontOfCar(tries + 1, 0); return; }
+            var stand = now + Vector3.Normalize(dir) * 4f;
+            int before = TaleNarrationBindings.TryGetGameState()?.Health ?? 0;
+            if (!_putPlayerAt(stand, out var why)) { _fail($"{InFrontOfCar}: {why}"); return; }
+            float speed = nogame.modules.playerhover.DriveCarCollisionsController.SpeedOf(_engine, car);
+            Trace(_dcVerbs, $"{InFrontOfCar} try {tries + 1}: 4 m ahead of a car at {speed:F1} m/s ({now} -> {stand}), health {before}.");
+            _after(2.5f, () =>
+            {
+                int after = TaleNarrationBindings.TryGetGameState()?.Health ?? before;
+                if (after < before) { _push(HitByCar, after.ToString()); return; }
+                if (tries + 1 < InFrontOfCarTries) { _inFrontOfCar(tries + 1, 0); return; }
+                _fail($"{InFrontOfCar}: no car hit the walker in {InFrontOfCarTries} tries (health {after})");
+            });
+        });
+    }
+
+    /** A car this fast or faster is put in front of: it is above CarHitsWalker.MinSpeed on arrival. */
+    private const float CarHitsWalkerMinSpeedForTest = 2f * nogame.modules.playerhover.CarHitsWalker.MinSpeed;
 
 
     private void _onTraffic(string code)
