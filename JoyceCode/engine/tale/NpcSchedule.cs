@@ -188,6 +188,25 @@ public class NpcSchedule
 
 
     /// <summary>
+    /// KAR-578: during a transit, the entry of whichever end it is nearer to in time - the source
+    /// in the first half, the destination in the second; null when it is not in transit at
+    /// <paramref name="gameTime"/> or an end is unknown. Unlike <see cref="PositionAt"/>'s chord,
+    /// an entry is a place someone can stand: the chord runs straight between two places, through
+    /// buildings and over ground with no pavement, at a height blended from both (measured: up to
+    /// 280 m from any pedestrian lane, 4.7-15 m above the floor).
+    /// </summary>
+    public Vector3? NearerTransitEntry(DateTime gameTime, SpatialModel model)
+    {
+        if (model == null || !IsInTransit || gameTime < TransitStart || gameTime >= TransitEnd) return null;
+        double total = (TransitEnd - TransitStart).TotalSeconds;
+        if (total <= 0) return null;
+        bool firstHalf = (gameTime - TransitStart).TotalSeconds < total / 2;
+        var loc = model.GetLocation(firstHalf ? TransitFromLocationId : TransitToLocationId);
+        return loc?.EntryPositionFor(NpcId);
+    }
+
+
+    /// <summary>
     /// Compute position as a pure function of schedule state.
     /// If in transit, interpolates linearly between source and destination entry positions.
     /// Otherwise, returns the current location's entry position (door/shop front).
