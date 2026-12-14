@@ -1263,7 +1263,7 @@ public class TestVerbsModule : AModule
             }
             gameState.Health = health;
         }
-        Trace(_dcVerbs, $"{Health}: {gameState.Health}");
+        Trace(_dcVerbs, $"{Health}: {gameState.Health} at {(Vector3)gameState.PlayerPosition}");
         _push(HealthIs, gameState.Health.ToString());
     }
 

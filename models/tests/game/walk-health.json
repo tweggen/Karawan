@@ -1,0 +1,157 @@
+{
+  "name": "walk-health",
+  "description": "KAR-575: walking costs no health - on foot every step onto a pavement piece or a kerb cost 14 (the ship's wall-scrape price) and walking into a parked car 17, because the walker shares the ship's DriveCarCollisionsController (measured 1000 -> 927 here, the owner's screenshot)",
+  "globalTimeout": 180,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "drive"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.player.teleport",
+        "code": "-51.4,34,156.6"
+      },
+      "comment": "the owner's screenshot (-51.4, 32.0, 156.6): the ship gets there, the player gets out"
+    },
+    {
+      "sleep": 4000
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.world.traffic",
+        "code": "off"
+      },
+      "comment": "no car runs into the walker"
+    },
+    {
+      "expect": {
+        "type": "test.world.trafficStopped"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 3000,
+      "comment": "stand on the pavement"
+    },
+    {
+      "inject": {
+        "type": "test.player.health",
+        "code": "1000"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.healthIs",
+        "code": "1000"
+      },
+      "timeout": 5
+    },
+    {
+      "inject": {
+        "type": "input.action.pressed",
+        "code": "run"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.action.pressed",
+        "code": "walkforward"
+      },
+      "comment": "run ahead: off the pavement, across the street, into whatever is there"
+    },
+    {
+      "sleep": 6000
+    },
+    {
+      "inject": {
+        "type": "input.action.pressed",
+        "code": "walkleft"
+      }
+    },
+    {
+      "sleep": 4000
+    },
+    {
+      "inject": {
+        "type": "input.action.released",
+        "code": "walkleft"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.action.pressed",
+        "code": "walkright"
+      }
+    },
+    {
+      "sleep": 4000
+    },
+    {
+      "inject": {
+        "type": "input.action.released",
+        "code": "walkright"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.action.released",
+        "code": "walkforward"
+      }
+    },
+    {
+      "inject": {
+        "type": "input.action.released",
+        "code": "run"
+      }
+    },
+    {
+      "sleep": 1000
+    },
+    {
+      "inject": {
+        "type": "test.player.health"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.healthIs",
+        "code": "1000"
+      },
+      "timeout": 5,
+      "comment": "walking cost nothing"
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

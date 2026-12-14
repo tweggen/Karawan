@@ -53,8 +53,30 @@ public class DriveCarCollisionsController : AController
     }
 
 
-    private void _decreaseHealth(int less, engine.tale.KnockoutCause.Kind cause)
+    private static readonly engine.Dc _dcHealth = engine.Dc.Physics;
+
+    /**
+     * KAR-575: this instance serves the walking player (WalkModule's), not the ship. The walker's
+     * body and hand report their contacts under the ship's event names, and every step onto a
+     * pavement piece or a kerb cost 14 as if the ship had scraped a wall, walking into a parked
+     * car 17 (measured: 1000 -> 927 in 14 s at the owner's spot). On foot a contact costs nothing,
+     * makes no crash and no sound; picking up cubes and polytopes still counts. Damage on foot
+     * comes only from an NPC's strike (S4b).
+     */
+    public bool OnFoot { get; set; }
+
+
+    private void _decreaseHealth(int less, engine.tale.KnockoutCause.Kind cause, ContactEvent cev)
     {
+        // KAR-575: which body touched what - the walker, its hand or the ship - and where.
+        if (engine.DebugFilter.Is(_dcHealth))
+        {
+            var ci = cev?.ContactInfo;
+            engine.Logger.Trace(_dcHealth, $"DriveCarCollisionsController: health -{less} ({cause}): "
+                + $"{ci?.PropertiesA?.Name ?? "(no properties)"} touched {ci?.PropertiesB?.Name ?? "a body without properties"}, "
+                + $"player {(M<AutoSave>().GameState is { } gsNow ? (Vector3)gsNow.PlayerPosition : Vector3.Zero)}, depth {ci?.Depth:F3}, normal {ci?.ContactNormal}.");
+        }
+
         nogame.modules.fight.KnockoutModule.NoteHit(new engine.tale.KnockoutCause.Hit(cause));
         lock (_lo)
         {
@@ -121,11 +143,11 @@ public class DriveCarCollisionsController : AController
 
     private void _onAnonymousCollision(engine.news.Event ev)
     {
-        if (_inGrace) return;
+        if (_inGrace || OnFoot) return;
         var cev = ev as ContactEvent;
         _createCollisionParticles(cev);
         _playCollisionSound();
-        _decreaseHealth(14, engine.tale.KnockoutCause.Kind.ShipWall);
+        _decreaseHealth(14, engine.tale.KnockoutCause.Kind.ShipWall, cev);
     }
 
 
@@ -162,7 +184,7 @@ public class DriveCarCollisionsController : AController
 
     private void _onCarCollision(engine.news.Event ev)
     {
-        if (_inGrace) return;
+        if (_inGrace || OnFoot) return;
         var cev = ev as ContactEvent;
         _createCollisionParticles(cev);
 
@@ -171,13 +193,13 @@ public class DriveCarCollisionsController : AController
         _playCollisionSound();
         
         // TXWTODO: This shall be dependent on the person you are in the moment.
-        _decreaseHealth(17, engine.tale.KnockoutCause.Kind.ShipCar);
+        _decreaseHealth(17, engine.tale.KnockoutCause.Kind.ShipCar, cev);
     }
     
     
     private void _onCitizenCollision(engine.news.Event ev)
     {
-        if (_inGrace) return;
+        if (_inGrace || OnFoot) return;
         var cev = ev as ContactEvent;
         // _createCollisionParticles(cev);
 
@@ -186,7 +208,7 @@ public class DriveCarCollisionsController : AController
         _playCollisionSound();
         
         // TXWTODO: This shall be dependent on the person you are in the moment.
-        _decreaseHealth(2, engine.tale.KnockoutCause.Kind.ShipPedestrian);
+        _decreaseHealth(2, engine.tale.KnockoutCause.Kind.ShipPedestrian, cev);
     }
     
     
