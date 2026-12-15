@@ -36,9 +36,13 @@ lane, so a walker between two junctions does not turn back. Tested in `Pedestria
 - World-wide, 15 cities are still split (88 pieces, 195 of 418357 junctions).
 - `PedestrianNetworkConnectivityTests` (xUnit) pins the corner rule and the start city's
   connectivity. On master's crossing loop it fails: 6 of 290 reached.
-
-- `tale-feet`: 13 of 14 local runs found none sunk (worst -0.07). One run without trace categories
-  failed at the second measurement, so it does not say which NPC sank.
+- `tale-feet`: 23 of 24 local runs found no NPC sunk; master passed 6 of 6. The one failure (run
+  without trace categories) fell at the second measurement and does not say which NPC sank. In two
+  passing runs the worst were -0.30 and -0.28 (the limit is 0.3): NPCs walking the triangle's
+  sloped pavement 2.5 m from its corner (-305, -302). There the check measured them against the
+  flat junction lane next to it (34.20), while the built surface was only 0.06-0.21 m above them.
+  Before this change those NPCs had no route and stood still. That corner is the likeliest cause
+  of the failure, and `tale-feet` may now fail there now and then.
 
 **Seen, not fixed** (KAR-580):
 - The remaining islands have other causes. Tayel's two islands (34 and 8 junctions) are blocks
