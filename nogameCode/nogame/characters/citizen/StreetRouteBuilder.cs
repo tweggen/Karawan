@@ -183,6 +183,22 @@ public static class StreetRouteBuilder
                 PositionDescription = startPod
             });
 
+            /*
+             * KAR-574: the junction the walker joins the network at, where the path turns
+             * there - otherwise the first segment cuts the corner to the first lane's far end.
+             */
+            if (builtin.modules.satnav.PedestrianRoute.JoinWaypointFor(startCursor.Lane, startCursor.Junction,
+                    lanes[0], preferences?.SidewalkOffset ?? builtin.modules.satnav.PedestrianRoute.SidewalkOffset)
+                is { } v3Join)
+            {
+                route.Segments.Add(new SegmentEnd
+                {
+                    Position = v3Join,
+                    Up = up,
+                    Right = right
+                });
+            }
+
             // Intermediate segments: each lane end position (walking right-hand sidewalk)
             foreach (var lane in lanes)
             {

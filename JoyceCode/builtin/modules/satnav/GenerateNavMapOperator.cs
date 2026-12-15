@@ -97,6 +97,52 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
 
 
     /**
+     * The crossings at a junction of three or more arms, given its pavement corners in arm
+     * order (corner i between arms i-1 and i; null where no block stands there): each
+     * corner that exists to the next one that exists, round the junction.
+     *
+     * With every corner there this is one crossing per arm, between the two corners that
+     * flank it. A corner is missing where the angle between two arms is not a block - the
+     * open land outside the city, beyond a road on its edge - and there is no pavement to
+     * cross to. The crossings on either side of it used to be dropped (KAR-574), so a
+     * block whose every neighbour was outside the city had no crossing at all: the
+     * triangle at the start of Yelukhdidru was an island of six junctions with no path to
+     * the other 284. Now the walker crosses both carriageways, from the corner before the
+     * missing one to the corner after it.
+     *
+     * Coincident corners (collinear arms) count once. Two corners make one crossing, one
+     * or none make nothing.
+     */
+    internal static List<(NavJunction A, NavJunction B)> CrossingsAround(IReadOnlyList<NavJunction> cornersInArmOrder)
+    {
+        var present = new List<NavJunction>();
+        foreach (var nj in cornersInArmOrder)
+        {
+            if (nj == null) continue;
+            if (present.Count > 0 && present[^1] == nj) continue;
+            present.Add(nj);
+        }
+        if (present.Count > 1 && present[^1] == present[0]) present.RemoveAt(present.Count - 1);
+
+        var crossings = new List<(NavJunction, NavJunction)>();
+        int m = present.Count;
+        if (m < 2) return crossings;
+        if (m == 2)
+        {
+            crossings.Add((present[0], present[1]));
+            return crossings;
+        }
+
+        for (int k = 0; k < m; k++)
+        {
+            crossings.Add((present[k], present[(k + 1) % m]));
+        }
+
+        return crossings;
+    }
+
+
+    /**
      * The arms of a junction a pedestrian crossing may be drawn across, in the angle
      * array's own order.
      *
@@ -462,7 +508,9 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
          *   - Skip 2-arm junctions (straight roads, no crossing needed)
          *   - For 1-arm (dead-end): connect all sidewalk corners across the tip
          *   - For 3+ arms: one perpendicular crossing per arm, using the two
-         *     section points that flank the arm (from StreetPoint.GetSectionPointByStroke)
+         *     section points that flank the arm (StreetPoint.SectionPointBetween); where
+         *     a flanking corner is missing, across to the next corner there is
+         *     (CrossingsAround, KAR-574)
          */
         foreach (var (spId, junctions) in junctionsByStreetPoint)
         {
@@ -485,15 +533,19 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
                 continue;
             }
 
-            // 3+ arms: one perpendicular crossing per arm
+            /*
+             * 3+ arms: the pavement corners around the junction, in arm order - corner i
+             * between arms i-1 and i - and a crossing between each corner and the next.
+             * With every corner there, that is one perpendicular crossing per arm.
+             */
+            var corners = new List<NavJunction>(n);
             for (int i = 0; i < n; i++)
             {
                 var curr = arms[i];
                 var prev = arms[(i - 1 + n) % n];
-                var next = arms[(i + 1) % n];
 
                 /*
-                 * The two pavement corners flanking this arm.
+                 * The pavement corner between two arms.
                  *
                  * ⚠️ NOT GetSectionPointByStroke, and for exactly the reason
                  * QuarterGenerator stopped using it (§14.3): that map is keyed on pairs of
@@ -510,17 +562,13 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
                  * junction of every city with the flag off - it is the same float the
                  * section map holds, because the section array is filled from it.
                  */
-                Vector2 ptA = sp.SectionPointBetween(prev, curr);   // right side of arm
-                Vector2 ptB = sp.SectionPointBetween(curr, next);   // left side of arm
+                Vector2 pt = sp.SectionPointBetween(prev, curr);
+                var key = ((int)(pt.X * 10), (int)(pt.Y * 10));
+                corners.Add(sidewalkJunctions.GetValueOrDefault(key));
+            }
 
-                // Look up the pre-built NavJunctions via the position-keyed dictionary
-                var keyA = ((int)(ptA.X * 10), (int)(ptA.Y * 10));
-                var keyB = ((int)(ptB.X * 10), (int)(ptB.Y * 10));
-
-                if (!sidewalkJunctions.TryGetValue(keyA, out var njA)) continue;
-                if (!sidewalkJunctions.TryGetValue(keyB, out var njB)) continue;
-                if (njA == njB) continue;  // degenerate (collinear arms)
-
+            foreach (var (njA, njB) in CrossingsAround(corners))
+            {
                 crossingLaneCount += _createBidirectionalLanes(
                     njA, njB, TransportationType.Pedestrian, ncc);
             }

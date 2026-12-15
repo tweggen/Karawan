@@ -70,10 +70,14 @@ public class CrossingAtARampFootTests
         // were 2 / 4 / 8 / 28. The peel gives the faces round a foot blocks they did not
         // have, so more of the foot's own pavement corners exist for a crossing to be drawn
         // between. The block-arm counts are the block GRAPH's and do not move.
-        new object[] { "Yelukhdidru", 800f,     12,       2 },
-        new object[] { "seed000",     1500f,     8,       6 },
+        //
+        // KAR-574 then raised them from 2 / 6 / 8 / 37: a crossing whose flanking corner is
+        // missing (no block on that side) runs to the next corner there is instead of being
+        // dropped, and some of those corners are a foot's.
+        new object[] { "Yelukhdidru", 800f,     12,       4 },
+        new object[] { "seed000",     1500f,     8,       7 },
         new object[] { "seed017",     2400f,     8,       8 },
-        new object[] { "Yelukhdidru", 3000f,    47,      37 },
+        new object[] { "Yelukhdidru", 3000f,    47,      38 },
     };
 
 
@@ -409,15 +413,21 @@ public class CrossingAtARampFootTests
      * as pavement junctions - and a crossing is drawn between two pavement corners of one
      * junction. More blocks, more corners, more crossings. Nothing about the crossing rule
      * itself moved; what moved is how much of the city has pavement at all.
+     *
+     * KAR-574 did move the rule, and raised 36 / 650 / 1926 / 3876 to the counts below: where
+     * a corner flanking an arm does not exist - the open land beyond a road on the city's
+     * edge - the crossing runs on to the next corner there is instead of being dropped, so an
+     * edge block is no longer an island. Where every corner exists the crossings are the old
+     * ones, which is why the small cities did not move.
      */
     [Theory]
     [InlineData("seed000", 500f, 8)]
     [InlineData("seed011", 500f, 0)]
     [InlineData("Yelukhdidru", 400f, 0)]
-    [InlineData("Yelukhdidru", 800f, 36)]
-    [InlineData("seed000", 1500f, 650)]
-    [InlineData("seed017", 2400f, 1926)]
-    [InlineData("Yelukhdidru", 3000f, 3876)]
+    [InlineData("Yelukhdidru", 800f, 44)]
+    [InlineData("seed000", 1500f, 690)]
+    [InlineData("seed017", 2400f, 1982)]
+    [InlineData("Yelukhdidru", 3000f, 3982)]
     public void AFlagOffCityGetsTheseCrossingLanes(
         string idString, float size, int expectedCrossingLanes)
     {
