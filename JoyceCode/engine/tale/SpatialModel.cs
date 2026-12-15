@@ -561,6 +561,9 @@ public class SpatialModel
         {
             if (!lane.AllowedTypes.HasFlag(engine.navigation.TransportationType.Pedestrian))
                 continue;
+            // KAR-580: a lane along a road's verge is no pavement for a door to open onto.
+            if (lane.Start.OnVerge && lane.End.OnVerge)
+                continue;
 
             var laneStart = lane.Start.Position;
             var laneEnd = lane.End.Position;
@@ -670,6 +673,8 @@ public class SpatialModel
 
         void addEndpoint(builtin.modules.satnav.desc.NavJunction j)
         {
+            // KAR-580: a verge corner is for walking past; no floor is drawn there to stand on.
+            if (j.OnVerge) return;
             // A lane endpoint's Position is at the vehicle height; a walker stands at WalkingHeight.
             var p = j.Position with { Y = j.WalkingHeight };
             float dist = Vector3.Distance(position, p);

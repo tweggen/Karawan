@@ -97,6 +97,145 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
 
 
     /**
+     * KAR-580: the two kerb lines of a road with no pavement, each as its corner at the A end,
+     * its corner at the B end and the unit plan direction away from the carriageway. A corner
+     * is the section corner between this road and the arm next to it at that end - the same
+     * point the crossing ring and any block corner there use. Null where an end has fewer than
+     * two block arms.
+     */
+    internal static List<(Vector2 AtA, Vector2 AtB, Vector2 Outward)> VergeSidesOf(Stroke stroke)
+    {
+        var atA = _cornersBeside(stroke.A, stroke);
+        var atB = _cornersBeside(stroke.B, stroke);
+        if (atA == null || atB == null) return null;
+
+        Vector2 a = stroke.A.Pos, ab = stroke.B.Pos - a;
+        if (ab.LengthSquared() < 1e-6f) return null;
+        float side(Vector2 c) => ab.X * (c.Y - a.Y) - ab.Y * (c.X - a.X);
+
+        var left = Vector2.Normalize(new Vector2(-ab.Y, ab.X));
+        var result = new List<(Vector2, Vector2, Vector2)>();
+        foreach (float sign in new[] { 1f, -1f })
+        {
+            Vector2? ca = null, cb = null;
+            foreach (var c in new[] { atA.Value.Item1, atA.Value.Item2 }) if (side(c) * sign > 0f) ca = c;
+            foreach (var c in new[] { atB.Value.Item1, atB.Value.Item2 }) if (side(c) * sign > 0f) cb = c;
+            if (ca == null || cb == null) continue;
+            result.Add((ca.Value, cb.Value, left * sign));
+        }
+        return result;
+    }
+
+
+    private static (Vector2, Vector2)? _cornersBeside(StreetPoint sp, Stroke stroke)
+    {
+        var arms = BlockArmsOf(sp);
+        int n = arms.Count;
+        int i = arms.IndexOf(stroke);
+        if (n < 2 || i < 0) return null;
+        return (sp.SectionPointBetween(arms[(i - 1 + n) % n], stroke),
+                sp.SectionPointBetween(stroke, arms[(i + 1) % n]));
+    }
+
+
+    /**
+     * The pavement junction at a verge corner: the one already standing there (a block corner
+     * of a neighbouring road, or the other road's verge), else a new one at the junction's
+     * ground height as a block corner would have, filed under its junction for the crossings.
+     */
+    private static NavJunction _vergeCorner(Vector2 v2Corner, StreetPoint sp, Vector3 v3ClusterPos,
+        IStreetHeightSource heightSource,
+        Dictionary<(int, int), NavJunction> sidewalkJunctions, NavClusterContent ncc,
+        SortedDictionary<int, List<NavJunction>> junctionsByStreetPoint,
+        SortedDictionary<int, StreetPoint> streetPointById)
+    {
+        var key = ((int)(v2Corner.X * 10), (int)(v2Corner.Y * 10));
+        if (!sidewalkJunctions.TryGetValue(key, out var nj))
+        {
+            nj = NavJunction.At(new Vector3(v2Corner.X, 0f, v2Corner.Y) + v3ClusterPos,
+                heightSource.GroundHeightAt(sp));
+            nj.OnVerge = true;
+            sidewalkJunctions[key] = nj;
+            ncc.Junctions.Add(nj);
+        }
+
+        if (!junctionsByStreetPoint.TryGetValue(sp.Id, out var list))
+        {
+            list = new List<NavJunction>();
+            junctionsByStreetPoint[sp.Id] = list;
+        }
+        if (!list.Contains(nj)) list.Add(nj);
+        streetPointById[sp.Id] = sp;
+        return nj;
+    }
+
+
+    /**
+     * KAR-580: the ring of pavement corners round a junction in arm order (corner i between
+     * arms i-1 and i, null where there is none), with every corner filed under the junction
+     * that the ring does not hold yet put into the sector between the two arms its angle
+     * falls between - after that sector's own corner, ordered by angle among themselves. The
+     * corners already in the ring keep their order, so with nothing extra filed the ring is
+     * returned unchanged and an ordinary junction's crossings come out exactly as before.
+     *
+     * @param armAngles
+     *     Each arm's angle at the junction, ascending as StreetPoint sorts its angle array.
+     */
+    internal static List<NavJunction> WithFiledCorners(List<NavJunction> cornersInArmOrder,
+        IReadOnlyList<NavJunction> filed, IReadOnlyList<float> armAngles, Vector2 v2Junction, Vector2 v2Cluster)
+    {
+        int n = cornersInArmOrder.Count;
+        var extra = new List<(NavJunction Nj, int Sector, float Into)>();
+        foreach (var nj in filed)
+        {
+            if (cornersInArmOrder.Contains(nj)) continue;
+            var v = new Vector2(nj.Position.X - v2Cluster.X, nj.Position.Z - v2Cluster.Y) - v2Junction;
+            float theta = MathF.Atan2(v.Y, v.X);
+
+            /*
+             * Sector i runs counter-clockwise from arm i-1 to arm i; how far into it the
+             * corner lies orders two corners in one sector.
+             */
+            int sector = 0;
+            float into = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float from = armAngles[(i - 1 + n) % n];
+                float width = _ccw(from, armAngles[i]);
+                if (width <= 0f) width = MathF.Tau;
+                float d = _ccw(from, theta);
+                if (d < width)
+                {
+                    sector = i;
+                    into = d;
+                    break;
+                }
+            }
+            extra.Add((nj, sector, into));
+        }
+        if (extra.Count == 0) return cornersInArmOrder;
+
+        var ring = new List<NavJunction>();
+        for (int i = 0; i < n; i++)
+        {
+            if (cornersInArmOrder[i] != null) ring.Add(cornersInArmOrder[i]);
+            foreach (var e in extra.Where(e => e.Sector == i).OrderBy(e => e.Into)) ring.Add(e.Nj);
+        }
+        return ring;
+    }
+
+
+    /**
+     * The counter-clockwise angle from one direction to another, in [0, 2 pi).
+     */
+    private static float _ccw(float from, float to)
+    {
+        float d = (to - from) % MathF.Tau;
+        return d < 0f ? d + MathF.Tau : d;
+    }
+
+
+    /**
      * The crossings at a junction of three or more arms, given its pavement corners in arm
      * order (corner i between arms i-1 and i; null where no block stands there): each
      * corner that exists to the next one that exists, round the junction.
@@ -503,6 +642,62 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
         }
 
         /*
+         * === Verge Lanes (KAR-580) ===
+         *
+         * A road no block runs along on either side has no pavement at all: through open land
+         * between two parts of a city, or the one road into a loop of streets. Walkers could not
+         * use it, and a block reached only that way was an island (13 of them on the shipped
+         * world). Owner decision: such a road gets a walking lane along each side at the kerb
+         * line, at road height on the graded verge, joined to the pavement corners at both
+         * ends. Nothing new is drawn.
+         *
+         * Only roads of the block graph's 2-core: a dead-end spur stands inside a block that
+         * goes round it, and the block's own pavement is the way to it.
+         *
+         * The verge corners are the section corners the crossings below look up, so a
+         * crossing reaches them and a block corner already standing there is shared.
+         */
+        int vergeLaneCount = 0;
+        {
+            var core = engine.streets.generation.BlockGraph.TwoCoreOf(strokeStore);
+            var paved = new HashSet<Stroke>();
+            foreach (var quarter in quarterStore.GetQuarters())
+            {
+                if (quarter.IsInvalid()) continue;
+                var delims = quarter.GetDelims();
+                if (delims.Count < 3) continue;
+                foreach (var delim in delims)
+                {
+                    if (delim.Stroke != null) paved.Add(delim.Stroke);
+                }
+            }
+
+            foreach (var stroke in strokes)
+            {
+                if (!engine.streets.generation.BlockGraph.IsBlockEdge(stroke)) continue;
+                if (stroke.A.ClusterId != stroke.B.ClusterId) continue;
+                if (!core.Contains(stroke.A) || !core.Contains(stroke.B)) continue;
+                if (paved.Contains(stroke)) continue;
+
+                var sides = VergeSidesOf(stroke);
+                if (sides == null) continue;
+
+                foreach (var (v2AtA, v2AtB, v2Outward) in sides)
+                {
+                    var njA = _vergeCorner(v2AtA, stroke.A, clusterDesc.Pos, heightSource,
+                        sidewalkJunctions, ncc, junctionsByStreetPoint, streetPointById);
+                    var njB = _vergeCorner(v2AtB, stroke.B, clusterDesc.Pos, heightSource,
+                        sidewalkJunctions, ncc, junctionsByStreetPoint, streetPointById);
+                    if (njA == njB) continue;
+
+                    vergeLaneCount += _createBidirectionalLanes(
+                        njA, njB, TransportationType.Pedestrian, ncc,
+                        new Vector3(v2Outward.X, 0f, v2Outward.Y), null);
+                }
+            }
+        }
+
+        /*
          * === Pedestrian Crossing Lanes ===
          * Create one crossing per arm at each junction:
          *   - Skip 2-arm junctions (straight roads, no crossing needed)
@@ -567,6 +762,18 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
                 corners.Add(sidewalkJunctions.GetValueOrDefault(key));
             }
 
+            /*
+             * KAR-580: a block corner filed under this junction that is no corner between two
+             * adjacent arms - the mitre a block draws ACROSS an arm it skips, such as a dead-end
+             * spur peeled out of the block graph (WP-O1). The lookup above cannot find it, so it
+             * got no crossing, and where it was the only corner of its block at the junction
+             * that block was an island (Sior, Koruapis). It takes its place in the ring by its
+             * angle round the junction, the order the arms are in.
+             */
+            var armAngles = new List<float>(n);
+            foreach (var arm in arms) armAngles.Add(arm.GetAngleSP(sp));
+            corners = WithFiledCorners(corners, junctions, armAngles, sp.Pos, v2Cluster);
+
             foreach (var (njA, njB) in CrossingsAround(corners))
             {
                 crossingLaneCount += _createBidirectionalLanes(
@@ -576,7 +783,7 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
 
         Trace(_dc, $"NavMap cluster {clusterDesc.Name}: " +
               $"{dictJunctions.Count} car junctions, {carLaneCount} car lanes, {skippedStrokes}/{strokes.Count} strokes skipped, " +
-              $"{sidewalkJunctions.Count} sidewalk junctions, {pedestrianLaneCount} sidewalk lanes, {crossingLaneCount} crossing lanes");
+              $"{sidewalkJunctions.Count} sidewalk junctions, {pedestrianLaneCount} sidewalk lanes, {vergeLaneCount} verge lanes, {crossingLaneCount} crossing lanes");
 
         // Connectivity check: how many junctions are reachable from junction 0?
         if (ncc.Junctions.Count > 0)

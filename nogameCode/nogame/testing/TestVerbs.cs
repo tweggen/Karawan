@@ -322,6 +322,44 @@ public static class TestVerbs
     /** Feet this far below the floor count as sunk (metres). */
     public const float SunkBelow = 0.3f;
 
+    /**
+     * KAR-580: how far from a pedestrian lane's centre line a walker on it may be - the widest
+     * NPC pavement offset (NpcWalkStyle) and a margin.
+     */
+    public const float LaneReach = NpcWalkStyle.MaxSidewalkOffset + 0.5f;
+
+
+    /**
+     * KAR-580: the floor of a walker's feet from the pedestrian lanes around them - the LOWEST
+     * walking height, at the point beside the feet, of any lane whose centre line is within
+     * <paramref name="reach"/> of them in plan; null when none is. A walker keeps up to 2 m in
+     * from the kerb, so near a block corner it can be nearer the other edge's lane than its own.
+     * Where the two edges climb differently that other lane is higher: NPCs walking the start
+     * triangle's sloped pavement at their own lane's height read 0.28-0.47 m "sunk" against the
+     * flat lane beside it, while the built surface was 0.06-0.21 m above them. Sunk means below
+     * every lane the walker could be on.
+     */
+    public static float? LowestLaneFloor(IEnumerable<builtin.modules.satnav.desc.NavLane> lanes, Vector3 feet, float reach)
+    {
+        float? lowest = null;
+        var p = new Vector2(feet.X, feet.Z);
+        foreach (var lane in lanes)
+        {
+            if (lane?.Start == null || lane.End == null) continue;
+            if (!lane.AllowedTypes.HasFlag(engine.navigation.TransportationType.Pedestrian)) continue;
+            var a = new Vector2(lane.Start.Position.X, lane.Start.Position.Z);
+            var ab = new Vector2(lane.End.Position.X, lane.End.Position.Z) - a;
+            float l2 = Vector2.Dot(ab, ab);
+            float t = l2 > 1e-6f ? Math.Clamp(Vector2.Dot(p - a, ab) / l2, 0f, 1f) : 0f;
+            if (Vector2.Distance(p, a + ab * t) > reach) continue;
+            float y = builtin.modules.satnav.desc.NavJunction.WalkingHeightOf(
+                float.Lerp(lane.Start.GroundHeight, lane.End.GroundHeight, t));
+            if (lowest == null || y < lowest) lowest = y;
+        }
+        return lowest;
+    }
+
+
     /** The code FeetMeasured carries: offsets are feet minus floor (negative: below). */
     public static string FeetCode(IReadOnlyCollection<float> offsets)
     {

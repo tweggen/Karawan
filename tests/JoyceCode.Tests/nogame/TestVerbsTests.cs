@@ -208,4 +208,36 @@ public class TestVerbsTests
         Assert.Equal("4 sunk 2 worst -1.18", TestVerbs.FeetCode(new[] { 0f, -0.29f, -0.45f, -1.18f }));
         Assert.Equal("0 sunk 0 worst 0.00", TestVerbs.FeetCode(System.Array.Empty<float>()));
     }
+
+
+    [Fact]
+    public void LowestLaneFloor_IsBelowEveryLaneTheWalkerCouldBeOn()
+    {
+        /*
+         * KAR-580: a block corner where a sloped pavement edge meets a flat one. A walker 1.5 m in
+         * from the kerb near the corner is nearer the flat edge, but walks the sloped one.
+         */
+        var corner = global::builtin.modules.satnav.desc.NavJunction.At(new Vector3(0, 0, 0), 32f);
+        var flatEnd = global::builtin.modules.satnav.desc.NavJunction.At(new Vector3(30, 0, 0), 32f);
+        var lowEnd = global::builtin.modules.satnav.desc.NavJunction.At(new Vector3(0, 0, -40), 28f);
+        var flat = new global::builtin.modules.satnav.desc.NavLane { Start = corner, End = flatEnd };
+        var sloped = new global::builtin.modules.satnav.desc.NavLane { Start = corner, End = lowEnd };
+
+        var feet = new Vector3(1.5f, 0f, -2f);
+        float? floor = TestVerbs.LowestLaneFloor(new[] { flat, sloped }, feet, TestVerbs.LaneReach);
+        Assert.NotNull(floor);
+        Assert.Equal(global::builtin.modules.satnav.desc.NavJunction.WalkingHeightOf(32f - 2f * 0.1f), floor.Value, 3);
+
+        // Out of reach of both: nothing.
+        Assert.Null(TestVerbs.LowestLaneFloor(new[] { flat, sloped }, new Vector3(10, 0, -20), TestVerbs.LaneReach));
+
+        // A car lane is no floor for a walker.
+        var car = new global::builtin.modules.satnav.desc.NavLane
+        {
+            Start = corner, End = lowEnd,
+            AllowedTypes = new global::engine.navigation.TransportationTypeFlags(global::engine.navigation.TransportationType.Car)
+        };
+        Assert.Equal(global::builtin.modules.satnav.desc.NavJunction.WalkingHeightOf(32f),
+            TestVerbs.LowestLaneFloor(new[] { flat, car }, feet, TestVerbs.LaneReach).Value, 3);
+    }
 }

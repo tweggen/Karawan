@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -71,14 +72,25 @@ public class PedestrianNetworkConnectivityTests
 
 
     /**
-     * The shipped start city is one walking network, and the start area reaches all of it.
-     * Before: 290 pavement junctions in two pieces, 284 and the 6 of the start triangle.
+     * Every shipped city tested is one walking network, followed over directed lanes from the
+     * pavement junction nearest its centre. One city per cause there was:
+     * Yelukhdidru - an edge block whose crossings ran to missing corners (KAR-574: 6 of 290);
+     * Sior - a block whose only corner at a junction is mitred across a spur (KAR-580);
+     * Yikhree - a block reached by roads through open land, with no pavement (KAR-580);
+     * Lueesosrurre - a loop of streets reached by one road with no pavement (KAR-580);
+     * Tayel - blocks beside ramp feet, reached by roads with no pavement (KAR-580).
+     * All 70 shipped cities measured: 15 split on master after KAR-574, none now.
      */
-    [Fact]
-    public void TheShippedStartCityIsOneWalkingNetwork()
+    [Theory]
+    [InlineData("Yelukhdidru")]
+    [InlineData("Sior")]
+    [InlineData("Yikhree")]
+    [InlineData("Lueesosrurre")]
+    [InlineData("Tayel")]
+    public void AShippedCityIsOneWalkingNetwork(string name)
     {
         new GenerateClustersOperator("mydear")._generateClusterList(null, out var clusters);
-        var cd = clusters.Single(x => x.Name == "Yelukhdidru");
+        var cd = clusters.Single(x => x.Name == name);
         var (store, _) = StreetHarness.GenerateHeavyFirstReporting(cd.IdString, cd.Size,
             sp => ShippedTerrain.HeightAt(cd.Pos.X + sp.Pos.X, cd.Pos.Z + sp.Pos.Y));
         cd.StreetHeightSource = ShippedTerrain.StreetHeightsOf(cd, store);
@@ -93,12 +105,10 @@ public class PedestrianNetworkConnectivityTests
             walkable.Add(l.End);
         }
 
-        var startArea = new Vector2(-340f, -372f);
-        var from = walkable.OrderBy(j => Vector2.Distance(new Vector2(j.Position.X, j.Position.Z), startArea)).First();
-        Assert.True(Vector2.Distance(new Vector2(from.Position.X, from.Position.Z), startArea) < 10f,
-            $"no pavement junction at the start area; nearest is {from.Position}");
+        var centre = new Vector2(cd.Pos.X, cd.Pos.Z);
+        if (name == "Yelukhdidru") centre = new Vector2(-340f, -372f);   // where the player starts
+        var from = walkable.OrderBy(j => Vector2.Distance(new Vector2(j.Position.X, j.Position.Z), centre)).First();
 
-        // Lanes are directed: follow them as a walker's route would.
         var reached = new HashSet<NavJunction> { from };
         var todo = new Queue<NavJunction>();
         todo.Enqueue(from);
@@ -111,7 +121,31 @@ public class PedestrianNetworkConnectivityTests
             }
         }
 
+        Assert.True(walkable.Count > 100, $"{name}: only {walkable.Count} pavement junctions");
         Assert.Equal(walkable.Count, reached.Count);
-        Assert.True(walkable.Count >= 280, $"only {walkable.Count} pavement junctions");
+    }
+
+
+    [Fact]
+    public void AFiledCornerTakesItsPlaceInTheRing()
+    {
+        /*
+         * Four arms at 0, 90, 180 and 270 degrees; corner i between arms i-1 and i. The corner
+         * between arms 0 and 1 is missing from the ring and filed as an extra mitre at 45 deg.
+         */
+        var angles = new[] { 0f, MathF.PI / 2, MathF.PI, -MathF.PI / 2 };
+        var c0 = NavJunction.At(new Vector3(5, 0, -5), 0f);    // between 270 and 0
+        var c2 = NavJunction.At(new Vector3(-5, 0, 5), 0f);    // between 90 and 180
+        var c3 = NavJunction.At(new Vector3(-5, 0, -5), 0f);   // between 180 and 270
+        var mitre = NavJunction.At(new Vector3(5, 0, 5), 0f);  // between 0 and 90
+        var ring = new List<NavJunction> { c0, null, c2, c3 };
+
+        var result = GenerateNavMapOperator.WithFiledCorners(ring, new[] { c0, c2, c3, mitre },
+            angles, Vector2.Zero, Vector2.Zero);
+        Assert.Equal(new[] { c0, mitre, c2, c3 }, result);
+
+        // Nothing extra filed: the very same ring.
+        Assert.Same(ring, GenerateNavMapOperator.WithFiledCorners(ring, new[] { c0, c2, c3 },
+            angles, Vector2.Zero, Vector2.Zero));
     }
 }
