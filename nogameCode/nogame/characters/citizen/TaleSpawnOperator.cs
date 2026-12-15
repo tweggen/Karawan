@@ -524,6 +524,18 @@ public class TaleSpawnOperator : ISpawnOperator
                         Trace(_dc, $"NPC {npcId} put on the pavement at {onPavement.Value} (was {spawnPosition}).");
                         spawnPosition = onPavement.Value;
                     }
+                    else if (!roadPos.HasValue
+                             && schedule.NearerTransitEntry(gameTime, spatialModel) is { } entry)
+                    {
+                        /*
+                         * KAR-578: no road path and no pavement within the cursor's reach - the
+                         * chord ran over ground with no pedestrian lane (measured: 70-280 m from
+                         * the nearest one) and left the NPC standing 4.7-15 m above the floor.
+                         * The nearer end's entry is a place someone can stand.
+                         */
+                        Trace(_dc, $"NPC {npcId} has no road path nor pavement near {spawnPosition}: at the nearer end's entry {entry}.");
+                        spawnPosition = entry;
+                    }
                 }
                 else if (schedule.IsInTransit)
                 {
