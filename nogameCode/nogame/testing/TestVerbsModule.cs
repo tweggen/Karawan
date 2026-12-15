@@ -1204,8 +1204,9 @@ public class TestVerbsModule : AModule
             if (!t.IsVisible) continue;   // indoors: hidden on purpose
             var feet = t.Matrix.Translation;
             /*
-             * The floor: the walking height of the nearest pedestrian lane where there is one -
-             * the same source every routed walk takes its heights from - else the built surface
+             * The floor: the walking height of the lowest pedestrian lane within reach (KAR-580),
+             * else of the nearest one - the same source every routed walk takes its heights
+             * from - else the built surface
              * under the NPC (a ray from above that starts inside a building is no floor: hits at
              * its very start are ignored), else the terrain.
              */
@@ -1214,8 +1215,24 @@ public class TestVerbsModule : AModule
                 ?.TryCreateCursor(feet, engine.navigation.TransportationType.Pedestrian);
             if (cursorTask is { IsCompletedSuccessfully: true } && cursorTask.Result is { } cur && !cur.IsNil() && cur.Lane != null)
             {
-                var w = builtin.modules.satnav.PedestrianRoute.EndWaypointFor(cur.Lane, feet);
-                if (Vector2.Distance(new(w.X, w.Z), new(feet.X, feet.Z)) < 1e-3f) laneFloor = w.Y;
+                /*
+                 * KAR-580: the lowest of the lanes the NPC may be walking, not just the nearest
+                 * - near a corner the nearest can be the other edge's (TestVerbs.LowestLaneFloor).
+                 */
+                var near = new List<builtin.modules.satnav.desc.NavLane>();
+                /*
+                 * A wide query and the plan filter in LowestLaneFloor: GetLanesNear's box is cut
+                 * at the cluster's mid height (its TXWTODO), so a box as small as the reach
+                 * misses every lane more than that above or below it.
+                 */
+                cur.Cluster?.Content?.GetLanesNear(feet, 50f, near);
+                near.Add(cur.Lane);
+                laneFloor = TestVerbs.LowestLaneFloor(near, feet, TestVerbs.LaneReach);
+                if (laneFloor == null)
+                {
+                    var w = builtin.modules.satnav.PedestrianRoute.EndWaypointFor(cur.Lane, feet);
+                    if (Vector2.Distance(new(w.X, w.Z), new(feet.X, feet.Z)) < 1e-3f) laneFloor = w.Y;
+                }
             }
             float? surface = null;
             {

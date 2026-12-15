@@ -74,10 +74,15 @@ public class CrossingAtARampFootTests
         // KAR-574 then raised them from 2 / 6 / 8 / 37: a crossing whose flanking corner is
         // missing (no block on that side) runs to the next corner there is instead of being
         // dropped, and some of those corners are a foot's.
+        //
+        // KAR-580 took Yelukhdidru/3000 from 38 to 37: a block corner mitred across a skipped
+        // arm now takes its place in the junction's ring, so a crossing that ran between two
+        // section corners now runs to that mitre corner instead - and only crossings between
+        // two section corners are counted here.
         new object[] { "Yelukhdidru", 800f,     12,       4 },
         new object[] { "seed000",     1500f,     8,       7 },
         new object[] { "seed017",     2400f,     8,       8 },
-        new object[] { "Yelukhdidru", 3000f,    47,      38 },
+        new object[] { "Yelukhdidru", 3000f,    47,      37 },
     };
 
 
@@ -419,15 +424,25 @@ public class CrossingAtARampFootTests
      * edge - the crossing runs on to the next corner there is instead of being dropped, so an
      * edge block is no longer an island. Where every corner exists the crossings are the old
      * ones, which is why the small cities did not move.
+     *
+     * KAR-580 lowered 690 / 1982 / 3982 to the counts below without removing a crossing: a block
+     * corner mitred across a skipped arm (a peeled spur) now takes its place in the junction's
+     * ring, so where one stands the crossing between the two section corners either side of it
+     * becomes two crossings through it - and this counts only crossings between two section
+     * corners.
+     *
+     * KAR-580's verge lanes then raised 0 / 44 / 684 to 18 / 56 / 696: a road with no block on
+     * either side now has a walking lane along each kerb line, whose corners are section
+     * corners, so a crossing reaches them. (seed011@500 has no block at all.)
      */
     [Theory]
     [InlineData("seed000", 500f, 8)]
-    [InlineData("seed011", 500f, 0)]
+    [InlineData("seed011", 500f, 18)]
     [InlineData("Yelukhdidru", 400f, 0)]
-    [InlineData("Yelukhdidru", 800f, 44)]
-    [InlineData("seed000", 1500f, 690)]
-    [InlineData("seed017", 2400f, 1982)]
-    [InlineData("Yelukhdidru", 3000f, 3982)]
+    [InlineData("Yelukhdidru", 800f, 56)]
+    [InlineData("seed000", 1500f, 696)]
+    [InlineData("seed017", 2400f, 1978)]
+    [InlineData("Yelukhdidru", 3000f, 3954)]
     public void AFlagOffCityGetsTheseCrossingLanes(
         string idString, float size, int expectedCrossingLanes)
     {

@@ -30,6 +30,13 @@ public class NavJunction
      */
     public float GroundHeight;
 
+    /**
+     * KAR-580: a corner on the verge of a road with no pavement - somewhere to walk past, not
+     * a pavement to stand on (no block floor is drawn under it). Places to stand are taken
+     * from the other corners (SpatialModel).
+     */
+    public bool OnVerge;
+
     public List<NavLane> StartingLanes;
     public List<NavLane> EndingLanes;
 
@@ -76,9 +83,16 @@ public class NavJunction
      * zero while looking perfectly right, and would drop every NPC walking over one to
      * 2.15 m above sea level.
      */
-    public static NavJunction Between(NavJunction njA, NavJunction njB, float t) => At(
-        Vector3.Lerp(njA.Position, njB.Position, t),
-        float.Lerp(njA.GroundHeight, njB.GroundHeight, t));
+    public static NavJunction Between(NavJunction njA, NavJunction njB, float t)
+    {
+        var nj = At(
+            Vector3.Lerp(njA.Position, njB.Position, t),
+            float.Lerp(njA.GroundHeight, njB.GroundHeight, t));
+
+        // KAR-580: a point part way along a lane on a road's verge is on the verge too.
+        nj.OnVerge = njA.OnVerge || njB.OnVerge;
+        return nj;
+    }
 
 
     /**
