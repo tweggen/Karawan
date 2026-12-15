@@ -151,4 +151,35 @@ public static class PedestrianRoute
                 float.Lerp(lane.Start.GroundHeight, lane.End.GroundHeight, t))
         };
     }
+
+
+    /**
+     * KAR-574: where the walker first joins the network, or null when it need not walk there.
+     *
+     * A route is the walker's own position, then the far end of each lane the A* found. The
+     * A* starts at the junction of the cursor's lane nearest the walker, so that junction is
+     * the start of the first lane and never a waypoint: the walker went straight from where
+     * it stood to the far end of the first lane. Along its own lane (the first lane is that
+     * lane, either way round) that is the same walk. Where the path turns at the junction it
+     * is not - it cuts the corner, at a height blended between the walker's lane and the far
+     * end, through whatever stands in the angle. Measured on the start triangle of
+     * Yelukhdidru once its crossings existed: walkers cut from inside the triangle's pavement
+     * straight to the next block's corner, up to 0.95 m below the junction they crossed.
+     *
+     * The waypoint is the junction at its walking height, stepped onto the pavement of the
+     * walker's lane as WaypointAt steps onto a lane end.
+     */
+    public static Vector3? JoinWaypointFor(NavLane cursorLane, NavJunction cursorJunction, NavLane firstLane,
+        float sidewalkOffset)
+    {
+        if (null == cursorLane || null == cursorJunction || null == firstLane) return null;
+        if (firstLane.Start != cursorJunction) return null;
+
+        bool alongItsLane = (firstLane.Start == cursorLane.Start && firstLane.End == cursorLane.End)
+                            || (firstLane.Start == cursorLane.End && firstLane.End == cursorLane.Start);
+        if (alongItsLane) return null;
+
+        return cursorJunction.Position with { Y = cursorJunction.WalkingHeight }
+               + cursorLane.KerbSide * sidewalkOffset;
+    }
 }
