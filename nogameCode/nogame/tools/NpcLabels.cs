@@ -25,6 +25,8 @@ public sealed class NpcLabels
     public float MaxDistance { get; init; } = 40f;
     public uint FontSize { get; init; } = 12;
     public Vector2 Size { get; init; } = new(200f, 30f);
+    /** KAR-590: the label's background (ARGB); transparent by default. A gauge's empty part shows on it. */
+    public uint FillColor { get; init; } = 0x00000000;
 
     private sealed class Label
     {
@@ -98,6 +100,30 @@ public sealed class NpcLabels
     }
 
 
+    /**
+     * KAR-590: a gauge behind the label's text (OSDText.GaugeValue, 0..4095 of its width, in
+     * <paramref name="color"/>), as the speed display has one. Call after Sync; harmless for an
+     * id with no label.
+     */
+    public void SetGauge(int npcId, ushort value, uint color)
+    {
+        if (!_labels.TryGetValue(npcId, out var label) || !label.ELabel.IsAlive) return;
+        ref var osd = ref label.ELabel.Get<OSDText>();
+        osd.GaugeValue = value;
+        osd.GaugeColor = color;
+    }
+
+
+    /** The label entity over <paramref name="npcId"/>, if it has one (tests read what it shows). */
+    public bool TryGetLabel(int npcId, out Entity eLabel)
+    {
+        eLabel = default;
+        if (!_labels.TryGetValue(npcId, out var label) || !label.ELabel.IsAlive) return false;
+        eLabel = label.ELabel;
+        return true;
+    }
+
+
     public void Clear()
     {
         foreach (var label in _labels.Values) _delete(label);
@@ -111,7 +137,7 @@ public sealed class NpcLabels
         eLabel.Set(new OSDText(
             new Vector2(-Size.X / 2f, 0f), Size,
             text, FontSize, color,
-            0x00000000, global::engine.draw.HAlign.Center) { MaxDistance = MaxDistance, CameraMask = 1 });
+            FillColor, global::engine.draw.HAlign.Center) { MaxDistance = MaxDistance, CameraMask = 1 });
         I.Get<HierarchyApi>().SetParent(eLabel, eNpc);
         I.Get<TransformApi>().SetTransforms(eLabel, true, 0x00000001, Quaternion.Identity, Offset);
         return eLabel;

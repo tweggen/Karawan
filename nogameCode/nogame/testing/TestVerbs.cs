@@ -39,7 +39,8 @@ public static class TestVerbs
 
     /**
      * KAR-541 (S4b): walk the player up to an NPC, facing it, within punching reach; a fighting
-     * role's fear is pinned (storylets raise it before the player arrives). Reports Approached.
+     * role's fear is pinned (storylets raise it before the player arrives), and (KAR-590) its TALE
+     * health set to full, so its fight health starts at exactly the style's. Reports Approached.
      */
     public const string Approach = "test.tale.approach";
     public const string Approached = "test.tale.approached";
@@ -52,6 +53,13 @@ public static class TestVerbs
     public const string PoliceMakeSelector = "police:make";
     /** Far enough that the player's punch reaches the approached officer only; well inside police backup range (40 m). */
     public const float DeputyMinDistance = 3f, DeputyMaxDistance = 30f;
+    /**
+     * KAR-590: what the fight HUD shows over the NPC approached last (or "npc:&lt;id&gt;"). Reports
+     * HudIs "&lt;npc&gt;|&lt;label text&gt;|&lt;fight health&gt;/&lt;max&gt;|&lt;gauge&gt;|you &lt;player gauge&gt;", or
+     * "&lt;npc&gt;|none|you &lt;player gauge&gt;" with no label; the player's gauge is "none" while its bar is hidden.
+     */
+    public const string Hud = "test.fight.hud";
+    public const string HudIs = "test.fight.hudIs";
     /**
      * KAR-541 (S4b T2): give the nearest ready NPC of a fighting role a grudge - trust 0, hit_me,
      * fear pinned - and bring the player within its reach. Made-up state, like Need; the

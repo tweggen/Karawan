@@ -227,6 +227,14 @@ whenever the current one gives up, and at a fixed re-think interval (0.5 s).
 
 ### 3.6 Vitality on screen (`nogame.modules.fight.FightHudModule`)
 
+> **Built (KAR-590, 2026-12-16):**
+> - The label over each fighter shows its full generated name, with its fight health as a red
+>   gauge behind it.
+> - The player's bar sits under the health number, green, labelled "You".
+> - Both stay 3 s after the fight.
+> - The arithmetic is pure, in `FightHudRules`.
+> - Game scripts read the bars with `test.fight.hud`.
+
 - **Above each NPC in a fight with the player** (the instigator and any backups): its name and a
   health bar on a child label entity with an `OSDText`. The bar is a gauge: `OSDText.GaugeValue`
   and `GaugeColor`, which the speed display already uses. This is the pattern `TaleOverlayModule`
