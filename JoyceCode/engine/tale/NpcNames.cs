@@ -12,8 +12,49 @@ namespace engine.tale;
 /// </summary>
 public static class NpcLooks
 {
-    /// <summary>The pool when a role names none. Every file carries a man_/woman_ prefix.</summary>
+    /// <summary>
+    /// The police uniforms. Only a role that lists them wears them - the Police Officer
+    /// (<c>authority</c> in nogame.roles.json); KAR-583: a hustler in uniform that fought back read
+    /// as an officer that ran away.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PoliceModels = new[]
+    {
+        "man_police_Rig.fbx",
+        "woman_police_Rig.fbx"
+    };
+
+
+    /// <summary>Is <paramref name="modelFile"/> a police uniform?</summary>
+    public static bool IsPoliceUniform(string modelFile)
+    {
+        foreach (var m in PoliceModels) if (m == modelFile) return true;
+        return false;
+    }
+
+
+    /// <summary>The pool when a role names none: no police uniform. Every file carries a man_/woman_ prefix.</summary>
     public static readonly IReadOnlyList<string> DefaultModels = new[]
+    {
+        "man_business_Rig.fbx",
+        "man_casual_Rig.fbx",
+        "man_coat_winter_Rig.fbx",
+        "man_scientist_Rig.fbx",
+        "woman_actionhero_Rig.fbx",
+        "woman_carpenter_Rig.fbx",
+        "woman_doctor_Rig.fbx",
+        "woman_large_Rig.fbx",
+        "woman_mechanic_Rig.fbx",
+        "woman_race_car_driver_Rig.fbx"
+    };
+
+
+    /*
+     * The pool the default draw has always been made over, police uniforms included (KAR-583). The
+     * draw stays the same so that every NPC who did not draw a uniform keeps its look; one who did is
+     * given a model of the same sex from DefaultModels instead, chosen by the rest of that same draw,
+     * so its first name (which follows the sex, NpcNames.Of) stays the same as well.
+     */
+    private static readonly IReadOnlyList<string> _drawnOver = new[]
     {
         "man_business_Rig.fbx",
         "man_casual_Rig.fbx",
@@ -35,7 +76,17 @@ public static class NpcLooks
     {
         // The same draw CharacterModelDescriptionFactory always made, so existing NPCs keep their look.
         if (pool is { Count: > 0 }) return pool[Math.Min((int)(rnd.GetFloat() * pool.Count), pool.Count - 1)];
-        return DefaultModels[Math.Min((int)(rnd.GetFloat() * DefaultModels.Count), DefaultModels.Count - 1)];
+
+        float f = rnd.GetFloat() * _drawnOver.Count;
+        int i = Math.Min((int)f, _drawnOver.Count - 1);
+        string drawn = _drawnOver[i];
+        if (!IsPoliceUniform(drawn)) return drawn;
+
+        bool male = IsMale(drawn);
+        var sameSex = new List<string>();
+        foreach (var m in DefaultModels) if (IsMale(m) == male) sameSex.Add(m);
+        float rest = Math.Clamp(f - i, 0f, 1f);
+        return sameSex[Math.Min((int)(rest * sameSex.Count), sameSex.Count - 1)];
     }
 
 
