@@ -60,9 +60,7 @@ public class HooksAndRumoursTests
             var old = RandomSource.Mixed(key);
             string expected = pool[(int)(old.GetFloat() * pool.Count)];
             Assert.Equal(expected, NpcLooks.ModelFile(RandomSource.Mixed(key), pool));
-            var oldDefault = RandomSource.Mixed(key);
-            Assert.Equal(NpcLooks.DefaultModels[(int)(oldDefault.GetFloat() * NpcLooks.DefaultModels.Count)],
-                NpcLooks.ModelFile(RandomSource.Mixed(key), null));
+            // The default pool's draw: see NpcUniformTests (KAR-583) - unchanged unless it was a uniform.
         }
     }
 
