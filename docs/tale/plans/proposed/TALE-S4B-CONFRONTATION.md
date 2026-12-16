@@ -231,6 +231,11 @@ A player who runs round a corner gets away - a fair outcome for a straight-line 
   (0.40, 0.65) and flees at the second; one that the player's first punch started (T1, fear
   already 0.40) flees at the next one. Part 2 of the CI script (T2) asserts exactly two.
 
+  > **Superseded (KAR-587, 2026-12-16):** fear no longer ends a fight once it started. Each landed
+  > punch costs the attacker 100 of its 500 fight health; at 0 it goes down for 6 s, gets up and
+  > resumes its routine (`lost_to_player`). Only a backup with no fight style of its own still flees
+  > for fear. See [TALE-FIGHT-STRATEGIES.md](TALE-FIGHT-STRATEGIES.md) §3.2-§3.3.
+
 ### 2.5 When the player loses
 
 At health 0 the player is **knocked out** (§5 D1, recommended): the screen fades for 3 s

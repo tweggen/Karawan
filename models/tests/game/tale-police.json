@@ -1,6 +1,6 @@
 {
   "name": "tale-police",
-  "description": "KAR-585 (owner D1, D2): the player punches a police officer; it hits back, takes two of the player's punches without running away (any brawler breaks off for fear at the second), and only breaks off when the player boards the ship (headless, tests/run-game-script.sh)",
+  "description": "KAR-585 (owner D1, D2): the player punches a police officer; it hits back, takes two of the player's punches without running away (before KAR-587 any brawler broke off for fear at the second), and only breaks off when the player boards the ship (headless, tests/run-game-script.sh)",
   "globalTimeout": 240,
   "steps": [
     {
@@ -100,7 +100,7 @@
         "type": "tale.confront.hit"
       },
       "timeout": 5,
-      "comment": "two: its fear is far above the ceiling now - a brawler would flee here"
+      "comment": "two: its fear is far above the ceiling now - before KAR-587 a brawler fled here"
     },
     {
       "expect": {

@@ -79,6 +79,8 @@ lane_b() {
     run tale-sides             tests/game/tale-sides.json
     # S5-e3: the player teaches a named member of the rival a lesson.
     run tale-sides-fight       tests/game/tale-sides-fight.json
+    # KAR-587: five punches put a fighter down; it gets up and resumes its routine.
+    run tale-fight-down        tests/game/tale-fight-down.json
 }
 
 rm -f "$LOG_DIR/.failed"

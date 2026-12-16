@@ -887,11 +887,11 @@ public class TestVerbsModule : AModule
 
     /**
      * KAR-585: a fighter the fight scripts can rely on - one that fights (its fight style: group type,
-     * then role) and breaks off on fear as S4b's scripts expect. Police fight on (owner D2); scripts
-     * that want police name them (tale-police).
+     * then role) and whose fear stops it from starting one, as S4b's scripts expect (_pinFear). Police
+     * start whatever their fear (owner D2); scripts that want police name them (tale-police).
      */
     private static bool _brawler(NpcSchedule npc) =>
-        I.Get<TaleManager>().FightStyleOf(npc) is { FleesOnFear: true };
+        I.Get<TaleManager>().FightStyleOf(npc) is { StartsDespiteFear: false };
 
 
     /** KAR-563: an NPC ready to talk, matching the selector (peaceful if asked), whose script has the node; -1 if none. */

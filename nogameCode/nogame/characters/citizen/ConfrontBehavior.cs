@@ -26,7 +26,7 @@ public class ConfrontBehavior : ABehavior
 
     private static readonly string[] _noticeLines = { "You again.", "Big mistake.", "Remember me?", "That's him." };
 
-    private readonly ConfrontStrategyPart _part;
+    private readonly FightStrategy _fight;
     private readonly int _npcId;
     private readonly CharacterModelDescription _cmd;
 
@@ -52,9 +52,9 @@ public class ConfrontBehavior : ABehavior
     private readonly Action<engine.news.Event> _onPunch;
 
 
-    public ConfrontBehavior(ConfrontStrategyPart part, int npcId, CharacterModelDescription cmd)
+    public ConfrontBehavior(FightStrategy fight, int npcId, CharacterModelDescription cmd)
     {
-        _part = part;
+        _fight = fight;
         _npcId = npcId;
         _cmd = cmd;
         _onPunch = _onPlayerPunch;
@@ -72,12 +72,13 @@ public class ConfrontBehavior : ABehavior
      * B-c (plan §2.4): the player's punch, judged by a logical test - the attacker within reach
      * and in front of the player - and nothing else: router Hits from the player are ignored in a
      * fight (TaleEntityStrategy._onHitEvent), so one punch counts once. A landed punch is
-     * self-defence (defend_self: fear +0.25, no new grudge); the attacker staggers, and flees on
-     * the next frame if its fear is now above the ceiling.
+     * self-defence (defend_self: fear +0.25, no new grudge) and costs the attacker fight health
+     * (KAR-587); it staggers, or goes down at 0. Only an NPC with no fight style (a backup of any
+     * role) still flees once its fear is above the ceiling.
      */
     private void _onPlayerPunch(engine.news.Event ev)
     {
-        if (_part.EndReason != null || !_placed) return;
+        if (_fight.EndReason != null || !_placed) return;
         if (!int.TryParse(ev.Code, out int punch) || punch == _lastPunch) return;
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
         if (gameState == null || gameState.PlayerEntity != 1) return;
@@ -95,6 +96,8 @@ public class ConfrontBehavior : ABehavior
         _lastPunch = punch;
         ConfrontEvents.Push(ConfrontEvents.Hit, $"{_npcId}:{punch}");
         nogame.modules.tale.PlayerActionReporter.Report(_npcId, engine.tale.PlayerAction.DefendSelf, _position);
+        // KAR-587: the punch costs fight health; at 0 the NPC goes down (FightStrategy's next part).
+        if (_fight.TakePunch()) return;
 
         _strikeT = -1f;                       // a strike in progress is broken off
         _clip = null;
@@ -140,7 +143,7 @@ public class ConfrontBehavior : ABehavior
 
     public override void Behave(in Entity entity, float dt)
     {
-        if (!entity.IsAlive || _part.EndReason != null) return;
+        if (!entity.IsAlive || _fight.EndReason != null) return;
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
         if (gameState == null) return;
 
@@ -157,17 +160,18 @@ public class ConfrontBehavior : ABehavior
         float distance = toPlayer.Length();
         _elapsed += dt;
         _sinceStrike += dt;
-        if (nogame.modules.fight.KnockoutModule.IsKnockedOut) { _part.BreakOff(ConfrontEvents.ReasonKnockout); return; }
-        if (gameState.PlayerEntity == 0) { _part.BreakOff(ConfrontEvents.ReasonShip); return; }
-        if (distance > ConfrontationRules.BreakOffDistance) { _part.BreakOff(ConfrontEvents.ReasonDistance); return; }
+        if (nogame.modules.fight.KnockoutModule.IsKnockedOut) { _fight.BreakOff(ConfrontEvents.ReasonKnockout); return; }
+        if (gameState.PlayerEntity == 0) { _fight.BreakOff(ConfrontEvents.ReasonShip); return; }
+        if (distance > ConfrontationRules.BreakOffDistance) { _fight.BreakOff(ConfrontEvents.ReasonDistance); return; }
         // Thirty seconds without a strike (B-b: counted from the last one - ten strikes take ~22 s).
-        if (_sinceStrike > ConfrontationRules.TimeoutSeconds) { _part.BreakOff(ConfrontEvents.ReasonTimeout); return; }
-        // KAR-585: only a style that flees on fear breaks off for it - police fight on (owner D2).
+        if (_sinceStrike > ConfrontationRules.TimeoutSeconds) { _fight.BreakOff(ConfrontEvents.ReasonTimeout); return; }
+        // KAR-585/587: only an NPC whose style flees on fear breaks off for it - since KAR-587 no style
+        // does; a backup with no style of its own still does (S4b's rule).
         var tm = I.Get<TaleManager>();
         var self = tm.GetSchedule(_npcId);
         if (ConfrontationRules.BreaksOffInFear(self, tm.FightStyleOf(self)))
         {
-            _part.BreakOff(ConfrontEvents.ReasonFled);
+            _fight.BreakOff(ConfrontEvents.ReasonFled);
             return;
         }
 
@@ -203,7 +207,7 @@ public class ConfrontBehavior : ABehavior
                 if (_sight.BlockedFor >= 1f)
                 {
                     Trace(engine.Dc.TaleEntity, $"NPC {_npcId} loses sight of the player {distance:F1} m away: {_sight.Blocker}.");
-                    _part.BreakOff(ConfrontEvents.ReasonBlocked);
+                    _fight.BreakOff(ConfrontEvents.ReasonBlocked);
                     return;
                 }
             }
@@ -220,7 +224,7 @@ public class ConfrontBehavior : ABehavior
             if (PlayerApproach.IsLedge(_floor, nextFloor))
             {
                 Trace(engine.Dc.TaleEntity, $"NPC {_npcId} approach stops at a ledge {distance:F1} m from the player: floor {_floor:F1} -> {nextFloor:F1} at {next}.");
-                _part.BreakOff(ConfrontEvents.ReasonBlocked);
+                _fight.BreakOff(ConfrontEvents.ReasonBlocked);
                 return;
             }
             next.Y = nextFloor;
