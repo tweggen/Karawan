@@ -72,6 +72,7 @@ public class TestVerbsModule : AModule
         _on(Need, _onNeed);
         _on(Pair, _ => _onPair());
         _on(Approach, _onApproach);
+        _on(Hud, _onHud);
         _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
@@ -751,7 +752,12 @@ public class TestVerbsModule : AModule
             p.Npc.Role = FightStyles.PoliceRole;
             d.Role = FightStyles.PoliceRole;
         }
-        if (I.Get<TaleManager>().FightStyleOf(p.Npc) != null) _pinFear(p.Npc);
+        if (I.Get<TaleManager>().FightStyleOf(p.Npc) != null)
+        {
+            _pinFear(p.Npc);
+            // KAR-590: full TALE health, so its fight health starts at the style's 500 exactly (FightHealthRules).
+            p.Npc.Properties["health"] = 1f;
+        }
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = _approachDirection(at, player, PunchReach, p.E);
         _approached = p.E;
@@ -773,6 +779,26 @@ public class TestVerbsModule : AModule
             if (d >= DeputyMinDistance && d < bestD) { bestD = d; best = id; }
         }
         return best;
+    }
+
+
+    /** KAR-590: report what the fight HUD shows over an NPC (TestVerbs.Hud). */
+    private void _onHud(string code)
+    {
+        int npcId = -1;
+        if (code != null && code.StartsWith("npc:")) int.TryParse(code[4..], out npcId);
+        else if (_approached.IsAlive && _approached.Has<engine.tale.components.TaleNpcId>())
+            npcId = _approached.Get<engine.tale.components.TaleNpcId>().NpcId;
+        var hud = nogame.modules.fight.FightHudModule.Current;
+        if (hud == null)
+        {
+            _fail($"{Hud}: no fight HUD runs");
+            return;
+        }
+        string you = hud.PlayerBarGauge is { } g ? g.ToString() : "none";
+        _push(HudIs, hud.TryRead(npcId, out var text, out var gauge, out var value, out var max)
+            ? $"{npcId}|{text}|{value:F0}/{max:F0}|{gauge}|you {you}"
+            : $"{npcId}|none|you {you}");
     }
 
 

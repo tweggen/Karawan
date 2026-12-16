@@ -135,6 +135,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\RequestMarkerModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\OpportunityProbe.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\KnockoutModule.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FightHudModule.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FightHudRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbsModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleRegistryLoader.cs" />
