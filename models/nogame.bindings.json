@@ -21,7 +21,11 @@
   },
   "run": {
     "description": "Run",
-    "controls": [ "Key:LeftShift", "GamepadButton:LeftShoulder" ]
+    "controls": [ "Key:LeftShift", "GamepadButton:LeftBumper" ]
+  },
+  "attack": {
+    "description": "Attack (punch) on foot",
+    "controls": [ "MouseButton:0", "GamepadButton:RightBumper" ]
   },
   "followquest": {
     "description": "Follow the currently-triggered quest",

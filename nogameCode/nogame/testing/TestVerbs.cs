@@ -89,7 +89,7 @@ public static class TestVerbs
     public const string TrafficStopped = "test.world.trafficStopped";
     /**
      * KAR-541: the player punches - faces the NPC last approached (or "npc:&lt;id&gt;"), presses
-     * &lt;fire&gt; and releases it 0.2 s later (released in the same frame, the punch is lost) - up
+     * the attack action (&lt;attack&gt;, KAR-586) and releases it 0.2 s later (released in the same frame, the punch is lost) - up
      * to PunchTries times, 0.6 s apart, until the NPC reports the hit, as a player tries again.
      * Reports Punched "&lt;hits&gt;" (0 if none landed). A punch at an NPC standing below the
      * walking floor passes over it (KAR-544) - test.tale.approach picks level spots.

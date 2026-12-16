@@ -97,7 +97,8 @@ public class LogicalEventTests
 
     [Theory]
     [InlineData("A", "<jump>")]
-    [InlineData("LeftShoulder", "<run>")]
+    [InlineData("LeftBumper", "<run>")]   // KAR-586: the name SDL emits; "LeftShoulder" never arrived
+    [InlineData("RightBumper", "<attack>")]
     [InlineData("Y", "<interact>")]
     [InlineData("X", "<change>")]
     [InlineData("Start", "<menu>")]

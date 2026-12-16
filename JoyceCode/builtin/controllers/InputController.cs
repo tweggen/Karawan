@@ -552,26 +552,27 @@ public class InputController : engine.AController, engine.IInputPart
     }
 
 
-    private string? _codeToMouseButton(string code)
-    {
-        string? strButton;
-        switch (code)
-        {
-            case "0":
-                strButton = "<fire>";
-                break;
-            case "1":
-                strButton = "rmb";
-                break;
-            case "2":
-                strButton = "mmb";
-                break;
-            default:
-                strButton = null;
-                break;
-        }
+    private string? _codeToMouseButton(string code) => LogicalOfMouseButton(_bindings, code);
 
-        return strButton;
+
+    /**
+     * The logical button a mouse button press emits: the action bound to it in the binding
+     * table ("<attack>" for the left button in the shipped bindings), so a mouse button is a
+     * control like any key or gamepad button (KAR-586). It used to be hard-wired - the left
+     * button was always "<fire>", which no binding could move and no gamepad could reach.
+     * The right and middle buttons keep their old names when nothing is bound to them.
+     */
+    internal static string? LogicalOfMouseButton(BindingTable? table, string code)
+    {
+        if (!int.TryParse(code, out int index)) return null;
+        string? action = table?.ActionOf(Control.MouseButton(index));
+        if (null != action) return $"<{action}>";
+        return index switch
+        {
+            1 => "rmb",
+            2 => "mmb",
+            _ => null
+        };
     }
     
 

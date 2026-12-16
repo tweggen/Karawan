@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using builtin.controllers;
 using builtin.controllers.bindings;
 using engine.inputs;
 using Xunit;
@@ -254,7 +255,8 @@ public class ShippedBindingsTests
     [InlineData("menu", "Start")]
     [InlineData("map", "Back")]
     [InlineData("jump", "A")]
-    [InlineData("run", "LeftShoulder")]
+    [InlineData("run", "LeftBumper")]
+    [InlineData("attack", "RightBumper")]
     [InlineData("cursorup", "DPadUp")]
     [InlineData("cursordown", "DPadDown")]
     [InlineData("cursorleft", "DPadLeft")]
@@ -265,6 +267,54 @@ public class ShippedBindingsTests
         Assert.NotNull(table);
 
         Assert.Equal(action, table!.ActionOf(Control.GamepadButton(button)));
+    }
+
+
+    /**
+     * KAR-586: the on-foot attack is an action like any other - the left mouse button and RB -
+     * instead of a "<fire>" the input controller hard-wired to the left mouse button, which no
+     * binding could move and no gamepad could reach.
+     */
+    [Fact]
+    public void TheAttackIsTheLeftMouseButtonAndTheRightBumper()
+    {
+        var table = _load(out _);
+        Assert.NotNull(table);
+        Assert.Equal("attack", table!.ActionOf(Control.MouseButton(0)));
+        Assert.Equal("attack", table.ActionOf(Control.GamepadButton("RightBumper")));
+        Assert.Equal("<attack>", InputController.LogicalOfMouseButton(table, "0"));
+        // Unbound mouse buttons keep their old names; nothing hard-wires "<fire>" any more.
+        Assert.Equal("rmb", InputController.LogicalOfMouseButton(table, "1"));
+        Assert.Null(InputController.LogicalOfMouseButton(null, "0"));
+    }
+
+
+    /**
+     * KAR-586: every gamepad button the shipped bindings name is one the platform emits. The run
+     * binding named "LeftShoulder" while SDL reports the left bumper as "LeftBumper"
+     * (Splash.OpenGL/Sdl3GamepadCodes.cs), so running on a gamepad never worked and nothing said so.
+     * Read from the source, since the tests do not reference Splash.OpenGL.
+     */
+    [Fact]
+    public void EveryGamepadButtonBoundIsOneThePlatformEmits()
+    {
+        var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "Splash.OpenGL", "Sdl3GamepadCodes.cs")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        string source = System.IO.File.ReadAllText(System.IO.Path.Combine(dir!.FullName, "Splash.OpenGL", "Sdl3GamepadCodes.cs"));
+        var emitted = new HashSet<string>();
+        foreach (System.Text.RegularExpressions.Match m in
+                 System.Text.RegularExpressions.Regex.Matches(source, @"SDL_GAMEPAD_BUTTON_\w+\s*=>\s*""(\w+)"""))
+            emitted.Add(m.Groups[1].Value);
+        Assert.Contains("A", emitted);
+        Assert.Contains("RightBumper", emitted);
+
+        string json = System.IO.File.ReadAllText(System.IO.Path.Combine(dir.FullName, "models", "nogame.bindings.json"));
+        var bound = System.Text.RegularExpressions.Regex.Matches(json, @"GamepadButton:(\w+)")
+            .Select(m => m.Groups[1].Value).ToList();
+        Assert.NotEmpty(bound);
+        foreach (var name in bound) Assert.True(emitted.Contains(name), $"GamepadButton:{name} is never emitted");
     }
 
 

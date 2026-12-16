@@ -151,6 +151,9 @@ public class WalkController : AController, IInputPart
     private bool _isRunPressed = false;
     private bool _isFireTriggered = false;
 
+    /** KAR-586: the binding action that punches on foot (nogame.bindings.json: left mouse button, RB). */
+    public const string AttackAction = "attack";
+
     /** KAR-560: a rise above this in one logical frame (metres) is reported - a jump starts at 0.1 m. */
     private const float MaxRisePerFrame = 5f;
 
@@ -924,12 +927,30 @@ public class WalkController : AController, IInputPart
                         _isRunPressed = true;
                         ev.IsHandled = true;
                         break;
-                    case "<fire>":
+                    case "<attack>":
                         _isFireTriggered = true;
                         ev.IsHandled = true;
                         break;
                 }
 
+                break;
+            /*
+             * KAR-586: an on-screen button drives the action itself, never a fake control
+             * (the CLAUDE.md input rule) - see WalkTouchButton.
+             */
+            case Event.INPUT_ACTION_PRESSED:
+                if (ev.Code == AttackAction)
+                {
+                    _isFireTriggered = true;
+                    ev.IsHandled = true;
+                }
+                break;
+            case Event.INPUT_ACTION_RELEASED:
+                if (ev.Code == AttackAction)
+                {
+                    _isFireTriggered = false;
+                    ev.IsHandled = true;
+                }
                 break;
             case Event.INPUT_BUTTON_RELEASED:
                 switch (ev.Code)
@@ -938,7 +959,7 @@ public class WalkController : AController, IInputPart
                         _isRunPressed = false;
                         ev.IsHandled = true;
                         break;
-                    case "<fire>":
+                    case "<attack>":
                         _isFireTriggered = false;
                         ev.IsHandled = true;
                         break;

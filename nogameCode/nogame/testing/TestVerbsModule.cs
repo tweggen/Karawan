@@ -1658,10 +1658,10 @@ public class TestVerbsModule : AModule
         void punchOnce()
         {
             ++tries;
-            _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<fire>");
+            _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<attack>");   // KAR-586: the attack action, as any bound control emits it
             _after(0.2f, () =>
             {
-                _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<fire>");
+                _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<attack>");
                 _after(0.4f, () =>
                 {
                     // A fight that began after the first punch means it landed, however late the hit
