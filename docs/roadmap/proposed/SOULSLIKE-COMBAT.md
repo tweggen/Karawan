@@ -1,8 +1,12 @@
 # Soulslike combat on foot — proposal
 
-**Status:** Proposed (rough, for owner decisions) · **Written:** 2026-12-07 · **Branch:** `design/soulslike-combat`
-**Depends on:** TALE S4b ([TALE-S4B-CONFRONTATION.md](../../tale/plans/proposed/TALE-S4B-CONFRONTATION.md)),
-including T4 the racket (KAR-548) — line references are from `feat/kar-548-racket` at `36b73a41`.
+**Status:** Folded into [TALE-FIGHT-STRATEGIES.md](../../tale/plans/proposed/TALE-FIGHT-STRATEGIES.md)
+(2026-12-16), which stages it and records the owner's direction. Read that first. **§2.2's
+recommended will-to-fight bar is NOT the plan:** NPCs get real fight health there.
+This note stays as the survey and the option detail.
+· **Written:** 2026-12-07 · **Depends on:** TALE S4b ([TALE-S4B-CONFRONTATION.md](../../tale/plans/proposed/TALE-S4B-CONFRONTATION.md)),
+including T4 the racket (KAR-548, merged). Line references are from `feat/kar-548-racket` at
+`36b73a41`; they were spot-checked against master on 2026-12-16.
 
 The owner wonders whether fights on foot should get a soulslike control system: stamina and health
 for the player, a health indicator over the NPCs fighting the player, estus-like flasks (perhaps fed
