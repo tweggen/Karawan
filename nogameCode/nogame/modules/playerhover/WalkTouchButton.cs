@@ -51,7 +51,8 @@ public class WalkTouchButton : AModule
                 _buttons.Add(TouchButtons.CreateButton("but_accel.png", TouchButtons.ButtonsPerRow - 2,
                     TouchButtons.ButtonsPerColumn - 3,
                     (entity, ev, pos) =>
-                        new Event(ev.IsPressed ? Event.INPUT_BUTTON_PRESSED : Event.INPUT_BUTTON_RELEASED, "<fire>")));
+                        new Event(ev.IsPressed ? Event.INPUT_ACTION_PRESSED : Event.INPUT_ACTION_RELEASED,
+                            WalkController.AttackAction)));
             });
         }
     }
