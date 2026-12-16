@@ -2,7 +2,7 @@
 
 > Follows [TALE-S4B-CONFRONTATION.md](TALE-S4B-CONFRONTATION.md) (S4b, done). Folds in
 > [SOULSLIKE-COMBAT.md](../../../roadmap/proposed/SOULSLIKE-COMBAT.md) (2026-12-07), which stays as
-> the survey and the option detail. **Status:** draft for owner review · **Written:** 2026-12-16 ·
+> the survey and the option detail. **Status:** decided (owner, 2026-12-16), tickets filed · **Written:** 2026-12-16 ·
 > Line references are from `origin/master` at `60002a8c`.
 
 ## 0. Why
@@ -115,7 +115,7 @@ and the NPC's fear is at most the ceiling *or* the style ignores fear for starti
   It is removed when the fight ends.
 - `ConfrontBehavior._onPlayerPunch` lowers it by `PunchDamage` when a punch lands (`:78`). The
   stagger and push-back stay as they are.
-- It is an ECS component, so the HUD (§3.4) finds every fighter with one query, and the game
+- It is an ECS component, so the HUD (§3.6) finds every fighter with one query, and the game
   scripts can read it.
 - It is not saved, as a confrontation is not saved today. Whether a beating lowers the TALE
   `health` property afterwards is **D4**.
@@ -137,11 +137,79 @@ and the NPC's fear is at most the ceiling *or* the style ignores fear for starti
   third part.
 - A future police `arrest` phase is a fourth. It is out of scope here.
 
-**Per-group strategies later** means either a different `FightStyle`, for numbers, or a
-`FightStrategy` subclass with other parts, for behaviour. `FightStyles.For` names which one.
+**Per-group strategies later** means a different `FightStyle` (numbers), a different
+`IFightJoinPolicy` (who comes along, §3.4), or a different `IFightTactic` with the parts it needs
+(behaviour, §3.5). `FightStyles.For` names which one.
 Today every entry is `brawl`, with one `FightStrategy` class.
 
-### 3.4 Vitality on screen (`nogame.modules.fight.FightHudModule`)
+### 3.4 Fights that involve others: the encounter (owner, 2026-12-16)
+
+The owner asked for the architecture to be prepared for fights that draw in other gang or police
+members. Today a fight is one NPC's affair:
+- `ConfrontationBook` keeps one instigator and up to two backups (`MaxInstigators`, `MaxBackups`,
+  `Confrontation.cs:155-157`).
+- The instigator pushes a `backup` event to its materialised groupmates within 25 m
+  (`TaleEntityStrategy._callBackup`, `:418`).
+- Each groupmate decides alone (`_mayBackUp`).
+- Nothing knows the fight as a whole.
+
+**`FightEncounter`** is pure, in `engine.tale`, and is owned by `ConfrontationBook` (renamed
+`FightBook`). It is the fight as a whole:
+- its participants, each with a **side** (for now: against the player) and a **fight role**:
+  `Lead` (the one who started it), `Backup` (joined), later `Caller` (stays back and calls
+  others);
+- the target (the player);
+- when it started, and its end reason;
+- the **attack tokens**: how many participants may strike at the same moment. This is the
+  soulslike rule that keeps a group fight readable and fair, the opponents taking turns instead
+  of all hitting at once. Now: 2, which is today's behaviour, since a lead and two backups rarely
+  all reach striking range together.
+
+Today's `MaxBackups` becomes a field of the encounter's join policy.
+
+**`IFightJoinPolicy`, one per kind of group**, decides who joins an encounter. It is chosen like
+the style (§3.1), group type first:
+
+| Policy | Who joins | When | Now |
+|---|---|---|---|
+| `GangBackup` | materialised groupmates within 25 m | the player's standing with the group ≤ −0.3 and the mate's fear ≤ ceiling (today's `BacksUp`) | **implemented** (today's rule, moved) |
+| `PoliceBackup` | any police officer (`authority`) within 40 m, whatever their group | always: police help police | **implemented** (new: the "involving police members" the owner asked for) |
+| none | nobody | | for every other NPC |
+
+- A joining NPC enters its own `FightStrategy` (§3.3) as a participant of the same encounter. The
+  `backup` event carries the encounter id.
+- Later policies plug in without touching `TaleEntityStrategy`: a gang calling members from its
+  hangout (beyond 25 m, arriving on foot), police calling a patrol car.
+
+### 3.5 Advanced individual strategies: tactics (owner, 2026-12-16)
+
+The owner also asked to prepare for advanced individual strategies. The fight strategy's parts
+are therefore not fixed. Each participant has an **`IFightTactic`** that chooses its next part
+whenever the current one gives up, and at a fixed re-think interval (0.5 s).
+
+- **Inputs, all pure:** the NPC's style; its fight role in the encounter; its own state (fight
+  health, fear, anger, morality: TALE properties); and the encounter's (allies standing, their
+  health, attack token free or not, where the player is).
+- **Output:** a part name (`engage`, `down`, and later others), plus parameters such as a target
+  slot around the player.
+
+| Tactic | Behaviour | Now |
+|---|---|---|
+| `Brawl` | engage when a token is free, otherwise hold at 3 m facing the player; down at 0 health | **implemented**, the one tactic for everyone (owner: one strategy for now) |
+| `Flank` | circle to the player's back before engaging | later |
+| `Hesitate` | back off at low health or high fear, re-engage when an ally arrives | later (a gang member who is not a fighter at heart) |
+| `Call` | stay out of reach and call the group (`IFightJoinPolicy` from afar) | later |
+| `Arrest` | police: once the player is down or yields, arrest instead of strike | later (out of scope, §7) |
+
+- `FightStrategy` is the place where tactic and parts meet: its `GiveUpStrategy` asks the tactic
+  instead of following a fixed chain.
+- A new individual strategy is then a new tactic, plus the parts it needs, each an
+  `AEntityStrategyPart` with an `ABehavior`, as everywhere in the family.
+- Which tactic an NPC uses is a pure function beside `FightStyles.For`
+  (`FightTactics.For(npc, style, fightRole)`), so it is testable and can later depend on
+  personality.
+
+### 3.6 Vitality on screen (`nogame.modules.fight.FightHudModule`)
 
 - **Above each NPC in a fight with the player** (the instigator and any backups): its name and a
   health bar on a child label entity with an `OSDText`. The bar is a gauge: `OSDText.GaugeValue`
@@ -155,7 +223,7 @@ Today every entry is `brawl`, with one `FightStrategy` class.
 - Nothing about NPCs outside a fight is shown. That stays the owner's earlier decision: no
   player-facing standing display.
 
-### 3.5 Fighters never wear a police uniform (bug fix, independent)
+### 3.7 Fighters never wear a police uniform (bug fix, independent)
 
 - Roles with no model list draw from `NpcNames.DefaultModels`. That should be the pool without the
   two police rigs: only `authority` declares them (`roles.json:128`).
@@ -181,9 +249,10 @@ Today every entry is `brawl`, with one `FightStrategy` class.
   - The knock-out and the mugging when the player loses.
   - Merchants, office workers and the like still flee.
 
-## 5. Owner decisions (recommendation first)
+## 5. Owner decisions
 
-Stage A (D1-D6), then stage B (D7-D10). Stage C's decisions come when it is planned.
+**All taken as recommended (owner, 2026-12-16)**, plus §3.4 and §3.5 (prepare the encounter and
+the tactics). Stage C's decisions come when it is planned.
 
 
 - **D1. Who fights.**
@@ -240,10 +309,12 @@ rest. Stage B starts after W2.
 
 | WP | Ticket title | Content | Done when |
 |---|---|---|---|
-| W0 (KAR-583) | Police rigs are worn by police officers only | §3.5 | xUnit: no role other than `authority` can draw a police rig, over the shipped seeds |
+| W0 (KAR-583) | Police rigs are worn by police officers only | §3.7 | xUnit: no role other than `authority` can draw a police rig, over the shipped seeds |
 | W1 | Fight styles: who fights, chosen by group then role | §3.1. `FightStyle`, `FightStyles.For`, `ConfrontationRules.Fights`, `BacksUp`/`EnforcesRacket` on the style. Owner rule change recorded in thinktank | xUnit for each D1/D2 case. Game script: punching a police officer starts a fight |
 | W2 | `FightStrategy` with engage and knocked-down phases, and NPC fight health | §3.2, §3.3. `ConfrontStrategyPart` becomes `FightStrategy` + `EngageStrategyPart`; `FightHealth` component; `KnockedDownStrategyPart`; fear break-off only for `FleesOnFear` | xUnit (damage, the phase transitions in a harness). Game script `tale-fight-down`: five landed punches put a fighter down, it gets up and resumes its routine, `lost_to_player` is reported |
-| W3 | Fight HUD: NPC health bars, and the player's own | §3.4 | Game script reads the label of the fighter; screenshot in the PR |
+| W2b | Fight encounter: participants, join policies (gang and police backup), attack tokens | §3.4. `FightEncounter` in `FightBook`, `IFightJoinPolicy` with `GangBackup` (today's rule moved) and `PoliceBackup` (new), tokens | xUnit for both policies and the tokens. Game script: punching an officer with another officer near brings the second into the same fight |
+| W2c | Fight tactics: the hook, and Brawl | §3.5. `IFightTactic`, `FightTactics.For`, `FightStrategy.GiveUpStrategy` asks the tactic, `Brawl` holds at 3 m without a token | xUnit: Brawl's choices for each input. The fight scripts unchanged in outcome |
+| W3 | Fight HUD: NPC health bars, and the player's own | §3.6 | Game script reads the label of the fighter; screenshot in the PR |
 | W4 | Docs and conventions | TALE-S4B plan §2.1 points here; conventions updated ("drifters and hustlers hit back… all other roles flee" is superseded) | Part of W1/W2, not separate unless you prefer |
 | B1 | Attack is a bindable action with a gamepad button | §9.1 | `<fire>` is gone from `InputController._codeToMouseButton`; `attack` is in `nogame.bindings.json` with a mouse button and RB; touch unchanged |
 | B2 | Polytopes are rest points, and losing wakes you at the last one | §9.2, D7, D8 | Game script: rest, walk away, lose a fight, wake at the polytope with 1000 health. The rest point survives save and load |
@@ -255,7 +326,8 @@ rest. Stage B starts after W2.
 
 - Police arresting the player, wanted levels, police calling other police. These are the GTA-like
   layer's next step, and they get a plan of their own.
-- Different styles per group. The hooks are there (§3.3), and one style is used for now.
+- Different styles, join policies beyond gang and police backup, and tactics beyond Brawl. The
+  hooks are there (§3.3-§3.5), and one of each is used for now.
 - NPC weapons, NPCs fighting each other, health regeneration outside rests and flasks.
 - NPC death. A fight ends in a knock-down, never a killing.
 - The fear-driven flight of non-fighting roles. It stays as it is.
