@@ -14,8 +14,16 @@ public static class ConfrontEvents
     public const string Strike = "tale.confront.strike";
     /** Code: "&lt;npc id&gt;:&lt;punch no&gt;" - a punch of the player's that landed on the attacker (B-c). */
     public const string Hit = "tale.confront.hit";
-    /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, fled, distance, ship, crash, timeout, blocked, purged. */
+    /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, down, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
+    /** KAR-587: code: the npc id, as its fight health reaches 0 and it falls (FightStrategy's `down`). */
+    public const string Down = "tale.confront.down";
+    /** KAR-587: code: the npc id, as it gets up again after DownSeconds. */
+    public const string Up = "tale.confront.up";
+    /** KAR-587: code: "&lt;npc id&gt;:&lt;interaction&gt;" - the outcome reported for the fight (lost_to_player, beat_player, ...). */
+    public const string Outcome = "tale.confront.outcome";
+    /** KAR-587: code: "&lt;npc id&gt;:&lt;part&gt;" - the routine part (activity, travel) an NPC resumed after going down. */
+    public const string Resumed = "tale.confront.resumed";
 
     /** B-c: the walking player threw a punch; code: the punch number (WalkController). */
     public const string PlayerPunch = "player.punch";
@@ -26,6 +34,8 @@ public static class ConfrontEvents
 
     public const string ReasonFled = "fled";
     public const string ReasonKnockout = "knockout";
+    /** KAR-587: the attacker's fight health reached 0 - it went down and got up again (lost_to_player). */
+    public const string ReasonDown = "down";
     public const string ReasonDistance = "distance";
     public const string ReasonShip = "ship";
     public const string ReasonTimeout = "timeout";

@@ -31,7 +31,8 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     private readonly GoToStrategyPart _goTo;
     private readonly StayAtStrategyPart _stayAt;
-    private readonly ConfrontStrategyPart _confront;
+    /** KAR-587: the `confront` part is a strategy of its own - engage, then down (FightStrategy). */
+    private readonly FightStrategy _confront;
     private readonly WalkUpStrategyPart _walkUp;
 
 
@@ -488,6 +489,20 @@ public class TaleEntityStrategy : AOneOfStrategy
             }
         }
         _preInterruptStrategyName = null;
+    }
+
+
+    /*
+     * KAR-587: an NPC that went down in a fight and got up reports the routine it resumes - the
+     * switch to travel can come later than the give-up (its route is a Task, GiveUpStrategy).
+     */
+    public override void TriggerStrategy(string strStrategy)
+    {
+        bool afterDown = ReferenceEquals(GetActiveStrategy(), _confront)
+                         && _confront.EndReason == ConfrontEvents.ReasonDown;
+        base.TriggerStrategy(strStrategy);
+        if (afterDown && (strStrategy == "activity" || strStrategy == "travel"))
+            ConfrontEvents.Push(ConfrontEvents.Resumed, $"{_npcId}:{strStrategy}");
     }
 
 
@@ -1160,13 +1175,7 @@ public class TaleEntityStrategy : AOneOfStrategy
             StayDurationSeconds = 10f
         };
 
-        _confront = new ConfrontStrategyPart
-        {
-            Controller = this,
-            NpcId = npcId,
-            CharacterModelDescription = cmd,
-            TaleManager = taleManager
-        };
+        _confront = new FightStrategy(this, npcId, cmd, taleManager);
 
         _walkUp = new WalkUpStrategyPart
         {

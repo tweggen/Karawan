@@ -1,6 +1,6 @@
 {
   "name": "tale-confront",
-  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1) and strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back twice and it flees; (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
+  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1) and strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back five times and it goes down (KAR-587: fight health, no more fleeing for fear); (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
   "globalTimeout": 300,
   "steps": [
     {
@@ -97,10 +97,24 @@
     },
     {
       "inject": {
+        "type": "test.player.health",
+        "code": "1000"
+      },
+      "comment": "2: the player got up with 300 - three strikes; five punches take longer"
+    },
+    {
+      "expect": {
+        "type": "test.player.healthIs",
+        "code": "1000"
+      },
+      "timeout": 5
+    },
+    {
+      "inject": {
         "type": "test.tale.provoke",
         "code": "role:hustler"
       },
-      "comment": "2: a hustler holds a grudge"
+      "comment": "a hustler holds a grudge"
     },
     {
       "expect": {
@@ -133,7 +147,7 @@
         "type": "tale.confront.hit"
       },
       "timeout": 5,
-      "comment": "one: fear 0.15 -> 0.40, it fights on"
+      "comment": "one: fight health 500 -> 400 (KAR-587); its fear 0.40 - it fights on"
     },
     {
       "sleep": 600
@@ -148,15 +162,67 @@
         "type": "tale.confront.hit"
       },
       "timeout": 5,
-      "comment": "two: fear 0.65 - above the ceiling"
+      "comment": "two: 300; fear above the ceiling now - before KAR-587 it fled here"
+    },
+    {
+      "sleep": 600
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.hit"
+      },
+      "timeout": 5,
+      "comment": "three: 200"
+    },
+    {
+      "sleep": 600
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.hit"
+      },
+      "timeout": 5,
+      "comment": "four: 100"
+    },
+    {
+      "sleep": 600
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.hit"
+      },
+      "timeout": 5,
+      "comment": "five: 0"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.down"
+      },
+      "timeout": 5,
+      "comment": "KAR-587: at 0 fight health it goes down - exactly at the fifth punch"
     },
     {
       "expect": {
         "type": "tale.confront.ended",
-        "codeMatches": ":fled$"
+        "codeMatches": ":down$"
       },
-      "timeout": 5,
-      "comment": "it flees (lost_to_player) - exactly at the second punch"
+      "timeout": 15,
+      "comment": "it gets up after 6 s and the fight ends lost_to_player (tale-fight-down shows the rest)"
     },
     {
       "sleep": 1000

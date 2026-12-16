@@ -122,6 +122,14 @@ and the NPC's fear is at most the ceiling *or* the style ignores fear for starti
 
 ### 3.3 `FightStrategy` and its parts (nogame, `characters/citizen/fight/`)
 
+> **Built (KAR-587, 2026-12-16)**, with these differences from the text below:
+> - The classes stay in `nogameCode/nogame/characters/citizen/` beside the other parts, and the
+>   engage part keeps its names, `ConfrontStrategyPart` and `ConfrontBehavior`.
+> - The fight's end reason, its fight health and its outcome live on `FightStrategy`.
+> - The part order and the outcome mapping are pure, in `FightPhases`, so xUnit covers them.
+> - `brawl` no longer has `FleesOnFear`.
+> - New events for game scripts: `tale.confront.down`, `.up`, `.outcome` and `.resumed`.
+
 `FightStrategy : AOneOfStrategy` sits in the `confront` slot of `TaleEntityStrategy`:
 
 | Part | Class | What it does | Gives up to |

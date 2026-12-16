@@ -77,24 +77,29 @@ public class FightStylesTests
     }
 
 
-    /** D2: police do not break off a running fight for fear; a brawler still does (until KAR-587). */
+    /**
+     * KAR-587: no style breaks a running fight off for fear any more - fight health ends it. An NPC
+     * with no style (a backup of any role, T3) keeps S4b's rule.
+     */
     [Fact]
-    public void D2_PoliceFightOn_ABrawlerBreaksOffForFear()
+    public void FearEndsNoStyledFight_ABackupWithNoStyleStillFlees()
     {
         Assert.False(ConfrontationRules.BreaksOffInFear(Npc(0.9f), FightStyles.PoliceBrawl));
-        Assert.True(ConfrontationRules.BreaksOffInFear(Npc(0.9f), FightStyles.Brawl));
+        Assert.False(ConfrontationRules.BreaksOffInFear(Npc(0.9f), FightStyles.Brawl));
         Assert.False(ConfrontationRules.BreaksOffInFear(Npc(0.4f), FightStyles.Brawl));
-        // A backup of any role has no style: S4b's rule.
         Assert.True(ConfrontationRules.BreaksOffInFear(Npc(0.9f), null));
+        Assert.False(ConfrontationRules.BreaksOffInFear(Npc(0.4f), null));
     }
 
 
-    /** Owner: one fight strategy for gang and police alike for now; police differ in D2's flags only. */
+    /** Owner: one fight strategy for gang and police alike for now; police differ in D2's flag only. */
     [Fact]
     public void OneStyle_ThePoliceVariantDiffersInItsFlagsOnly()
     {
         Assert.Equal(FightStyles.Brawl.Id, FightStyles.PoliceBrawl.Id);
-        Assert.Equal(FightStyles.Brawl with { StartsDespiteFear = true, FleesOnFear = false }, FightStyles.PoliceBrawl);
+        Assert.Equal(FightStyles.Brawl with { StartsDespiteFear = true }, FightStyles.PoliceBrawl);
+        Assert.Equal(FightStyles.Brawl.MaxHealth, FightStyles.PoliceBrawl.MaxHealth);
+        Assert.Equal(FightStyles.Brawl.PunchDamage, FightStyles.PoliceBrawl.PunchDamage);
     }
 
 

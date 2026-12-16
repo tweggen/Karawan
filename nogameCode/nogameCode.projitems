@@ -21,6 +21,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\ConfrontBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\ConfrontEvents.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\ConfrontStrategyPart.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\FightPhases.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\FightStrategy.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\KnockedDownBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\KnockedDownStrategyPart.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\FleeStrategy.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\RecoverBehavior.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\WalkBehavior.cs" />

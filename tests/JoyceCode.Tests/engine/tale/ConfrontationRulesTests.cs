@@ -42,10 +42,12 @@ public class ConfrontationRulesTests
         Assert.True(ConfrontationRules.Fights(Npc(0.10f + 0.25f), Fighter));
         Assert.True(ConfrontationRules.Fights(Npc(0.20f + 0.25f), Fighter));
         Assert.True(ConfrontationRules.Fights(Npc(0.5f), Fighter));
-        // The next punch inside the fight adds 0.25 more: above the ceiling - it flees.
+        // The next punch inside the fight adds 0.25 more: above the ceiling - it would not START one now,
         Assert.False(ConfrontationRules.Fights(Npc(0.10f + 0.5f), Fighter));
         Assert.True(ConfrontationRules.TooAfraid(Npc(0.65f)));
-        Assert.True(ConfrontationRules.BreaksOffInFear(Npc(0.65f), Fighter));
+        // but since KAR-587 it does not break a running one off for fear: fight health ends it.
+        Assert.False(ConfrontationRules.BreaksOffInFear(Npc(0.65f), Fighter));
+        Assert.True(ConfrontationRules.BreaksOffInFear(Npc(0.65f), Flees));
     }
 
 
