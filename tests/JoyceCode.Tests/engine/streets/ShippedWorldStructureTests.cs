@@ -398,18 +398,18 @@ public class ShippedWorldStructureTests
      * TruncateAtTarget replaces the last lane of a route with a new one. What holds is
      * that some lane of the route LIES ON a ramp, deck or bore.
      *
-     * ⚠️ AND IT IS NOT ALL OF THEM: 38 of the 40 deck ends over these four seeds. On
-     * Yelukhdidru@3000 two decks are targeted onto the road underneath instead - the
-     * cursor takes the nearest lane to a position and does not know that a bridge is not
-     * the road below it. Found here, recorded rather than fixed: it is a property of
-     * NavCluster.TryCreateCursor and belongs with whoever gives the satnav a notion of
-     * level.
+     * It was not all of them: 38 of the 40 deck ends over these four seeds. On
+     * Yelukhdidru@3000 two decks were targeted onto the road underneath instead, because
+     * the cursor measured from the cluster's mid height rather than from the target's own,
+     * and so did not know that a bridge is not the road below it. KAR-581 made it measure
+     * from where the target is (walkers under a deck were being taken up onto it the same
+     * way), and all 40 now climb.
      */
     [Theory]
     [InlineData("Yelukhdidru", 800f, 4, 4)]
     [InlineData("seed000", 1500f, 6, 6)]
     [InlineData("seed017", 2400f, 10, 10)]
-    [InlineData("Yelukhdidru", 3000f, 20, 18)]
+    [InlineData("Yelukhdidru", 3000f, 20, 20)]
     public async Task ADeckCanBeDrivenTo(
         string idString, float size, int expectedDecks, int expectedClimbing)
     {

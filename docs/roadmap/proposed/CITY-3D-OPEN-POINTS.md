@@ -2058,8 +2058,9 @@ NPCs standing at doors in the flat city.**
   [`STREETS-3D-PHASE-B-CROSSING-POLICY.md`](STREETS-3D-PHASE-B-CROSSING-POLICY.md)
   §7 … §15.
 - ⚠️ **Open after the flip, all recorded with numbers in §15.13**: a ramp may come down at a
-  dead end (one junction in the pinned seeds); two deck ends of forty are targeted onto the
-  road underneath, because `NavCluster.TryCreateCursor` has no notion of level; a pedestrian
+  dead end (one junction in the pinned seeds); ~~two deck ends of forty are targeted onto the
+  road underneath, because `NavCluster.TryCreateCursor` has no notion of level~~ (fixed by
+  KAR-581: the cursor measures from the caller's own height, all forty climb); a pedestrian
   crossing at a ramp foot passes over the ramp mouth, at most 1.26 m above it;
   `DBStorage._readCollection` **drops any collection it cannot deserialise, silently**, and
   `ClusterDesc` is one — so the cluster list has never been cached at all; and an existing

@@ -34,6 +34,9 @@ public class NavJunction
      * KAR-580: a corner on the verge of a road with no pavement - somewhere to walk past, not
      * a pavement to stand on (no block floor is drawn under it). Places to stand are taken
      * from the other corners (SpatialModel).
+     *
+     * KAR-581: a corner on the edge of a ramp or bridge deck is one too - walkers cross the
+     * deck, they do not wait on it.
      */
     public bool OnVerge;
 

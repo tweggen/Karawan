@@ -171,6 +171,291 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
 
 
     /**
+     * KAR-581: does a structure carry walkers? Ramps and bridges do, beside the deck (owner
+     * decision); a tunnel and the ramps down to it do not (owner decision), and neither does
+     * an ordinary road, which has its pavement or its verge.
+     */
+    internal static bool CarriesWalkersOnItsDeck(Stroke stroke)
+        => (stroke.Kind == StrokeKind.Ramp || stroke.Kind == StrokeKind.Bridge)
+           && stroke.A.Level >= 0 && stroke.B.Level >= 0
+           && (stroke.A.Level > 0 || stroke.B.Level > 0);
+
+
+    /**
+     * KAR-581: the two edges of a deck, each as its corner at A, its corner at B and the unit
+     * plan direction from that edge onto the deck. The corners are the carriageway's own
+     * (RoadSurface.TryCornersOf), and between two corners at their junctions' heights the
+     * straight chord IS the deck's edge, up a ramp too - see RoadSurface. Null where the
+     * junction at either end is malformed.
+     */
+    internal static List<(Vector2 AtA, Vector2 AtB, Vector2 Inward)> DeckEdgesOf(Stroke stroke)
+    {
+        if (!engine.streets.generation.RoadSurface.TryCornersOf(
+                stroke, out var la, out var ra, out var lb, out var rb, out _))
+        {
+            return null;
+        }
+
+        Vector2 u = stroke.Unit;
+        Vector2 inwardOf(Vector2 cA, Vector2 cB)
+        {
+            /*
+             * From the edge's midpoint to the centre line, across it only: the mitred corners
+             * at a junction are not opposite each other, so the axial part says nothing.
+             */
+            Vector2 v = stroke.A.Pos - (cA + cB) / 2f;
+            v -= Vector2.Dot(v, u) * u;
+            float l = v.Length();
+            return l > 1e-3f ? v / l : Vector2.Zero;
+        }
+
+        return new()
+        {
+            (la, lb, inwardOf(la, lb)),
+            (ra, rb, inwardOf(ra, rb))
+        };
+    }
+
+
+    /**
+     * KAR-581: where along one deck edge its lane has to bend so a walker keeps to the deck,
+     * as (t along the edge, ground height there) from t = 0 to t = 1.
+     *
+     * A walker steps PedestrianRoute.SidewalkOffset in from the edge, and a deck is not level
+     * across: near a ramp's foot its two sides climb over different stretches (RoadSurface),
+     * so 1.5 to 2 m in from the edge it stood up to 0.58 m below the edge's own chord
+     * (measured over the shipped world). So the lane's height is the surface's on the line
+     * the walker walks, at every place that line bends (RoadSurface.BreakpointsBetween).
+     * Between two of them the surface along it is a straight line again, and so is the lane.
+     *
+     * The two ends take the heights of the corners they join (groundA, groundB), which the
+     * caller decides - see _createDeckLanes.
+     *
+     * Ground is the surface less the street's lift above its ground
+     * (RoadSurface.HeightAtJunction), the same relation every car-lane junction has, so a
+     * walker stands the kerb's height above the deck as on every other lane.
+     */
+    internal static List<(float T, float Ground)> DeckEdgeProfile(
+        in engine.streets.generation.RoadSurface surface,
+        Vector2 cA, Vector2 cB, Vector2 inward, float groundA, float groundB)
+    {
+        var profile = new List<(float T, float Ground)> { (0f, groundA) };
+
+        Vector2 walkA = cA + inward * PedestrianRoute.SidewalkOffset;
+        float dA = surface.AxialAt(cA), dB = surface.AxialAt(cB);
+        if (Single.Abs(dB - dA) > engine.streets.generation.RoadSurface.MinSpan)
+        {
+            Span<float> breaks = stackalloc float[engine.streets.generation.RoadSurface.NBreakpoints];
+            surface.BreakpointsBetween(cA, walkA, breaks);
+            var ts = new List<float>();
+            foreach (float d in breaks)
+            {
+                float t = (d - dA) / (dB - dA);
+                if (t > 0.01f && t < 0.99f) ts.Add(t);
+            }
+            ts.Sort();
+            float tLast = 0f;
+            foreach (float t in ts)
+            {
+                if (t - tLast < 0.01f) continue;
+                Vector2 walk = Vector2.Lerp(cA, cB, t) + inward * PedestrianRoute.SidewalkOffset;
+                profile.Add((t, surface.SurfaceHeightAt(walk) - MetaGen.CLUSTER_STREET_ABOVE_CLUSTER_AVERAGE));
+                tLast = t;
+            }
+        }
+
+        profile.Add((1f, groundB));
+        return profile;
+    }
+
+
+    /**
+     * KAR-581: walking lanes along both edges of every ramp and bridge, joined at each foot to
+     * the pavement there.
+     *
+     * A deck is the carriageway and nothing else - there is no footway - so walkers keep to
+     * its edges, stepping onto the deck rather than off it (their kerb side points inward).
+     * A deck edge's corner is keyed by its level as well as its position, so an edge passing
+     * over a pavement corner does not merge with it.
+     *
+     * At a foot the ramp's mouth corners lie on the kerb lines of the block the ramp rises
+     * over (measured over the shipped world, 2880 corners), almost never on a pavement corner,
+     * so each joins the nearest pavement corner filed under the foot junction. A run of
+     * structures none of whose feet has a pavement corner to join is left out, because it
+     * would be an island of its own.
+     *
+     * The deck corners are OnVerge: somewhere to walk past, not to stand (no block floor).
+     */
+    private static int _createDeckLanes(ClusterDesc clusterDesc, IList<Stroke> strokes,
+        IStreetHeightSource heightSource,
+        Dictionary<(int, int), NavJunction> sidewalkJunctions,
+        SortedDictionary<int, List<NavJunction>> junctionsByStreetPoint,
+        NavClusterContent ncc)
+    {
+        var decks = new List<Stroke>();
+        foreach (var s in strokes)
+        {
+            if (s.A.ClusterId != s.B.ClusterId) continue;
+            if (CarriesWalkersOnItsDeck(s)) decks.Add(s);
+        }
+        if (decks.Count == 0) return 0;
+
+        /*
+         * Runs of structure: decks joined through a junction off the ground. Sorted by stroke
+         * id within each run so the lanes come out in an order that is the cluster's own.
+         */
+        var runOf = new Dictionary<Stroke, int>();
+        var byPoint = new Dictionary<StreetPoint, List<Stroke>>();
+        foreach (var s in decks)
+        {
+            foreach (var sp in new[] { s.A, s.B })
+            {
+                if (sp.Level == 0) continue;
+                if (!byPoint.TryGetValue(sp, out var l)) byPoint[sp] = l = new List<Stroke>();
+                l.Add(s);
+            }
+        }
+        var runs = new List<List<Stroke>>();
+        foreach (var s0 in decks)
+        {
+            if (runOf.ContainsKey(s0)) continue;
+            var run = new List<Stroke>();
+            var todo = new Stack<Stroke>();
+            todo.Push(s0);
+            runOf[s0] = runs.Count;
+            while (todo.Count > 0)
+            {
+                var s = todo.Pop();
+                run.Add(s);
+                foreach (var sp in new[] { s.A, s.B })
+                {
+                    if (!byPoint.TryGetValue(sp, out var l)) continue;
+                    foreach (var t in l)
+                    {
+                        if (runOf.TryAdd(t, runs.Count)) todo.Push(t);
+                    }
+                }
+            }
+            run.Sort((a, b) => a.Sid.CompareTo(b.Sid));
+            runs.Add(run);
+        }
+
+        var deckJunctions = new Dictionary<(int, int, int), NavJunction>();
+        NavJunction cornerAt(Vector2 c, StreetPoint sp, float ground)
+        {
+            var key2 = ((int)(c.X * 10), (int)(c.Y * 10));
+            if (sp.Level == 0 && sidewalkJunctions.TryGetValue(key2, out var njPavement))
+            {
+                return njPavement;
+            }
+            var key = (key2.Item1, key2.Item2, (int)sp.Level);
+            if (!deckJunctions.TryGetValue(key, out var nj))
+            {
+                nj = NavJunction.At(new Vector3(c.X, 0f, c.Y) + clusterDesc.Pos, ground);
+                nj.OnVerge = true;
+                deckJunctions[key] = nj;
+                ncc.Junctions.Add(nj);
+            }
+            return nj;
+        }
+
+        NavJunction nearestPavementAt(StreetPoint foot, NavJunction from)
+        {
+            if (!junctionsByStreetPoint.TryGetValue(foot.Id, out var corners)) return null;
+            NavJunction best = null;
+            float bestD = float.MaxValue;
+            foreach (var nj in corners)
+            {
+                float d = Vector2.DistanceSquared(
+                    new Vector2(nj.Position.X, nj.Position.Z), new Vector2(from.Position.X, from.Position.Z));
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = nj;
+                }
+            }
+            return best;
+        }
+
+        int count = 0;
+        foreach (var run in runs)
+        {
+            bool joinable = false;
+            foreach (var s in run)
+            {
+                foreach (var sp in new[] { s.A, s.B })
+                {
+                    if (sp.Level == 0 && junctionsByStreetPoint.ContainsKey(sp.Id)) joinable = true;
+                }
+            }
+            if (!joinable) continue;
+
+            foreach (var s in run)
+            {
+                var edges = DeckEdgesOf(s);
+                // In the stroke's own plan space, as the corners are.
+                var surface = engine.streets.generation.RoadSurface.OfStroke(s, heightSource, Vector2.Zero);
+                if (edges == null || surface == null) continue;
+                foreach (var (cA, cB, inward) in edges)
+                {
+                    /*
+                     * A corner up on a deck is at its junction's height: a deck junction joins
+                     * structures running on almost straight, so its seams are square and the
+                     * walker beside the corner is on the flat cap. A FOOT's seam can run across
+                     * the ramp at a slant - up to 57 m along it where the ground arms meet at a
+                     * wide angle - so the walker beside a foot corner can already be part way up
+                     * the ramp's wedge, 0.37 m above the corner, and the corner takes the deck's
+                     * height where the walker is.
+                     */
+                    float groundOf(Vector2 c, StreetPoint sp) => sp.Level == 0
+                        ? surface.Value.SurfaceHeightAt(c + inward * PedestrianRoute.SidewalkOffset)
+                          - MetaGen.CLUSTER_STREET_ABOVE_CLUSTER_AVERAGE
+                        : heightSource.GroundHeightAt(sp) + sp.LevelElevation;
+
+                    var njA = cornerAt(cA, s.A, groundOf(cA, s.A));
+                    var njB = cornerAt(cB, s.B, groundOf(cB, s.B));
+                    if (njA == njB) continue;
+
+                    var v3Inward = new Vector3(inward.X, 0f, inward.Y);
+                    var profile = DeckEdgeProfile(surface.Value, cA, cB, inward,
+                        njA.GroundHeight, njB.GroundHeight);
+                    var njPrev = njA;
+                    for (int k = 1; k < profile.Count; k++)
+                    {
+                        NavJunction njNext;
+                        if (k == profile.Count - 1)
+                        {
+                            njNext = njB;
+                        }
+                        else
+                        {
+                            Vector2 c = Vector2.Lerp(cA, cB, profile[k].T);
+                            njNext = NavJunction.At(new Vector3(c.X, 0f, c.Y) + clusterDesc.Pos, profile[k].Ground);
+                            njNext.OnVerge = true;
+                            ncc.Junctions.Add(njNext);
+                        }
+                        count += _createBidirectionalLanes(njPrev, njNext, TransportationType.Pedestrian, ncc,
+                            v3Inward, null);
+                        njPrev = njNext;
+                    }
+
+                    foreach (var (sp, nj) in new[] { (s.A, njA), (s.B, njB) })
+                    {
+                        if (sp.Level != 0) continue;
+                        var njPavement = nearestPavementAt(sp, nj);
+                        if (njPavement == null || njPavement == nj) continue;
+                        if (njPavement.StartingLanes.Exists(l => l.End == nj)) continue;
+                        count += _createBidirectionalLanes(nj, njPavement, TransportationType.Pedestrian, ncc);
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+
+
+    /**
      * KAR-580: the ring of pavement corners round a junction in arm order (corner i between
      * arms i-1 and i, null where there is none), with every corner filed under the junction
      * that the ring does not hold yet put into the sector between the two arms its angle
@@ -697,6 +982,9 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
             }
         }
 
+        int deckLaneCount = _createDeckLanes(clusterDesc, strokes, heightSource,
+            sidewalkJunctions, junctionsByStreetPoint, ncc);
+
         /*
          * === Pedestrian Crossing Lanes ===
          * Create one crossing per arm at each junction:
@@ -783,7 +1071,7 @@ public class GenerateNavMapOperator : engine.world.IWorldOperator
 
         Trace(_dc, $"NavMap cluster {clusterDesc.Name}: " +
               $"{dictJunctions.Count} car junctions, {carLaneCount} car lanes, {skippedStrokes}/{strokes.Count} strokes skipped, " +
-              $"{sidewalkJunctions.Count} sidewalk junctions, {pedestrianLaneCount} sidewalk lanes, {vergeLaneCount} verge lanes, {crossingLaneCount} crossing lanes");
+              $"{sidewalkJunctions.Count} sidewalk junctions, {pedestrianLaneCount} sidewalk lanes, {vergeLaneCount} verge lanes, {deckLaneCount} deck lanes, {crossingLaneCount} crossing lanes");
 
         // Connectivity check: how many junctions are reachable from junction 0?
         if (ncc.Junctions.Count > 0)

@@ -146,16 +146,27 @@ public class NavClusterContent
         List<NavLane> tmpMatchList = new();
 
         /*
-         * TXWTODO: Workaround to look close to the plane we cover here.
+         * TXWTODO: Workaround to look close to the plane we cover here - for the SEARCH only.
+         *
+         * KAR-581: which of the lanes found is nearest is measured from where the caller
+         * really is. Measured from this plane, a walker on the pavement under a bridge was
+         * nearer the walking lane on the deck 8 m above it than its own: 1274 of 8899
+         * pavement positions near a deck, over the shipped world.
          */
-        v3Position.Y = _aabb.Center.Y;
+        Vector3 v3Query = v3Position with { Y = _aabb.Center.Y };
 
         /*
-         * If we should no
+         * KAR-581: and the search reaches the cluster's whole height. A box only
+         * 2 * _maxLaneLength tall about the middle missed the walker's own lane wherever the
+         * terrain took it further from that middle, and found the deck above it instead
+         * (Epee: its own lane 1.7 m away, a deck lane 17 m away taken).
          */
+        float queryHeight = Single.Max(2f * _maxLaneLength, _aabb.BB.Y - _aabb.AA.Y + 2f);
+
         if (!_octreeLanes.GetCollidingNonAlloc(
                 tmpMatchList,
-                new Octree.BoundingBox(v3Position, 2f * _maxLaneLength * Vector3.One)))
+                new Octree.BoundingBox(v3Query,
+                    new Vector3(2f * _maxLaneLength, queryHeight, 2f * _maxLaneLength))))
         {
             /*
              * Nothing found? Short circuit.
