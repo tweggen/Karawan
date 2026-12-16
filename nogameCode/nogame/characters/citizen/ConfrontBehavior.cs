@@ -162,7 +162,10 @@ public class ConfrontBehavior : ABehavior
         if (distance > ConfrontationRules.BreakOffDistance) { _part.BreakOff(ConfrontEvents.ReasonDistance); return; }
         // Thirty seconds without a strike (B-b: counted from the last one - ten strikes take ~22 s).
         if (_sinceStrike > ConfrontationRules.TimeoutSeconds) { _part.BreakOff(ConfrontEvents.ReasonTimeout); return; }
-        if (ConfrontationRules.TooAfraid(I.Get<TaleManager>().GetSchedule(_npcId)))
+        // KAR-585: only a style that flees on fear breaks off for it - police fight on (owner D2).
+        var tm = I.Get<TaleManager>();
+        var self = tm.GetSchedule(_npcId);
+        if (ConfrontationRules.BreaksOffInFear(self, tm.FightStyleOf(self)))
         {
             _part.BreakOff(ConfrontEvents.ReasonFled);
             return;

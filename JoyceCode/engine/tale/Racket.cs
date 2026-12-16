@@ -106,14 +106,15 @@ public enum ApproachCode { None = 0, Grudge = 1, Racket = 2, Offer = 3, Ask = 4 
 /// </summary>
 public static class ApproachRules
 {
+    /// <param name="style">The NPC's FightStyle (FightStyles.For); null when it does not fight.</param>
     /// <param name="groupRacket">The racket status of the NPC's group; null when it is in no criminal group.</param>
-    public static ApproachCode CodeOf(NpcSchedule npc, RoleDefinition role, RacketStatus? groupRacket,
+    public static ApproachCode CodeOf(NpcSchedule npc, FightStyle style, RacketStatus? groupRacket,
         bool enforcedToday, bool approachedToday, bool canPay)
     {
         if (npc == null) return ApproachCode.None;
-        if (ConfrontationRules.HoldsGrudge(npc, role)) return ApproachCode.Grudge;
+        if (ConfrontationRules.HoldsGrudge(npc, style)) return ApproachCode.Grudge;
         if (npc.GroupId < 0 || groupRacket is not { } status) return ApproachCode.None;
-        if (ConfrontationRules.EnforcesRacket(npc, role, status) && !enforcedToday) return ApproachCode.Racket;
+        if (ConfrontationRules.EnforcesRacket(npc, style, status) && !enforcedToday) return ApproachCode.Racket;
         if (canPay && (RacketRules.OfferDue(status) || status == RacketStatus.Refused) && !approachedToday)
             return ApproachCode.Offer;
         return ApproachCode.None;

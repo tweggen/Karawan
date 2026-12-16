@@ -59,6 +59,8 @@ lane_a() {
     run tale-rumour            tests/game/tale-rumour.json
     # S5-e2: the player drives a raider to the rival's place.
     run tale-sides-drive       tests/game/tale-sides-drive.json
+    # KAR-585: a police officer hits back and does not run from the fight.
+    run tale-police            tests/game/tale-police.json
 }
 
 lane_b() {

@@ -129,8 +129,8 @@ public class RacketTests
     [Fact]
     public void OnlyAFightingMemberWithLowFearEnforcesARefusal()
     {
-        var fighter = new RoleDefinition { Id = "hustler", OnAssault = "fight" };
-        var worker = new RoleDefinition { Id = "worker" };
+        var fighter = FightStyles.Brawl;
+        FightStyle worker = null;
         var m = Npc(1);
         m.GroupId = 3;
         Assert.True(ConfrontationRules.EnforcesRacket(m, fighter, RacketStatus.Refused));

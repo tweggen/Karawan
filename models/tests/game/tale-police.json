@@ -1,0 +1,128 @@
+{
+  "name": "tale-police",
+  "description": "KAR-585 (owner D1, D2): the player punches a police officer; it hits back, takes two of the player's punches without running away (any brawler breaks off for fear at the second), and only breaks off when the player boards the ship (headless, tests/run-game-script.sh)",
+  "globalTimeout": 240,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.world.traffic",
+        "code": "off"
+      },
+      "comment": "KAR-551: no NPC cars - any vehicle touching an attacker ends its fight (crash)"
+    },
+    {
+      "expect": {
+        "type": "test.world.trafficStopped"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the start"
+    },
+    {
+      "inject": {
+        "type": "test.tale.approach",
+        "code": "role:authority"
+      },
+      "comment": "walk up to a police officer on a level spot, facing it"
+    },
+    {
+      "expect": {
+        "type": "test.tale.approached"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 300
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      },
+      "comment": "faces it, punches until it lands"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.started"
+      },
+      "timeout": 5,
+      "comment": "D1: the officer hits back - before KAR-585 it fled at once"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.strike"
+      },
+      "timeout": 15,
+      "comment": "it has reached the player"
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.hit"
+      },
+      "timeout": 5,
+      "comment": "one"
+    },
+    {
+      "sleep": 600
+    },
+    {
+      "inject": {
+        "type": "test.player.punch"
+      }
+    },
+    {
+      "expect": {
+        "type": "tale.confront.hit"
+      },
+      "timeout": 5,
+      "comment": "two: its fear is far above the ceiling now - a brawler would flee here"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.strike"
+      },
+      "timeout": 10,
+      "comment": "D2: it fights on"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      },
+      "comment": "the player gets away by boarding the ship"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.ended",
+        "codeMatches": ":(ship|crash)$"
+      },
+      "timeout": 30,
+      "comment": "it ends for the ship - a 'fled' end before it would be dropped while this waits, and the step would time out"
+    }
+  ]
+}

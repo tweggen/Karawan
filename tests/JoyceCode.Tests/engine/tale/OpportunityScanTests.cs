@@ -93,7 +93,7 @@ public class OpportunityScanTests
     [Fact]
     public void ApproachRules_AsTheDriverHadThem()
     {
-        var fighter = new RoleDefinition { OnAssault = "fight" };
+        var fighter = FightStyles.Brawl;
         var gang = new NpcSchedule { NpcId = 1, GroupId = 7, Properties = new() { ["fear"] = 0.1f }, Trust = new() };
         var loner = new NpcSchedule { NpcId = 2, GroupId = -1, Properties = new() { ["fear"] = 0.1f }, Trust = new() };
 
