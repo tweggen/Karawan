@@ -79,7 +79,7 @@ public class ConfrontationRulesTests
     [Fact]
     public void OneInstigatorAtATimeAndEveryEndStampsTheCooldown()
     {
-        var book = new ConfrontationBook();
+        var book = new FightBook();
         Assert.True(book.TryBegin(1, T0));
         Assert.False(book.TryBegin(1, T0));          // already fighting
         Assert.False(book.TryBegin(2, T0));          // one instigator
@@ -120,18 +120,19 @@ public class ConfrontationRulesTests
     [Fact]
     public void BackupsJoinOnlyARunningFightAtMostTwo()
     {
-        var book = new ConfrontationBook();
-        Assert.False(book.TryBeginBackup(2, T0));                 // no fight to join
-        Assert.True(book.TryBegin(1, T0));
+        var book = new FightBook();
+        Assert.False(book.TryBeginBackup(2, T0, 1));              // no fight to join
+        Assert.True(book.TryBegin(1, T0, GangBackup.Instance));
+        int fight = book.CurrentId;
         Assert.Equal(1, book.Instigator);
         Assert.False(book.TryBegin(5, T0));                       // still one instigator
-        Assert.True(book.TryBeginBackup(2, T0));
-        Assert.True(book.TryBeginBackup(3, T0));
-        Assert.False(book.TryBeginBackup(4, T0));                 // two backups at most
+        Assert.True(book.TryBeginBackup(2, T0, fight));
+        Assert.True(book.TryBeginBackup(3, T0, fight));
+        Assert.False(book.TryBeginBackup(4, T0, fight));          // two backups at most
         Assert.Equal(3, book.ActiveCount);
         book.End(1, T0);
         Assert.Equal(-1, book.Instigator);                        // the backups fight on, no instigator
-        Assert.False(book.TryBeginBackup(4, T0));
+        Assert.False(book.TryBeginBackup(4, T0, fight));
         book.End(2, T0);
         Assert.True(book.InCooldown(2, T0.AddHours(1)));          // a backup's end stamps the cooldown too
         book.End(3, T0);

@@ -905,7 +905,7 @@ public class TaleModule : AModule
         // KAR-548), a fight runs, or an NPC walks up.
         if (TaleNarrationBindings.Session != null) { _driverState($"NPC {TaleNarrationBindings.Session.NpcId} talks"); return; }
         if (!I.Get<nogame.modules.story.Narration>().MayStartTalking()) { _driverState("a narration runs"); return; }
-        if (_taleManager.Confrontations.ActiveCount >= ConfrontationBook.MaxInstigators) { _driverState("a fight runs"); return; }
+        if (_taleManager.Confrontations.ActiveCount >= FightBook.MaxInstigators) { _driverState("a fight runs"); return; }
         if (_taleManager.Racket.WalkingUp >= 0) { _driverState($"NPC {_taleManager.Racket.WalkingUp} walks up"); return; }
         var roles = I.TryGet<RoleRegistry>();
         if (roles == null) return;

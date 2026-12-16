@@ -69,7 +69,7 @@ public static class RacketRules
 
 /// <summary>
 /// The racket's per-group stamps (R4 and the walk-up): at most one approach and one racket fight per
-/// group per game day. In memory, like <see cref="ConfrontationBook"/>'s cooldowns: a reload resets them.
+/// group per game day. In memory, like <see cref="FightBook"/>'s cooldowns: a reload resets them.
 /// </summary>
 public sealed class RacketBook
 {

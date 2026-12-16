@@ -1362,6 +1362,18 @@ public class TaleManager
 
 
     /// <summary>
+    /// KAR-588: who joins a fight <paramref name="npc"/> leads (FightJoinPolicies.For: its group's type,
+    /// then its role); null when nobody does.
+    /// </summary>
+    public IFightJoinPolicy JoinPolicyOf(NpcSchedule npc)
+    {
+        if (npc == null) return null;
+        string groupType = npc.GroupId >= 0 ? GetGroup(npc.ClusterIndex, npc.GroupId)?.Type : null;
+        return FightJoinPolicies.For(npc, RoleOf(npc.Role), groupType);
+    }
+
+
+    /// <summary>
     /// Why the approach driver would send <paramref name="npc"/> to the player now (<see cref="ApproachRules"/>
     /// over this manager's groups, books and cooldowns). <paramref name="racketCache"/> keeps the group
     /// statuses of one pass. Logical thread.
@@ -1559,7 +1571,8 @@ public class TaleManager
     private PlayerRequests _playerRequests;
 
     /// <summary>TALE S4b (KAR-541): who is confronting the player, and the cooldowns.</summary>
-    public ConfrontationBook Confrontations { get; } = new();
+    /** KAR-588: the fight running now (a FightEncounter) and the cooldowns. */
+    public FightBook Confrontations { get; } = new();
 
 
     /// <summary>

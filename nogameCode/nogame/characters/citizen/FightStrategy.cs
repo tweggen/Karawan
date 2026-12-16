@@ -149,14 +149,16 @@ public class FightStrategy : AOneOfStrategy
         float max = FightHealthRules.StartHealth(npc, TaleManager.FightStyleOf(npc));
         if (_entity.IsAlive) _entity.Set(new FightHealth { Value = max, Max = max });
 
-        // "<npc>" for the instigator, "<npc>:backup" for a groupmate who joined (T3, KAR-547).
-        bool backup = TaleManager.Confrontations.Instigator is int i && i >= 0 && i != NpcId;
+        // "<npc>" for the lead, "<npc>:backup" for an NPC who joined its encounter (T3, KAR-547/588).
+        bool backup = TaleManager.Confrontations.RoleOf(NpcId) == FightRole.Backup;
         if (engine.DebugFilter.Is(_dc) && _entity.IsAlive && _entity.Has<engine.joyce.components.Transform3ToWorld>()
             && nogame.modules.tale.TaleNarrationBindings.TryGetGameState() is { } gs)
             Trace(_dc, $"NPC {NpcId} starts confronting the player{(backup ? " as a backup" : "")} at "
                        + $"{System.Numerics.Vector3.Distance(_entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation, gs.PlayerPosition):F1} m "
                        + $"with fight health {max:F0}.");
         ConfrontEvents.Push(ConfrontEvents.Started, backup ? $"{NpcId}:backup" : NpcId.ToString());
+        if (backup && TaleManager.Confrontations.Current is { } encounter)
+            ConfrontEvents.Push(ConfrontEvents.Joined, $"{NpcId}:{encounter.Id}:{encounter.JoinPolicy?.Id}");
 
         base.OnEnter();
     }
@@ -169,7 +171,7 @@ public class FightStrategy : AOneOfStrategy
         if (_entity.IsAlive && _entity.Has<FightHealth>()) _entity.Remove<FightHealth>();
         string reason = EndReason ?? ConfrontEvents.ReasonPurged;
         EndReason = reason;
-        TaleManager.Confrontations.End(NpcId, nogame.modules.tale.TaleNarrationBindings.GameNow());
+        TaleManager.Confrontations.End(NpcId, nogame.modules.tale.TaleNarrationBindings.GameNow(), reason);
         _reportOutcome(reason);
         ConfrontEvents.Push(ConfrontEvents.Ended, $"{NpcId}:{reason}");
     }

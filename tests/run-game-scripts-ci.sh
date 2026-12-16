@@ -61,6 +61,8 @@ lane_a() {
     run tale-sides-drive       tests/game/tale-sides-drive.json
     # KAR-585: a police officer hits back and does not run from the fight.
     run tale-police            tests/game/tale-police.json
+    # KAR-588: a second officer within 40 m joins the fight (police backup).
+    run tale-police-backup     tests/game/tale-police-backup.json
 }
 
 lane_b() {

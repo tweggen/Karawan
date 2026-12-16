@@ -152,6 +152,14 @@ Today every entry is `brawl`, with one `FightStrategy` class.
 
 ### 3.4 Fights that involve others: the encounter (owner, 2026-12-16)
 
+> **Built (KAR-588, 2026-12-16)**, with these differences from the text below:
+> - `TaleManager.Confrontations` keeps its name; its class is `FightBook`.
+> - A grouped NPC that is neither in a gang nor police still calls its groupmates (`GangBackup`), as
+>   S4b's T3 did; only an NPC in no group calls nobody.
+> - `PoliceBackup` also calls the lead's own unit.
+> - New event `tale.confront.joined` (`<npc>:<encounter>:<policy>`).
+> - New test selector `police:make`, which makes two nearby NPCs officers (declared test state).
+
 The owner asked for the architecture to be prepared for fights that draw in other gang or police
 members. Today a fight is one NPC's affair:
 - `ConfrontationBook` keeps one instigator and up to two backups (`MaxInstigators`, `MaxBackups`,

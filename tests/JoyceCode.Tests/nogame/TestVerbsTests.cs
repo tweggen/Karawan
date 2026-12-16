@@ -111,6 +111,7 @@ public class TestVerbsTests
                 global::nogame.characters.citizen.ConfrontEvents.Strike,
                 global::nogame.characters.citizen.ConfrontEvents.Hit,
                 global::nogame.characters.citizen.ConfrontEvents.Ended,
+                global::nogame.characters.citizen.ConfrontEvents.Joined,
                 global::nogame.characters.citizen.ConfrontEvents.Down,
                 global::nogame.characters.citizen.ConfrontEvents.Up,
                 global::nogame.characters.citizen.ConfrontEvents.Outcome,

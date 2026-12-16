@@ -96,10 +96,12 @@ public class ConfrontBehavior : ABehavior
         _lastPunch = punch;
         ConfrontEvents.Push(ConfrontEvents.Hit, $"{_npcId}:{punch}");
         nogame.modules.tale.PlayerActionReporter.Report(_npcId, engine.tale.PlayerAction.DefendSelf, _position);
+        // A strike in progress is broken off - its attack token is free (KAR-588), whether it goes down or staggers.
+        if (_strikeT >= 0f) _releaseToken();
         // KAR-587: the punch costs fight health; at 0 the NPC goes down (FightStrategy's next part).
         if (_fight.TakePunch()) return;
 
-        _strikeT = -1f;                       // a strike in progress is broken off
+        _strikeT = -1f;
         _clip = null;
         _driver.Reset();
         _staggerLeft = ConfrontationRules.StaggerSeconds;
@@ -234,8 +236,15 @@ public class ConfrontBehavior : ABehavior
         }
         else if (_nextStrikeIn <= 0f && _cmd.PunchRightAnim != null)
         {
-            _startStrike(entity);
-            return;
+            /*
+             * KAR-588: an attack token first - at most FightEncounter.AttackTokens participants strike
+             * at once; the others hold their ground, facing the player, until one is free.
+             */
+            if (I.Get<TaleManager>().Confrontations.TryTakeAttackToken(_npcId))
+            {
+                _startStrike(entity);
+                return;
+            }
         }
 
         I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
@@ -283,11 +292,15 @@ public class ConfrontBehavior : ABehavior
         I.Get<engine.joyce.TransformApi>().SetTransforms(entity, true, 0x0000ffff, _orientation, _position);
         if (_strikeT >= ConfrontationRules.StrikeSeconds)
         {
+            _releaseToken();
             _strikeT = -1f;
             _clip = null;          // back to idle on the next frame
             _driver.Reset();
         }
     }
+
+
+    private void _releaseToken() => I.TryGet<TaleManager>()?.Confrontations.ReleaseAttackToken(_npcId);
 
 
     /** KAR-570: who punched, for the knockout screen - role and group, as the player could see them. */

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace engine.tale;
 
@@ -164,80 +165,105 @@ public static class ConfrontationRules
 
 
 /**
- * TALE S4b: who is fighting the player now, and who did lately. One instigator at a time
- * (backups come with B-d); every end stamps the cooldown, whatever started it. Thread-safe;
- * in memory only (a confrontation is transient).
+ * TALE S4b: who is fighting the player now, and who did lately. KAR-588 (TALE-FIGHT-STRATEGIES.md
+ * §3.4; was ConfrontationBook): the fight running now is a FightEncounter - one at a time - with a
+ * lead, the backups its join policy lets in, and the attack tokens. Every end stamps the cooldown,
+ * whatever started it. Thread-safe; in memory only (a fight is transient).
  */
-public sealed class ConfrontationBook
+public sealed class FightBook
 {
+    /** One encounter at a time: no new lead while anyone still fights. */
     public const int MaxInstigators = 1;
-    /** T3 (B-d): groupmates who join the instigator. */
-    public const int MaxBackups = 2;
 
     private readonly object _lo = new();
-    private readonly HashSet<int> _active = new();
     private readonly Dictionary<int, DateTime> _ended = new();
-    private int _instigator = -1;
+    private FightEncounter _current;
+    private int _nextId = 1;
 
 
-    /** Who started the fight now running (-1 when none): the one who takes the cash on a knockout. */
-    public int Instigator { get { lock (_lo) return _instigator; } }
+    /** The encounter running now, or null. Read its getters only; the book changes it. */
+    public FightEncounter Current { get { lock (_lo) return _current; } }
+
+    /** The running encounter's id, or 0 when none runs. */
+    public int CurrentId { get { lock (_lo) return _current?.Id ?? 0; } }
+
+    /** Who started the fight now running, while it still fights (-1 when none): the one who takes the cash on a knockout. */
+    public int Instigator { get { lock (_lo) return _current?.Lead ?? -1; } }
 
 
-    public bool IsActive(int npcId) { lock (_lo) return _active.Contains(npcId); }
+    public bool IsActive(int npcId) { lock (_lo) return _current?.Has(npcId) == true; }
 
     /** Who is fighting the player now. */
-    public List<int> ActiveIds() { lock (_lo) return new List<int>(_active); }
+    public List<int> ActiveIds() { lock (_lo) return _current?.Participants.Select(p => p.NpcId).ToList() ?? new List<int>(); }
 
-    public int ActiveCount { get { lock (_lo) return _active.Count; } }
+    public int ActiveCount { get { lock (_lo) return _current?.Count ?? 0; } }
+
+    /** <paramref name="npcId"/>'s role in the running encounter, or null. */
+    public FightRole? RoleOf(int npcId) { lock (_lo) return _current?.RoleOf(npcId); }
 
 
     public bool InCooldown(int npcId, DateTime gameNow)
     {
-        lock (_lo)
-            return _ended.TryGetValue(npcId, out var at) && gameNow >= at && gameNow < at + ConfrontationRules.Cooldown;
+        lock (_lo) return _cooling(npcId, gameNow);
     }
 
 
-    /** Start a confrontation of <paramref name="npcId"/>, if the limits allow; false otherwise. */
-    public bool TryBegin(int npcId, DateTime gameNow)
+    private bool _cooling(int npcId, DateTime gameNow) =>
+        _ended.TryGetValue(npcId, out var at) && gameNow >= at && gameNow < at + ConfrontationRules.Cooldown;
+
+
+    /**
+     * Start an encounter led by <paramref name="npcId"/>, if none runs and it is not cooling down;
+     * <paramref name="joinPolicy"/> decides who may join it (null: nobody). False otherwise.
+     */
+    public bool TryBegin(int npcId, DateTime gameNow, IFightJoinPolicy joinPolicy = null)
     {
         lock (_lo)
         {
-            if (_active.Contains(npcId)) return false;
-            if (_active.Count >= MaxInstigators) return false;
-            if (_ended.TryGetValue(npcId, out var at) && gameNow >= at && gameNow < at + ConfrontationRules.Cooldown)
-                return false;
-            _active.Add(npcId);
-            _instigator = npcId;
+            if (_current != null || _cooling(npcId, gameNow)) return false;
+            _current = new FightEncounter(_nextId++, npcId, gameNow, joinPolicy);
             return true;
         }
     }
 
 
-    /** T3 (B-d): join the fight running now as a backup, if there is one and room. */
-    public bool TryBeginBackup(int npcId, DateTime gameNow)
+    /**
+     * T3 (B-d): join encounter <paramref name="encounterId"/> as a backup - if it still runs, its lead
+     * still fights, its policy has room, and <paramref name="npcId"/> is not cooling down. The id
+     * keeps a call from an encounter that has ended from adding the NPC to the next one.
+     */
+    public bool TryBeginBackup(int npcId, DateTime gameNow, int encounterId)
     {
         lock (_lo)
         {
-            if (_instigator < 0 || _active.Contains(npcId)) return false;
-            if (_active.Count >= MaxInstigators + MaxBackups) return false;
-            if (_ended.TryGetValue(npcId, out var at) && gameNow >= at && gameNow < at + ConfrontationRules.Cooldown)
-                return false;
-            _active.Add(npcId);
-            return true;
+            if (_current == null || _current.Id != encounterId || _cooling(npcId, gameNow)) return false;
+            return _current.TryJoin(npcId);
         }
     }
 
 
-    /** End it; stamps the cooldown. Harmless for an NPC that was not fighting. */
-    public void End(int npcId, DateTime gameNow)
+    /** May <paramref name="npcId"/> strike now? It takes one of the encounter's AttackTokens, or holds one already. */
+    public bool TryTakeAttackToken(int npcId)
+    {
+        lock (_lo) return _current?.TryTakeToken(npcId) == true;
+    }
+
+
+    /** The strike is over (or broken off): its token is free for the next. */
+    public void ReleaseAttackToken(int npcId)
+    {
+        lock (_lo) _current?.ReleaseToken(npcId);
+    }
+
+
+    /** End it for <paramref name="npcId"/>; stamps the cooldown. Harmless for an NPC that was not fighting. */
+    public void End(int npcId, DateTime gameNow, string reason = null)
     {
         lock (_lo)
         {
-            if (!_active.Remove(npcId)) return;
+            if (_current == null || !_current.Leave(npcId, reason)) return;
             _ended[npcId] = gameNow;
-            if (_instigator == npcId || _active.Count == 0) _instigator = -1;
+            if (_current.IsOver) _current = null;
         }
     }
 }

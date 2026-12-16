@@ -44,6 +44,15 @@ public static class TestVerbs
     public const string Approach = "test.tale.approach";
     public const string Approached = "test.tale.approached";
     /**
+     * KAR-588: the approach selector "police:make" - declared test state (rule c024cefd): an NPC not in
+     * a gang, with another ready NPC between DeputyMinDistance and DeputyMaxDistance of it; both become
+     * police officers (role authority). Officers are rare, and which ones stand near each other differs
+     * between runs. The approach then walks up to the first.
+     */
+    public const string PoliceMakeSelector = "police:make";
+    /** Far enough that the player's punch reaches the approached officer only; well inside police backup range (40 m). */
+    public const float DeputyMinDistance = 3f, DeputyMaxDistance = 30f;
+    /**
      * KAR-541 (S4b T2): give the nearest ready NPC of a fighting role a grudge - trust 0, hit_me,
      * fear pinned - and bring the player within its reach. Made-up state, like Need; the
      * confrontation itself is the game's. Reports Provoked.
@@ -414,6 +423,8 @@ public static class TestVerbs
             // KAR-547: of this role (any, if empty), with a groupmate near enough to back it up (the verb checks that).
             "backed" => value.Length == 0 || value == "make" || roleOf(npcId) == value,
             "offer" => offerTypeOf(npcId) == value,
+            // KAR-588: any NPC - the verb checks there is a second one near it, and makes both police.
+            "police" => value == "make",
             _ => false
         };
     }
