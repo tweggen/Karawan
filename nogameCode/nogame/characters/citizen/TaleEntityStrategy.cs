@@ -316,8 +316,7 @@ public class TaleEntityStrategy : AOneOfStrategy
             return;
         }
         var npc = _taleManager.GetSchedule(_npcId);
-        var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
-        if (!ConfrontationRules.HoldsGrudge(npc, role)) return;
+        if (!ConfrontationRules.HoldsGrudge(npc, _taleManager.FightStyleOf(npc))) return;
         _mayConfront("grudge");
     }
 
@@ -331,13 +330,13 @@ public class TaleEntityStrategy : AOneOfStrategy
     {
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
         var npc = _taleManager.GetSchedule(_npcId);
-        var role = I.TryGet<RoleRegistry>()?.Get(npc?.Role ?? "");
         if (gameState == null || gameState.PlayerEntity != 1) return false;
         if (nogame.modules.tale.TaleNarrationBindings.Session != null) return false;
-        if (!ConfrontationRules.HitsBack(npc, role)) return false;
+        // KAR-585: by its fight style - its group's type, then its role (police whatever their fear).
+        if (!ConfrontationRules.Fights(npc, _taleManager.FightStyleOf(npc))) return false;
         if (!_taleManager.Confrontations.TryBegin(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
             return false;
-        Trace(_dc, $"NPC {_npcId} ({npc.Role}) confronts the player: {why}.");
+        Trace(_dc, $"NPC {_npcId} ({npc.Role}, g{npc.GroupId}) confronts the player: {why}.");
         _capturePreInterruptStrategy();
         TriggerStrategy("confront");
         _callBackup();
@@ -405,7 +404,7 @@ public class TaleEntityStrategy : AOneOfStrategy
         var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
         if (_taleManager.Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, now)) return;
         var status = _taleManager.GetGroupRacket(npc.ClusterIndex, npc.GroupId, now);
-        if (!ConfrontationRules.EnforcesRacket(npc, I.TryGet<RoleRegistry>()?.Get(npc.Role ?? ""), status)) return;
+        if (!ConfrontationRules.EnforcesRacket(npc, _taleManager.FightStyleOf(npc), status)) return;
         if (_mayConfront("racket")) _taleManager.Racket.StampEnforcement(npc.ClusterIndex, npc.GroupId, now);
     }
 

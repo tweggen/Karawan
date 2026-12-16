@@ -532,7 +532,7 @@ public class TestVerbsModule : AModule
             var npc = tm.GetSchedule(id);
             if (npc == null) continue;
             if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
-            if (requireFighter && roles.Get(npc.Role ?? "")?.FightsBack != true) continue;
+            if (requireFighter && !_brawler(npc)) continue;
             var at = e.Get<Transform3ToWorld>().Matrix.Translation;
             bool backed = selector.StartsWith("backed:");
             // KAR-547: a fight of one is one with no groupmate in backup range - else T3 brings
@@ -574,7 +574,7 @@ public class TestVerbsModule : AModule
         foreach (var (id, e, _) in ready)
         {
             var n = tm.GetSchedule(id);
-            if (n == null || roles.Get(n.Role ?? "")?.FightsBack != true) continue;
+            if (n == null || !_brawler(n)) continue;
             var mates = tm.GetGroupmates(id);
             var at = e.Get<Transform3ToWorld>().Matrix.Translation;
             float nearest = float.PositiveInfinity;
@@ -734,7 +734,7 @@ public class TestVerbsModule : AModule
             _fail($"{Approach}: no NPC ready to talk matches '{selector}' (or all are fighting / cooling down)");
             return;
         }
-        if (I.Get<RoleRegistry>().Get(p.Npc.Role ?? "")?.FightsBack == true) _pinFear(p.Npc);
+        if (I.Get<TaleManager>().FightStyleOf(p.Npc) != null) _pinFear(p.Npc);
         var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = _approachDirection(at, player, PunchReach, p.E);
@@ -880,12 +880,18 @@ public class TestVerbsModule : AModule
     }
 
 
-    /** KAR-563: does the NPC's role keep out of fights (no grudge, no hitting back)? */
-    private static bool _peaceful(NpcSchedule npc)
-    {
-        var role = I.Get<RoleRegistry>().Get(npc?.Role ?? "");
-        return role != null && !role.FightsBack;
-    }
+    /** KAR-563: does the NPC keep out of fights (no grudge, no hitting back)? KAR-585: no fight style at all. */
+    private static bool _peaceful(NpcSchedule npc) =>
+        npc != null && I.Get<TaleManager>().FightStyleOf(npc) == null;
+
+
+    /**
+     * KAR-585: a fighter the fight scripts can rely on - one that fights (its fight style: group type,
+     * then role) and breaks off on fear as S4b's scripts expect. Police fight on (owner D2); scripts
+     * that want police name them (tale-police).
+     */
+    private static bool _brawler(NpcSchedule npc) =>
+        I.Get<TaleManager>().FightStyleOf(npc) is { FleesOnFear: true };
 
 
     /** KAR-563: an NPC ready to talk, matching the selector (peaceful if asked), whose script has the node; -1 if none. */
@@ -1338,7 +1344,7 @@ public class TestVerbsModule : AModule
         foreach (var (id, e, _) in ready)
         {
             var npc = tm.GetSchedule(id);
-            if (npc == null || roles.Get(npc.Role ?? "")?.FightsBack != true) continue;
+            if (npc == null || !_brawler(npc)) continue;
             ++fighters;
             if (npc.GroupId < 0) continue;
             ++grouped;
@@ -1367,7 +1373,7 @@ public class TestVerbsModule : AModule
                 var o = tm.GetSchedule(oid);
                 if (o == null) continue;
                 float d = Vector3.Distance(oe.Get<Transform3ToWorld>().Matrix.Translation, at);
-                if (d < NearGangGrudgeFree && ConfrontationRules.HoldsGrudge(o, roles.Get(o.Role ?? "")))
+                if (d < NearGangGrudgeFree && ConfrontationRules.HoldsGrudge(o, tm.FightStyleOf(o)))
                 {
                     ++grudged;
                     crowded = true;
@@ -1577,7 +1583,7 @@ public class TestVerbsModule : AModule
                 ? Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, gameState.PlayerPosition) : -1f;
             Warning($"TestVerbsModule: NPC {npcId} holds a grudge but has not confronted the player after {seconds} s: "
                     + $"part {part}, distance {d:F1} m, alive {e.IsAlive}, holdsGrudge "
-                    + $"{ConfrontationRules.HoldsGrudge(npc, I.Get<RoleRegistry>().Get(npc?.Role ?? ""))}, "
+                    + $"{ConfrontationRules.HoldsGrudge(npc, I.Get<TaleManager>().FightStyleOf(npc))}, "
                     + $"fear {npc?.Properties?.GetValueOrDefault("fear"):F2}, trust {PlayerTrust.Get(npc):F2}, "
                     + $"cooldown {tm.Confrontations.InCooldown(npcId, now)}, fights {tm.Confrontations.ActiveCount}, "
                     + $"walkingUp {tm.Racket.WalkingUp}, session {TaleNarrationBindings.Session?.NpcId}, "

@@ -10,8 +10,8 @@ namespace engine.tale;
  *
  * Why temperament and not anger: anger starts at 0-0.1, fear at 0.05-0.2, and every act of the
  * player raises fear more than anger (a punch +0.25 fear, +0.15 anger) - a victim is always more
- * afraid than angry. Whether it hits back is its role's nature (RoleDefinition.OnAssault), bounded
- * by a fear ceiling.
+ * afraid than angry. Whether it hits back is its FightStyle (KAR-585: its group's type, else its
+ * role's nature, RoleDefinition.OnAssault), bounded by a fear ceiling the police style ignores.
  */
 public static class ConfrontationRules
 {
@@ -101,9 +101,19 @@ public static class ConfrontationRules
         npc?.Properties != null && npc.Properties.TryGetValue(fact, out var v) && v >= 1f;
 
 
-    /** T1: the player just hit <paramref name="npc"/> (its fear already includes the hit): does it hit back? */
-    public static bool HitsBack(NpcSchedule npc, RoleDefinition role) =>
-        npc != null && role != null && role.FightsBack && _fear(npc) <= FearCeiling;
+    /*
+     * KAR-585: may an NPC of this style start a fight now? Below the fear ceiling - or whatever its
+     * fear, for a style that starts despite it (police, owner D2). No style: it never fights.
+     */
+    static bool _mayStart(NpcSchedule npc, FightStyle style) =>
+        npc != null && style != null && (style.StartsDespiteFear || _fear(npc) <= FearCeiling);
+
+
+    /**
+     * T1: the player just hit <paramref name="npc"/> (its fear already includes the hit): does it hit
+     * back? <paramref name="style"/> is FightStyles.For the NPC (KAR-585: by group, then role).
+     */
+    public static bool Fights(NpcSchedule npc, FightStyle style) => _mayStart(npc, style);
 
 
     /**
@@ -112,9 +122,9 @@ public static class ConfrontationRules
      * found out that the player acted against its group: the traitor is hunted while the NPC's trust
      * is below SideRules.BetrayalGrudgeTrust.
      */
-    public static bool HoldsGrudge(NpcSchedule npc, RoleDefinition role)
+    public static bool HoldsGrudge(NpcSchedule npc, FightStyle style)
     {
-        if (npc == null || role == null || !role.FightsBack || _fear(npc) > FearCeiling) return false;
+        if (!_mayStart(npc, style)) return false;
         if (!PlayerTrust.Knows(npc)) return false;
         float trust = PlayerTrust.Get(npc);
         if ((_has(npc, FactHitMe) || _has(npc, FactRanMeOver)) && trust <= GrudgeTrust) return true;
@@ -134,14 +144,22 @@ public static class ConfrontationRules
         npc != null && npc.GroupId >= 0 && groupStanding <= BackupStanding && _fear(npc) <= FearCeiling;
 
 
-    /** T4 (KAR-548): does <paramref name="npc"/> enforce its group's racket - a fighting role, fear low, the player refused? */
-    public static bool EnforcesRacket(NpcSchedule npc, RoleDefinition role, RacketStatus groupStatus) =>
-        npc != null && npc.GroupId >= 0 && role?.FightsBack == true && _fear(npc) <= FearCeiling
-        && groupStatus == RacketStatus.Refused;
+    /** T4 (KAR-548): does <paramref name="npc"/> enforce its group's racket - a fighter (KAR-585: by its style), fear low, the player refused? */
+    public static bool EnforcesRacket(NpcSchedule npc, FightStyle style, RacketStatus groupStatus) =>
+        npc != null && npc.GroupId >= 0 && _mayStart(npc, style) && groupStatus == RacketStatus.Refused;
 
 
     /** Is <paramref name="npc"/> too afraid to go on? */
     public static bool TooAfraid(NpcSchedule npc) => _fear(npc) > FearCeiling;
+
+
+    /**
+     * KAR-585: does <paramref name="npc"/>, fighting with <paramref name="style"/>, break off a running
+     * fight for fear now? Only a style that flees on fear does (police do not, owner D2). An NPC with
+     * no style - a backup of any role (T3) - keeps S4b's rule.
+     */
+    public static bool BreaksOffInFear(NpcSchedule npc, FightStyle style) =>
+        (style?.FleesOnFear ?? true) && TooAfraid(npc);
 }
 
 

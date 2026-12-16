@@ -346,8 +346,8 @@ public class TakingSidesTests
     [Fact]
     public void TheRivalsFighters_HuntTheTraitor_UntilTheyTrustThePlayerAgain()
     {
-        var fighter = new RoleDefinition { Id = "hustler", OnAssault = "fight" };
-        var peaceful = new RoleDefinition { Id = "worker" };
+        var fighter = FightStyles.Brawl;
+        FightStyle peaceful = null;
         NpcSchedule Turned(float trust, float fear = 0.3f) => new()
         {
             NpcId = 9, Properties = new() { ["fear"] = fear, [SideRules.FactSidedAgainst] = 1f },

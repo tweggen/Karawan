@@ -929,10 +929,10 @@ public class TaleModule : AModule
             int id = e.Get<engine.tale.components.TaleNpcId>().NpcId;
             var npc = _taleManager.GetSchedule(id);
             if (npc == null) continue;
-            var role = roles.Get(npc.Role ?? "");
-            bool fighter = role?.FightsBack == true;
+            // KAR-585: a fighter is one with a fight style (its group's type, then its role).
+            bool fighter = _taleManager.FightStyleOf(npc) != null;
             // The rule is shared with S5-a's opportunity scan (KAR-554).
-            var code = _taleManager.ApproachCodeOf(npc, role, gameNow, canPay, racket);
+            var code = _taleManager.ApproachCodeOf(npc, gameNow, canPay, racket);
             // S5-c (KAR-556): else it may walk up with its request - surfaced, known, the rate allows.
             if (code == ApproachCode.None && _taleManager.MayAsk(npc, gameNow, requestQuest)) code = ApproachCode.Ask;
             if (code == ApproachCode.None) continue;

@@ -1350,11 +1350,23 @@ public class TaleManager
 
 
     /// <summary>
+    /// KAR-585: how <paramref name="npc"/> fights the player (FightStyles.For: its group's type, then
+    /// its role); null when it does not fight.
+    /// </summary>
+    public FightStyle FightStyleOf(NpcSchedule npc)
+    {
+        if (npc == null) return null;
+        string groupType = npc.GroupId >= 0 ? GetGroup(npc.ClusterIndex, npc.GroupId)?.Type : null;
+        return FightStyles.For(npc, RoleOf(npc.Role), groupType);
+    }
+
+
+    /// <summary>
     /// Why the approach driver would send <paramref name="npc"/> to the player now (<see cref="ApproachRules"/>
     /// over this manager's groups, books and cooldowns). <paramref name="racketCache"/> keeps the group
     /// statuses of one pass. Logical thread.
     /// </summary>
-    public ApproachCode ApproachCodeOf(NpcSchedule npc, RoleDefinition role, DateTime gameNow, bool canPay,
+    public ApproachCode ApproachCodeOf(NpcSchedule npc, DateTime gameNow, bool canPay,
         Dictionary<(int, int), RacketStatus?> racketCache = null)
     {
         if (npc == null || Confrontations.InCooldown(npc.NpcId, gameNow)) return ApproachCode.None;
@@ -1370,7 +1382,7 @@ public class TaleManager
                 if (racketCache != null) racketCache[key] = status;
             }
         }
-        return ApproachRules.CodeOf(npc, role, status,
+        return ApproachRules.CodeOf(npc, FightStyleOf(npc), status,
             npc.GroupId >= 0 && Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, gameNow),
             npc.GroupId >= 0 && Racket.ApproachedToday(npc.ClusterIndex, npc.GroupId, gameNow),
             canPay);
@@ -1579,7 +1591,7 @@ public class TaleManager
             {
                 var npc = GetSchedule(id);
                 if (npc == null || npc.GroupId < 0) return null;
-                return ApproachCodeOf(npc, RoleOf(npc.Role), gameNow, canPay, racket) == ApproachCode.Offer
+                return ApproachCodeOf(npc, gameNow, canPay, racket) == ApproachCode.Offer
                     ? $"the racket's offer (g{npc.GroupId})" : null;
             },
             Pressure.Active(gameNow), requestQuestRunning,

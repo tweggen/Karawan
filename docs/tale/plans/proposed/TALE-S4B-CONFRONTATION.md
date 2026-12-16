@@ -90,6 +90,11 @@ when the player loses or wins.
 
 ### 2.1 Who starts a confrontation (live only)
 
+> **Superseded in part (KAR-585, 2026-12-16):** who fights is now a fight style chosen by the
+> NPC's group type, then its role: gang and patrol-unit members whatever their role, police
+> officers everywhere, drifters and hustlers. Police start and keep fighting whatever their fear. See
+> [TALE-FIGHT-STRATEGIES.md](TALE-FIGHT-STRATEGIES.md) §3.1.
+
 A **confrontation** is one NPC fighting the player. It starts in the live game only - the DES and
 the bake have no player and do not change (gate: the scenario bake stays byte-identical).
 

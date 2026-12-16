@@ -20,8 +20,9 @@ public class ConfrontationRulesTests
     private readonly ITestOutputHelper _out;
     public ConfrontationRulesTests(ITestOutputHelper output) => _out = output;
 
-    private static readonly RoleDefinition Fighter = new() { Id = "hustler", OnAssault = "fight" };
-    private static readonly RoleDefinition Flees = new() { Id = "worker" };
+    /* KAR-585: the rules decide by fight style (FightStyles.For); a hustler brawls, a worker has none. */
+    private static readonly FightStyle Fighter = FightStyles.Brawl;
+    private static readonly FightStyle Flees = null;
     private static readonly DateTime T0 = new(2000, 1, 1, 12, 0, 0);
 
 
@@ -38,21 +39,21 @@ public class ConfrontationRulesTests
     public void AFightingRoleHitsBackWhileItsFearIsLow()
     {
         // A hustler starts at fear 0.10-0.20; the punch adds 0.25: 0.35-0.45 - it hits back.
-        Assert.True(ConfrontationRules.HitsBack(Npc(0.10f + 0.25f), Fighter));
-        Assert.True(ConfrontationRules.HitsBack(Npc(0.20f + 0.25f), Fighter));
-        Assert.True(ConfrontationRules.HitsBack(Npc(0.5f), Fighter));
+        Assert.True(ConfrontationRules.Fights(Npc(0.10f + 0.25f), Fighter));
+        Assert.True(ConfrontationRules.Fights(Npc(0.20f + 0.25f), Fighter));
+        Assert.True(ConfrontationRules.Fights(Npc(0.5f), Fighter));
         // The next punch inside the fight adds 0.25 more: above the ceiling - it flees.
-        Assert.False(ConfrontationRules.HitsBack(Npc(0.10f + 0.5f), Fighter));
+        Assert.False(ConfrontationRules.Fights(Npc(0.10f + 0.5f), Fighter));
         Assert.True(ConfrontationRules.TooAfraid(Npc(0.65f)));
+        Assert.True(ConfrontationRules.BreaksOffInFear(Npc(0.65f), Fighter));
     }
 
 
     [Fact]
     public void ARoleThatFleesNeverHitsBack()
     {
-        Assert.False(ConfrontationRules.HitsBack(Npc(0f), Flees));
-        Assert.False(ConfrontationRules.HitsBack(Npc(0f), new RoleDefinition { OnAssault = "flee" }));
-        Assert.False(ConfrontationRules.HitsBack(Npc(0f), null));
+        Assert.False(ConfrontationRules.Fights(Npc(0f), Flees));
+        Assert.Null(FightStyles.For(Npc(0f), new RoleDefinition { OnAssault = "flee" }, null));
         Assert.True(new RoleDefinition { OnAssault = "FIGHT" }.FightsBack);
     }
 
@@ -136,6 +137,7 @@ public class ConfrontationRulesTests
     }
 
 
+    /* The roles whose NATURE is to fight (onAssault); KAR-585 adds police and every gang member by style (FightStylesTests). */
     [Fact]
     public void TheShippedFightingRolesAreDrifterAndHustler()
     {
