@@ -2,7 +2,7 @@
 
 > Follows [TALE-S4B-CONFRONTATION.md](TALE-S4B-CONFRONTATION.md) (S4b, done). Folds in
 > [SOULSLIKE-COMBAT.md](../../../roadmap/proposed/SOULSLIKE-COMBAT.md) (2026-12-07), which stays as
-> the survey and the option detail. **Status:** decided (owner, 2026-12-16), tickets filed · **Written:** 2026-12-16 ·
+> the survey and the option detail. **Status:** decided (owner, 2026-12-16); tickets under epic KAR-584 · **Written:** 2026-12-16 ·
 > Line references are from `origin/master` at `60002a8c`.
 
 ## 0. Why
@@ -310,16 +310,16 @@ rest. Stage B starts after W2.
 | WP | Ticket title | Content | Done when |
 |---|---|---|---|
 | W0 (KAR-583) | Police rigs are worn by police officers only | §3.7 | xUnit: no role other than `authority` can draw a police rig, over the shipped seeds |
-| W1 | Fight styles: who fights, chosen by group then role | §3.1. `FightStyle`, `FightStyles.For`, `ConfrontationRules.Fights`, `BacksUp`/`EnforcesRacket` on the style. Owner rule change recorded in thinktank | xUnit for each D1/D2 case. Game script: punching a police officer starts a fight |
-| W2 | `FightStrategy` with engage and knocked-down phases, and NPC fight health | §3.2, §3.3. `ConfrontStrategyPart` becomes `FightStrategy` + `EngageStrategyPart`; `FightHealth` component; `KnockedDownStrategyPart`; fear break-off only for `FleesOnFear` | xUnit (damage, the phase transitions in a harness). Game script `tale-fight-down`: five landed punches put a fighter down, it gets up and resumes its routine, `lost_to_player` is reported |
-| W2b | Fight encounter: participants, join policies (gang and police backup), attack tokens | §3.4. `FightEncounter` in `FightBook`, `IFightJoinPolicy` with `GangBackup` (today's rule moved) and `PoliceBackup` (new), tokens | xUnit for both policies and the tokens. Game script: punching an officer with another officer near brings the second into the same fight |
-| W2c | Fight tactics: the hook, and Brawl | §3.5. `IFightTactic`, `FightTactics.For`, `FightStrategy.GiveUpStrategy` asks the tactic, `Brawl` holds at 3 m without a token | xUnit: Brawl's choices for each input. The fight scripts unchanged in outcome |
-| W3 | Fight HUD: NPC health bars, and the player's own | §3.6 | Game script reads the label of the fighter; screenshot in the PR |
-| W4 | Docs and conventions | TALE-S4B plan §2.1 points here; conventions updated ("drifters and hustlers hit back… all other roles flee" is superseded) | Part of W1/W2, not separate unless you prefer |
-| B1 | Attack is a bindable action with a gamepad button | §9.1 | `<fire>` is gone from `InputController._codeToMouseButton`; `attack` is in `nogame.bindings.json` with a mouse button and RB; touch unchanged |
-| B2 | Polytopes are rest points, and losing wakes you at the last one | §9.2, D7, D8 | Game script: rest, walk away, lose a fight, wake at the polytope with 1000 health. The rest point survives save and load |
-| B3 | Flasks, their maximum raised by cubes | §9.3, D9 | Game script: drink heals 400; a rest refills; 100 cubes add a flask. HUD shows the flasks |
-| B4 | Stamina | §9.3, D10 | Running and punching spend it, and the HUD shows it as a gauge. The fight scripts still pass with the test verbs refilling it |
+| W1 (KAR-585) | Fight styles: who fights, chosen by group then role | §3.1. `FightStyle`, `FightStyles.For`, `ConfrontationRules.Fights`, `BacksUp`/`EnforcesRacket` on the style. Owner rule change recorded in thinktank | xUnit for each D1/D2 case. Game script: punching a police officer starts a fight |
+| W2 (KAR-587) | `FightStrategy` with engage and knocked-down phases, and NPC fight health | §3.2, §3.3. `ConfrontStrategyPart` becomes `FightStrategy` + `EngageStrategyPart`; `FightHealth` component; `KnockedDownStrategyPart`; fear break-off only for `FleesOnFear` | xUnit (damage, the phase transitions in a harness). Game script `tale-fight-down`: five landed punches put a fighter down, it gets up and resumes its routine, `lost_to_player` is reported |
+| W2b (KAR-588) | Fight encounter: participants, join policies (gang and police backup), attack tokens | §3.4. `FightEncounter` in `FightBook`, `IFightJoinPolicy` with `GangBackup` (today's rule moved) and `PoliceBackup` (new), tokens | xUnit for both policies and the tokens. Game script: punching an officer with another officer near brings the second into the same fight |
+| W2c (KAR-589) | Fight tactics: the hook, and Brawl | §3.5. `IFightTactic`, `FightTactics.For`, `FightStrategy.GiveUpStrategy` asks the tactic, `Brawl` holds at 3 m without a token | xUnit: Brawl's choices for each input. The fight scripts unchanged in outcome |
+| W3 (KAR-590) | Fight HUD: NPC health bars, and the player's own | §3.6 | Game script reads the label of the fighter; screenshot in the PR |
+| W4 | Docs and conventions | TALE-S4B plan §2.1 points here; conventions updated ("drifters and hustlers hit back… all other roles flee" is superseded) | Folded into W1 (KAR-585) |
+| B1 (KAR-586) | Attack is a bindable action with a gamepad button | §9.1 | `<fire>` is gone from `InputController._codeToMouseButton`; `attack` is in `nogame.bindings.json` with a mouse button and RB; touch unchanged |
+| B2 (KAR-591) | Polytopes are rest points, and losing wakes you at the last one | §9.2, D7, D8 | Game script: rest, walk away, lose a fight, wake at the polytope with 1000 health. The rest point survives save and load |
+| B3 (KAR-593) | Flasks, their maximum raised by cubes | §9.3, D9 | Game script: drink heals 400; a rest refills; 100 cubes add a flask. HUD shows the flasks |
+| B4 (KAR-592) | Stamina | §9.3, D10 | Running and punching spend it, and the HUD shows it as a gauge. The fight scripts still pass with the test verbs refilling it |
 | C | Readable combat: wind-up, dodge, block/parry, lock-on | §9.4 | Planned once A and B are in, and the clip source (SOULSLIKE §6) is decided |
 
 ## 7. Not in this plan

@@ -21,4 +21,4 @@ pointer to the plan.
   flasks from cubes, stamina.
 - **Stage C:** readable combat, planned later.
 
-All owner decisions taken as recommended. Tickets filed.
+All owner decisions taken as recommended. Tickets: epic KAR-584 with KAR-583 and KAR-585 to KAR-593.
