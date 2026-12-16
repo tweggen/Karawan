@@ -51,8 +51,11 @@ public static class BakeVersions
      * Version 6: TALE S4-d (the reconciled group table and its relations are exported).
      * Version 7: KAR-549 (every scenario ends with a criminal group; a run without one is
      * repeated with the next simulation seed).
+     * Version 8: KAR-595 (groups are typed by their members' median wealth and the lower quartile
+     * of their morality; a group that keeps its identity keeps its type within a margin; the
+     * bake's NPCs carry their rank as their social order, which live detection shares).
      */
-    public const int Scenario = 7;
+    public const int Scenario = 8;
 }
 
 

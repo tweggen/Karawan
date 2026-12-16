@@ -74,7 +74,16 @@ public class CommunityDetector
     /// (there is no RelationshipTracker in the live game). Trust ids not
     /// present in the npcs dict (e.g. -1 = player) are ignored.
     /// </summary>
-    public GroupDetectionResult DetectFromSchedules(IReadOnlyDictionary<int, NpcSchedule> npcs)
+    public GroupDetectionResult DetectFromSchedules(IReadOnlyDictionary<int, NpcSchedule> npcs) =>
+        DetectFromSchedules(npcs, null);
+
+
+    /// <summary>
+    /// Runtime entry point with a closeness tie-break among equally strong ties (KAR-595): how
+    /// often a pair met, as the bake's detection uses it (KAR-522). Null: no tie-break.
+    /// </summary>
+    public GroupDetectionResult DetectFromSchedules(IReadOnlyDictionary<int, NpcSchedule> npcs,
+        Func<int, int, int>? closeness)
     {
         var edges = new List<(int a, int b, float w)>();
         foreach (var npc in npcs.Values)
@@ -94,7 +103,7 @@ public class CommunityDetector
                 edges.Add((npc.NpcId, otherId, avgTrust));
             }
         }
-        return DetectFromEdges(edges, npcs, null);
+        return DetectFromEdges(edges, npcs, closeness);
     }
 
 
@@ -111,6 +120,25 @@ public class CommunityDetector
             npc.GroupId = -1;
 
         if (edges.Count == 0) return result;
+
+        /*
+         * KAR-595: detect in social-order space when every NPC has one. Every tie-break below -
+         * the top-K ranking's pair mix, the sweep order, the lowest label - reads ids; the live
+         * game's ids are not the bake's, so the same trust graph gave other groups (pair
+         * agreement 0.4-0.9 against the bake's 1.0 when replayed in rank space).
+         */
+        var socialKeys = _socialKeys(npcs);
+        if (socialKeys != null)
+        {
+            var (keyOf, _) = socialKeys.Value;
+            edges = edges.Select(e => (keyOf(e.a), keyOf(e.b), e.w)).ToList();
+            if (closeness != null)
+            {
+                var byId = closeness;
+                var idOfKey = socialKeys.Value.idOf;
+                closeness = (a, b) => byId(idOfKey(a), idOfKey(b));
+            }
+        }
 
         if (MaxEdgesPerNode > 0)
             edges = SparsifyMutualTopK(edges, closeness);
@@ -185,8 +213,9 @@ public class CommunityDetector
             .OrderBy(m => m.Min())
             .ToList();
 
-        foreach (var members in communities)
+        foreach (var keys in communities)
         {
+            var members = socialKeys == null ? keys : keys.Select(socialKeys.Value.idOf).ToList();
             members.Sort();
             var group = new DetectedGroup
             {
@@ -215,6 +244,28 @@ public class CommunityDetector
 
         return result;
     }
+
+
+    /**
+     * The key of each NPC in detection order (its SocialOrder) and back, or null when any NPC
+     * has none or two share one: then detection orders by NpcId as it always did. An edge to an
+     * id outside <paramref name="npcs"/> keeps its id, moved clear of every social order.
+     */
+    private static (Func<int, int> keyOf, Func<int, int> idOf)? _socialKeys(IReadOnlyDictionary<int, NpcSchedule> npcs)
+    {
+        var keyById = new Dictionary<int, int>(npcs.Count);
+        var idByKey = new Dictionary<int, int>(npcs.Count);
+        foreach (var npc in npcs.Values)
+        {
+            if (npc.SocialOrder < 0 || npc.SocialOrder >= OutsideKeyBase) return null;
+            if (!idByKey.TryAdd(npc.SocialOrder, npc.NpcId)) return null;
+            keyById[npc.NpcId] = npc.SocialOrder;
+        }
+        return (id => keyById.TryGetValue(id, out int k) ? k : OutsideKeyBase + id,
+                key => idByKey.TryGetValue(key, out int id) ? id : key - OutsideKeyBase);
+    }
+
+    private const int OutsideKeyBase = 1 << 29;
 
 
     /// <summary>

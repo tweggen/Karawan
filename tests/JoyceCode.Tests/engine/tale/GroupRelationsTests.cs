@@ -186,6 +186,48 @@ public class GroupRelationsTests
     }
 
 
+    /**
+     * KAR-595: the start city's gang at its first re-detect (measured 2026-12-16), by means.
+     * The police officer left for another community; the other three continue the group. The
+     * detector types them as a new group would be; the kept group keeps its type within the
+     * margin, a new group does not get it.
+     */
+    [Fact]
+    public void Reconcile_AKeptGroupKeepsItsTypeWithinTheMargin_ANewGroupIsTypedStrictly()
+    {
+        var types = GroupTypeRegistryTests.MakeDefaultRegistry();
+        NpcSchedule Npc(int id, float wealth, float morality) => new()
+        {
+            NpcId = id, ClusterIndex = 1, Trust = new(),
+            Properties = new() { ["wealth"] = wealth, ["morality"] = morality }
+        };
+        // Median wealth 0.35, core morality 0: past the strict wealth limit (0.3), within the margin.
+        var npcs = new Dictionary<int, NpcSchedule>
+        {
+            [1] = Npc(1, 0.35f, 0.45f), [2] = Npc(2, 0.0f, 0.0f), [3] = Npc(3, 0.9f, 1.0f),
+            [4] = Npc(4, 0.0f, 0.0f),
+            [5] = Npc(5, 0.35f, 0.45f), [6] = Npc(6, 0.0f, 0.0f), [7] = Npc(7, 0.9f, 1.0f)
+        };
+        var social = new ClusterSocialState { ClusterIndex = 1, NextGroupId = 100 };
+        social.Groups[7] = new RuntimeGroup { GroupId = 7, Type = "criminal", MemberIds = new() { 1, 2, 3, 4 } };
+
+        var detection = new GroupDetectionResult { TotalGroups = 2 };
+        detection.Groups.Add(new DetectedGroup { GroupId = 501, Type = "social", MemberIds = new() { 1, 2, 3 } });
+        detection.Groups.Add(new DetectedGroup { GroupId = 502, Type = "social", MemberIds = new() { 5, 6, 7 } });
+
+        RuntimeSocialEvolver.Reconcile(1, social, detection, npcs, null, types);
+
+        Assert.Equal("criminal", social.Groups[7].Type);
+        Assert.Equal("social", social.Groups[100].Type);
+
+        // Without a registry that knows the old type, the detector's type stands.
+        social.Groups[7].Type = "criminal";
+        social.Groups[7].MemberIds = new() { 1, 2, 3, 4 };
+        RuntimeSocialEvolver.Reconcile(1, social, detection, npcs, null, new GroupTypeRegistry());
+        Assert.Equal("social", social.Groups[7].Type);
+    }
+
+
     [Fact]
     public void ModalHangout_IsTheMostCommonFirstVenue_TiesToTheLowerId()
     {

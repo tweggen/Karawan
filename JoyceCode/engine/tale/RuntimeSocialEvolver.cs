@@ -227,6 +227,12 @@ public class RuntimeSocialEvolver
         a.Trust[b.NpcId] = Math.Clamp(trustAtoB + delta, 0f, 1f);
         b.Trust[a.NpcId] = Math.Clamp(trustBtoA + delta, 0f, 1f);
 
+        // KAR-595: one more meeting, group detection's tie-break (the DES counts the same).
+        a.Meetings ??= new Dictionary<int, int>();
+        b.Meetings ??= new Dictionary<int, int>();
+        a.Meetings[b.NpcId] = a.Meetings.GetValueOrDefault(b.NpcId) + 1;
+        b.Meetings[a.NpcId] = b.Meetings.GetValueOrDefault(a.NpcId) + 1;
+
         // Parity with DES ProcessEncounter: remember the partner for
         // conditional postconditions.
         a.LastEncounterPartnerId = b.NpcId;
@@ -254,8 +260,20 @@ public class RuntimeSocialEvolver
         Func<int, int, string, string> nameProvider)
     {
         if (npcs.Count == 0) return new RedetectStats();
-        return Reconcile(clusterIndex, social, Detector.DetectFromSchedules(npcs), npcs, nameProvider);
+        return Reconcile(clusterIndex, social, Detector.DetectFromSchedules(npcs, MeetingsOf(npcs)), npcs, nameProvider);
     }
+
+
+    /**
+     * KAR-595: how often two NPCs met, from their Meetings (the larger of the two counts: they
+     * agree unless one side's snapshot is older), for detection's tie-break.
+     */
+    public static Func<int, int, int> MeetingsOf(IReadOnlyDictionary<int, NpcSchedule> npcs) => (a, b) =>
+    {
+        int ab = npcs.TryGetValue(a, out var na) && na.Meetings != null ? na.Meetings.GetValueOrDefault(b) : 0;
+        int ba = npcs.TryGetValue(b, out var nb) && nb.Meetings != null ? nb.Meetings.GetValueOrDefault(a) : 0;
+        return Math.Max(ab, ba);
+    };
 
 
     /// <summary>
@@ -271,7 +289,8 @@ public class RuntimeSocialEvolver
         ClusterSocialState social,
         GroupDetectionResult detection,
         IReadOnlyDictionary<int, NpcSchedule> npcs,
-        Func<int, int, string, string> nameProvider)
+        Func<int, int, string, string> nameProvider,
+        GroupTypeRegistry? types = null)
     {
         var stats = new RedetectStats();
         stats.Communities = detection.TotalGroups;
@@ -292,7 +311,7 @@ public class RuntimeSocialEvolver
             if (continues[i] != -1)
             {
                 group = social.Groups[continues[i]];
-                group.Type = community.Type;
+                group.Type = _typeOfKept(community, group.Type, npcs, types);
                 group.MemberIds = new List<int>(community.MemberIds);
                 stats.KeptIdentity++;
             }
@@ -363,6 +382,27 @@ public class RuntimeSocialEvolver
         social.Groups = newTable;
         social.Relations.Prune(newTable.Keys);
         return stats;
+    }
+
+
+    /**
+     * KAR-595: the type of a group a community continues. The detector classified the community
+     * as new; the same group keeps its type while its members stay within the type's limits
+     * loosened by GroupTypeRegistry.TypeHysteresis. <paramref name="types"/> null: the
+     * registered one. Without a registry, or one that does not know the old type (bare unit
+     * tests): the detector's type.
+     */
+    private static string _typeOfKept(DetectedGroup community, string previousType,
+        IReadOnlyDictionary<int, NpcSchedule> npcs, GroupTypeRegistry? types)
+    {
+        if (string.IsNullOrEmpty(previousType) || previousType == community.Type) return community.Type;
+        if (types == null)
+        {
+            try { types = I.Get<GroupTypeRegistry>(); }
+            catch { /* Registry not available (bare unit tests). */ }
+        }
+        if (types == null || !types.Has(previousType)) return community.Type;
+        return types.ClassifyGroup(community.MemberIds, npcs, previousType);
     }
 
 

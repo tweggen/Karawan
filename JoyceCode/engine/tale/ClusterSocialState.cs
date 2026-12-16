@@ -50,6 +50,9 @@ public class NpcSocialSnapshot
     public Dictionary<int, float> Trust = new();
     public Dictionary<string, float> SocialProps = new();
 
+    /** KAR-595: NpcSchedule.Meetings at the snapshot; empty in a save from before. */
+    public Dictionary<int, int> Meetings = new();
+
     /** TALE S2: the NPC's hearsay of the player; null if none. Immutable, shared by reference. */
     public PlayerHearsay Hearsay;
 }
@@ -111,6 +114,10 @@ public class ClusterSocialState
         {
             foreach (var (id, t) in npc.Trust) snap.Trust[id] = t;
         }
+        if (npc.Meetings != null)
+        {
+            foreach (var (id, m) in npc.Meetings) snap.Meetings[id] = m;
+        }
         if (npc.Properties != null)
         {
             foreach (var key in SnapshotProperties)
@@ -139,6 +146,10 @@ public class ClusterSocialState
         npc.Trust ??= new Dictionary<int, float>();
         npc.Trust.Clear();
         foreach (var (id, t) in snap.Trust) npc.Trust[id] = t;
+
+        // A save from before KAR-595 has no meetings: the bake's (applied before) stand.
+        if (snap.Meetings.Count > 0)
+            npc.Meetings = new Dictionary<int, int>(snap.Meetings);
 
         npc.Properties ??= new Dictionary<string, float>();
         foreach (var (key, v) in snap.SocialProps) npc.Properties[key] = v;
@@ -182,6 +193,12 @@ public class ClusterSocialState
                 ["trust"] = jTrust,
                 ["props"] = jProps
             };
+            if (snap.Meetings.Count > 0)
+            {
+                var jMeetings = new JsonObject();
+                foreach (var (id, m) in snap.Meetings.OrderBy(kv => kv.Key)) jMeetings[id.ToString()] = m;
+                jSnap["meetings"] = jMeetings;
+            }
             if (snap.Hearsay != null) jSnap["hearsay"] = snap.Hearsay.ToJson();
             jSnapshots.Add(jSnap);
         }
@@ -255,6 +272,14 @@ public class ClusterSocialState
                     {
                         if (int.TryParse(key, out int otherId) && value != null)
                             snap.Trust[otherId] = value.GetValue<float>();
+                    }
+                }
+                if (so["meetings"] is JsonObject jMeetings)
+                {
+                    foreach (var (key, value) in jMeetings)
+                    {
+                        if (int.TryParse(key, out int otherId) && value != null)
+                            snap.Meetings[otherId] = value.GetValue<int>();
                     }
                 }
                 if (so["props"] is JsonObject jProps)
