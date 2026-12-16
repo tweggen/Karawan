@@ -534,6 +534,10 @@ public class TestVerbsModule : AModule
             if (tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
             if (requireFighter && !_brawler(npc)) continue;
             var at = e.Get<Transform3ToWorld>().Matrix.Translation;
+            // KAR-588: a second NPC to make police near it, and not in a gang (a gang member's fight calls its gang).
+            if (selector == PoliceMakeSelector
+                && (npc.GroupId >= 0 && tm.GetGroup(npc.ClusterIndex, npc.GroupId)?.Type == FightStyles.GangGroupType
+                    || _deputyNear(id, at) < 0)) continue;
             bool backed = selector.StartsWith("backed:");
             // KAR-547: a fight of one is one with no groupmate in backup range - else T3 brings
             // company the script does not expect, and the company holds the fight book.
@@ -734,12 +738,41 @@ public class TestVerbsModule : AModule
             _fail($"{Approach}: no NPC ready to talk matches '{selector}' (or all are fighting / cooling down)");
             return;
         }
-        if (I.Get<TaleManager>().FightStyleOf(p.Npc) != null) _pinFear(p.Npc);
         var at = p.E.Get<Transform3ToWorld>().Matrix.Translation;
+        if (selector == PoliceMakeSelector)
+        {
+            int deputy = _deputyNear(p.Id, at);
+            if (I.Get<TaleManager>().GetSchedule(deputy) is not { } d)
+            {
+                _fail($"{Approach}: {PoliceMakeSelector} - the second NPC near NPC {p.Id} is gone");
+                return;
+            }
+            Warning($"TestVerbsModule: {Approach} {PoliceMakeSelector} - NPCs {p.Id} ({p.Npc.Role}) and {deputy} ({d.Role}) are police officers now (test state).");
+            p.Npc.Role = FightStyles.PoliceRole;
+            d.Role = FightStyles.PoliceRole;
+        }
+        if (I.Get<TaleManager>().FightStyleOf(p.Npc) != null) _pinFear(p.Npc);
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = _approachDirection(at, player, PunchReach, p.E);
         _approached = p.E;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
+    }
+
+
+    /** KAR-588 (police:make): the nearest ready NPC between DeputyMinDistance and DeputyMaxDistance of <paramref name="at"/>, not fighting or cooling down; -1 if none. */
+    private int _deputyNear(int self, Vector3 at)
+    {
+        var tm = I.Get<TaleManager>();
+        var now = TaleNarrationBindings.GameNow();
+        int best = -1;
+        float bestD = DeputyMaxDistance;
+        foreach (var (id, e, _) in _readyNpcs())
+        {
+            if (id == self || tm.Confrontations.IsActive(id) || tm.Confrontations.InCooldown(id, now)) continue;
+            float d = Vector3.Distance(e.Get<Transform3ToWorld>().Matrix.Translation, at);
+            if (d >= DeputyMinDistance && d < bestD) { bestD = d; best = id; }
+        }
+        return best;
     }
 
 

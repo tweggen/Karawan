@@ -16,6 +16,8 @@ public static class ConfrontEvents
     public const string Hit = "tale.confront.hit";
     /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, down, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
+    /** KAR-588: code: "&lt;npc id&gt;:&lt;encounter id&gt;:&lt;join policy&gt;" - an NPC joined the running encounter as a backup (gang, police). */
+    public const string Joined = "tale.confront.joined";
     /** KAR-587: code: the npc id, as its fight health reaches 0 and it falls (FightStrategy's `down`). */
     public const string Down = "tale.confront.down";
     /** KAR-587: code: the npc id, as it gets up again after DownSeconds. */

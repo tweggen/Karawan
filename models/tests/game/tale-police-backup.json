@@ -1,0 +1,26 @@
+{
+  "name": "tale-police-backup",
+  "description": "KAR-588 (combat W2b, owner 2026-12-16: fights that involve police members): the player punches a police officer with another officer within 40 m; the second joins the same encounter as a police backup, whatever its group, and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
+  "globalTimeout": 180,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "inject": { "type": "test.world.traffic", "code": "off" }, "comment": "KAR-551: no NPC cars - any vehicle touching a fighter ends its fight (crash)" },
+    { "expect": { "type": "test.world.trafficStopped" }, "timeout": 10 },
+    { "sleep": 15000, "comment": "let TALE NPCs materialise around the start" },
+    { "inject": { "type": "test.player.health", "code": "1000" } },
+    { "expect": { "type": "test.player.healthIs", "code": "1000" }, "timeout": 5 },
+    { "inject": { "type": "test.tale.approach", "code": "police:make" }, "comment": "test state: an NPC with another 3-30 m away, both made police officers (officers are rare, and where they stand differs between runs); walk up to the first, facing it" },
+    { "expect": { "type": "test.tale.approached" }, "timeout": 10 },
+    { "sleep": 300 },
+    { "inject": { "type": "test.player.punch" }, "comment": "faces the first officer, punches until it lands" },
+    { "expect": { "type": "tale.confront.started", "codeMatches": "^[0-9]+$" }, "timeout": 5, "comment": "the first officer leads the encounter" },
+    { "expect": { "type": "tale.confront.started", "codeMatches": ":backup$" }, "timeout": 10, "comment": "the second officer joins - police help police (PoliceBackup, 40 m)" },
+    { "expect": { "type": "tale.confront.joined", "codeMatches": ":police$" }, "timeout": 5, "comment": "into the running encounter, through the police join policy" },
+    { "inject": { "type": "test.player.mode", "code": "drive" }, "comment": "the player gets away by boarding the ship" },
+    { "expect": { "type": "tale.confront.ended" }, "count": 2, "timeout": 30, "comment": "both end - at the ship, or earlier (a backup may lose sight)" },
+    { "sleep": 1000 },
+    { "action": "quit", "result": "pass" }
+  ]
+}

@@ -290,9 +290,10 @@ public class TaleEntityStrategy : AOneOfStrategy
             Trace(_dc, $"NPC {_npcId} ignores '{ev.Code}': {(_isTier2 ? "tier 2" : "talking to the player")}.");
             return;
         }
-        if (ev.Code == BackupCode)
+        if (ev.Code != null && ev.Code.StartsWith(BackupCode + ":"))
         {
-            _mayBackUp();
+            // KAR-588: "backup:<encounter id>" - join that encounter, not whichever runs by then.
+            if (int.TryParse(ev.Code[(BackupCode.Length + 1)..], out int encounterId)) _mayBackUp(encounterId);
             return;
         }
         if (ev.Code == RacketCode)
@@ -335,7 +336,8 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (nogame.modules.tale.TaleNarrationBindings.Session != null) return false;
         // KAR-585: by its fight style - its group's type, then its role (police whatever their fear).
         if (!ConfrontationRules.Fights(npc, _taleManager.FightStyleOf(npc))) return false;
-        if (!_taleManager.Confrontations.TryBegin(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
+        if (!_taleManager.Confrontations.TryBegin(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow(),
+                _taleManager.JoinPolicyOf(npc)))
             return false;
         Trace(_dc, $"NPC {_npcId} ({npc.Role}, g{npc.GroupId}) confronts the player: {why}.");
         _capturePreInterruptStrategy();
@@ -364,6 +366,7 @@ public class TaleEntityStrategy : AOneOfStrategy
     public bool IsIndoors => GetActiveStrategy() == _stayAt && _stayAt.IsIndoorActivity;
 
 
+    /** KAR-588: sent as "backup:&lt;encounter id&gt;". */
     public const string BackupCode = "backup";
     public const string RacketCode = "racket";
     public const string OfferCode = "offer";
@@ -411,34 +414,47 @@ public class TaleEntityStrategy : AOneOfStrategy
 
 
     /*
-     * TALE S4b T3 (KAR-547, plan §2.1): a gang backs up its own. When this NPC starts a fight, its
-     * materialised groupmates within reach are told; each decides on its own state (_mayBackUp).
+     * TALE S4b T3 (KAR-547, plan §2.1), KAR-588 (TALE-FIGHT-STRATEGIES.md §3.4): when this NPC starts
+     * a fight, the encounter's join policy names whom it calls - a gang its groupmates within 25 m,
+     * police every officer within 40 m. The materialised ones within the policy's range are told,
+     * with the encounter's id; each decides on its own state (_mayBackUp).
      */
     private void _callBackup()
     {
-        var mates = new System.Collections.Generic.HashSet<int>(_taleManager.GetGroupmates(_npcId));
-        if (mates.Count == 0 || !_entity.IsAlive || !_entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
+        var encounter = _taleManager.Confrontations.Current;
+        var policy = encounter?.JoinPolicy;
+        var lead = _taleManager.GetSchedule(_npcId);
+        if (policy == null || lead == null || encounter.Lead != _npcId) return;
+        if (!_entity.IsAlive || !_entity.Has<engine.joyce.components.Transform3ToWorld>()) return;
         Vector3 at = _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
-        float rangeSq = ConfrontationRules.BackupRange * ConfrontationRules.BackupRange;
+        float rangeSq = policy.Range * policy.Range;
+        int called = 0;
         foreach (var (id, e) in nogame.tools.NpcLabels.MaterialisedNpcs(_engine))
         {
-            if (!mates.Contains(id) || !e.IsAlive || !e.Has<engine.joyce.components.Transform3ToWorld>()) continue;
+            if (id == _npcId || !e.IsAlive || !e.Has<engine.joyce.components.Transform3ToWorld>()) continue;
             if (Vector3.DistanceSquared(e.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation, at) > rangeSq) continue;
-            I.Get<engine.news.EventQueue>().Push(new Event(EntityStrategy.ConfrontEventPath(e), BackupCode));
+            var candidate = _taleManager.GetSchedule(id);
+            if (candidate == null || !policy.Calls(lead, candidate, _taleManager.RoleOf(candidate.Role))) continue;
+            I.Get<engine.news.EventQueue>().Push(new Event(EntityStrategy.ConfrontEventPath(e), $"{BackupCode}:{encounter.Id}"));
+            ++called;
         }
+        if (called > 0) Trace(_dc, $"NPC {_npcId} calls {called} NPC(s) into encounter {encounter.Id} ({policy.Id} backup).");
     }
 
 
-    /* T3: join a groupmate's fight - any role, if the player's standing with the group is low and its fear too. */
-    private bool _mayBackUp()
+    /* T3: join encounter <encounterId> - if its join policy lets this NPC in (a gang: the group's standing low and its fear too; police: always). */
+    private bool _mayBackUp(int encounterId)
     {
         var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
         if (gameState == null || gameState.PlayerEntity != 1) return false;
+        var encounter = _taleManager.Confrontations.Current;
+        if (encounter == null || encounter.Id != encounterId || encounter.JoinPolicy == null) return false;
         var npc = _taleManager.GetSchedule(_npcId);
-        if (!ConfrontationRules.BacksUp(npc, _taleManager.GetGroupStanding(_npcId).Standing)) return false;
-        if (!_taleManager.Confrontations.TryBeginBackup(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow()))
+        float standing = npc != null && npc.GroupId >= 0 ? _taleManager.GetGroupStanding(_npcId).Standing : 0f;
+        if (!encounter.JoinPolicy.Joins(npc, standing)) return false;
+        if (!_taleManager.Confrontations.TryBeginBackup(_npcId, nogame.modules.tale.TaleNarrationBindings.GameNow(), encounterId))
             return false;
-        Trace(_dc, $"NPC {_npcId} ({npc.Role}) backs up a groupmate against the player.");
+        Trace(_dc, $"NPC {_npcId} ({npc.Role}) joins encounter {encounterId} against the player ({encounter.JoinPolicy.Id} backup).");
         _capturePreInterruptStrategy();
         TriggerStrategy("confront");
         return true;
