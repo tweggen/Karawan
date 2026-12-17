@@ -29,6 +29,13 @@ public class GameState
     public nogame.modules.fight.RestPointRecord LastRestPoint { get; set; } = null;
 
     /**
+     * KAR-593 (D9): the healing flasks - charges left, and the maximum collected cubes earned
+     * (nogame.modules.fight.Flasks). An older save loads both at their start value, 1.
+     */
+    public int FlaskCharges { get; set; } = nogame.modules.fight.Flasks.StartMax;
+    public int FlaskMax { get; set; } = nogame.modules.fight.Flasks.StartMax;
+
+    /**
      * The player mode, e.g. "hover", "walking".
      * Legacy: PlayerEntity 0 means hover, 1 means walk.
      */

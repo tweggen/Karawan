@@ -35,6 +35,11 @@ public class Scores : engine.AController
      */
     private DefaultEcs.Entity _eHealthDisplay;
 
+    /**
+     * KAR-593: the healing flasks, charges / maximum, left of the health number.
+     */
+    private DefaultEcs.Entity _eFlaskDisplay;
+
 
     protected override void OnLogicalFrame(object? sender, float dt)
     {
@@ -76,6 +81,10 @@ public class Scores : engine.AController
             ref var cHealthOsdText = ref _eHealthDisplay.Get<engine.draw.components.OSDText>();
             cHealthOsdText.Text = $"{gameState.Health}";
         }
+        {
+            ref var cFlaskOsdText = ref _eFlaskDisplay.Get<engine.draw.components.OSDText>();
+            cFlaskOsdText.Text = $"Flask {gameState.FlaskCharges}/{gameState.FlaskMax}";
+        }
     }
     
     
@@ -84,6 +93,7 @@ public class Scores : engine.AController
         _eScoreDisplay.Dispose();
         _ePolytopeDisplay.Dispose();
         _eHealthDisplay.Dispose();
+        _eFlaskDisplay.Dispose();
     }
     
     
@@ -136,6 +146,18 @@ public class Scores : engine.AController
             $"",
             32,
             0xff448822,
+            0x00000000,
+            HAlign.Right
+        ));
+
+
+        _eFlaskDisplay = _engine.CreateEntity("OsdFlaskDisplay");
+        _eFlaskDisplay.Set(new engine.draw.components.OSDText(
+            new Vector2(786f-64f-32f-48f-120f, 48f+48f+YOffset+8f),
+            new Vector2(116f, 28f),
+            $"",
+            20,
+            0xff2288dd,
             0x00000000,
             HAlign.Right
         ));

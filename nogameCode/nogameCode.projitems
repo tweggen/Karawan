@@ -144,6 +144,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FightHudRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\StaminaBudget.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\PlayerStaminaModule.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\Flasks.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FlaskModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbsModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\testing\TestVerbs.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\tale\TaleRegistryLoader.cs" />

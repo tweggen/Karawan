@@ -42,6 +42,7 @@ public class KnockoutModule : AModule
     public static void NoteHit(KnockoutCause.Hit hit)
     {
         lock (_loHit) _lastHit = hit;
+        FlaskModule.NoteHit();   // KAR-593: a hit interrupts a drink
     }
 
     /** What the knockout screen says under its headline, for the last knockout (tests, debug). */

@@ -63,6 +63,11 @@ lane_a() {
     run tale-police            tests/game/tale-police.json
     # KAR-588: a second officer within 40 m joins the fight (police backup).
     run tale-police-backup     tests/game/tale-police-backup.json
+    # KAR-593: drink a flask, 100 cubes add one, a rest refills; the flasks survive a load.
+    local rwf=$(mktemp -d)
+    run flasks                 tests/game/flasks.json "$rwf"
+    run flasks-load            tests/game/flasks-load-verify.json "$rwf"
+    rm -rf "$rwf"
 }
 
 lane_b() {

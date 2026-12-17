@@ -163,7 +163,7 @@ public class DriveCarCollisionsController : AController
         _plingPlayer.Next();
 
         var gameState = M<AutoSave>().GameState;
-        gameState.NumberCubes++;
+        nogame.modules.fight.FlaskModule.CollectCubes(gameState);   // KAR-593: cubes earn flasks
     }
 
 

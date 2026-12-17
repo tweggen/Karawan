@@ -119,6 +119,7 @@ public class ShippedBindingsTests
     [InlineData("jump", ScanCode.Space)]
     [InlineData("run", ScanCode.LeftShift)]
     [InlineData("followquest", ScanCode.Q)]
+    [InlineData("drink", ScanCode.R)]   // KAR-593
     /*
      * Part 2: the movement keys InputController used to switch on as raw strings. "w" was
      * the W POSITION all along; ScanCode.W says so.
@@ -257,6 +258,7 @@ public class ShippedBindingsTests
     [InlineData("jump", "A")]
     [InlineData("run", "LeftBumper")]
     [InlineData("attack", "RightBumper")]
+    [InlineData("drink", "B")]   // KAR-593
     [InlineData("cursorup", "DPadUp")]
     [InlineData("cursordown", "DPadDown")]
     [InlineData("cursorleft", "DPadLeft")]

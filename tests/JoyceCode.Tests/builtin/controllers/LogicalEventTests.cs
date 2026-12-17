@@ -64,6 +64,7 @@ public class LogicalEventTests
     [InlineData(ScanCode.Escape, "<menu>")]
     [InlineData(ScanCode.Tab, "<map>")]
     [InlineData(ScanCode.Q, "<followquest>")]
+    [InlineData(ScanCode.R, "<drink>")]   // KAR-593
     public void KeysProduceTheLogicalButtonGameCodeSwitchesOn(ScanCode scanCode, string expected)
     {
         var mapper = _mapper();
@@ -99,6 +100,7 @@ public class LogicalEventTests
     [InlineData("A", "<jump>")]
     [InlineData("LeftBumper", "<run>")]   // KAR-586: the name SDL emits; "LeftShoulder" never arrived
     [InlineData("RightBumper", "<attack>")]
+    [InlineData("B", "<drink>")]   // KAR-593
     [InlineData("Y", "<interact>")]
     [InlineData("X", "<change>")]
     [InlineData("Start", "<menu>")]

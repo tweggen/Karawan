@@ -1,0 +1,25 @@
+{
+  "name": "flasks-load-verify",
+  "description": "KAR-593: load the save flasks.json made (same rwpath). The flasks survived the load - two of two - and one still heals 400.",
+  "globalTimeout": 180,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 90 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "inject": { "type": "test.world.traffic", "code": "off" } },
+    { "expect": { "type": "test.world.trafficStopped" }, "timeout": 10 },
+    { "inject": { "type": "test.player.flasks" } },
+    { "expect": { "type": "test.player.flasksAre", "code": "2/2" }, "timeout": 5, "comment": "loaded: both flasks, full" },
+    { "inject": { "type": "test.player.health", "code": "500" } },
+    { "expect": { "type": "test.player.healthIs", "code": "500" }, "timeout": 5 },
+    { "inject": { "type": "input.button.pressed", "code": "<drink>" } },
+    { "inject": { "type": "input.button.released", "code": "<drink>" } },
+    { "expect": { "type": "nogame.player.drank", "code": "400" }, "timeout": 5 },
+    { "inject": { "type": "test.player.health" } },
+    { "expect": { "type": "test.player.healthIs", "code": "900" }, "timeout": 5 },
+    { "inject": { "type": "test.player.flasks" } },
+    { "expect": { "type": "test.player.flasksAre", "code": "1/2" }, "timeout": 5 },
+    { "sleep": 500 },
+    { "action": "quit", "result": "pass" }
+  ]
+}
