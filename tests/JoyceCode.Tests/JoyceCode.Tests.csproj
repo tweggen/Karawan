@@ -69,6 +69,7 @@
     <Compile Include="..\..\nogameCode\nogame\characters\citizen\FightPhases.cs" Link="nogame\FightPhases.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\FightHudRules.cs" Link="nogame\FightHudRules.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\RestPoints.cs" Link="nogame\RestPoints.cs" />
+    <Compile Include="..\..\nogameCode\nogame\modules\fight\StaminaBudget.cs" Link="nogame\StaminaBudget.cs" />
     <Compile Include="..\..\nogameCode\nogame\characters\citizen\PlayerApproach.cs" Link="nogame\PlayerApproach.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\story\NarrationSelectGate.cs" Link="nogame\NarrationSelectGate.cs" />
     <Compile Include="..\..\nogameCode\nogame\quests\HelloFishmonger\HelloFishmongerSaveState.cs" Link="nogame\HelloFishmongerSaveState.cs" />

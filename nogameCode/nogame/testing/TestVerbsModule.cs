@@ -709,6 +709,7 @@ public class TestVerbsModule : AModule
     /** Walk the player to <paramref name="stand"/>, facing <paramref name="look"/>, then run <paramref name="then"/>. */
     private void _walkTo(Vector3 stand, Vector3 look, Action then)
     {
+        nogame.modules.fight.PlayerStaminaModule.RefillForTests();   // KAR-592: no script depends on stamina
         var gameState = TaleNarrationBindings.TryGetGameState();
         var path = WalkInPath(gameState?.PlayerPosition ?? stand, stand, WalkInDistance, WalkInFrames);
         var face = (look - stand) with { Y = 0f };
@@ -1765,6 +1766,7 @@ public class TestVerbsModule : AModule
         void punchOnce()
         {
             ++tries;
+            nogame.modules.fight.PlayerStaminaModule.RefillForTests();   // KAR-592: no script depends on stamina
             _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<attack>");   // KAR-586: the attack action, as any bound control emits it
             _after(0.2f, () =>
             {

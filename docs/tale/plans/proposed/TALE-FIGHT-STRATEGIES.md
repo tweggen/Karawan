@@ -431,6 +431,17 @@ this plan decides or changes is repeated here.
 
 ### 9.3 Flasks and stamina (B3, B4)
 
+> **Stamina built (KAR-592, 2026-12-17)**, with these differences from the text below (flasks are B3,
+> still open):
+> - The budget is the pure `StaminaBudget` (100, 30/s after 0.6 s, punch 15, running 10/s), owned
+>   and ticked by `PlayerStaminaModule`.
+> - A punch is refused only at 0: with 5 left it is thrown and stamina drops to 0.
+> - Running down to 0 leaves the player winded: they walk until stamina is back to 20
+>   (`RunResumeAt`). Without that the walk would stutter, a frame of running per regenerated frame.
+> - The gauge is a thin yellow bar under the player's health bar. It shows while the health bar shows
+>   and whenever stamina is not full, so a sprint outside a fight shows it too.
+> - `test.player.punch` and every walking verb (`_walkTo`) refill stamina first.
+
 - **Flasks:**
   - New saved fields: `GameState.FlaskCharges` and `FlaskMax`. Missing fields take their defaults,
     so no `DbVersion` bump.

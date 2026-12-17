@@ -110,6 +110,8 @@ public static class TestVerbs
      * to PunchTries times, 0.6 s apart, until the NPC reports the hit, as a player tries again.
      * Reports Punched "&lt;hits&gt;" (0 if none landed). A punch at an NPC standing below the
      * walking floor passes over it (KAR-544) - test.tale.approach picks level spots.
+     * KAR-592: refills the player's stamina before each try, as every walking verb does before it
+     * walks - no game script depends on stamina (owner D10).
      */
     public const string Punch = "test.player.punch";
     public const string Punched = "test.player.punched";

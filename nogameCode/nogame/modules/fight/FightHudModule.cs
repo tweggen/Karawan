@@ -20,6 +20,8 @@ namespace nogame.modules.fight;
  *   - The player's own health as a bar in the same style, during a fight and as long after. The
  *     number in Scores stays.
  *   - Nothing for NPCs outside a fight: no player-facing standing display (owner).
+ *   - KAR-592 (D10): the player's stamina as a thin gauge under the health bar - while the health
+ *     bar shows, and whenever stamina is not full (running, punching), so a sprint shows it too.
  *
  * Refreshed at most 10 times a second on the logical thread. The labels are NpcLabels', as the TALE
  * overlay's and the request markers' are.
@@ -31,6 +33,8 @@ public class FightHudModule : AModule
     private const uint NameColor = 0xffffffff;
     private const uint NpcGaugeColor = 0xccdd3322;      // red, ARGB as the OSD's other colours
     private const uint PlayerGaugeColor = 0xcc44aa22;   // the health number's green
+    private const uint StaminaGaugeColor = 0xccddbb22;  // yellow
+    private static readonly Vector2 StaminaBarSize = new(120f, 8f);
     private const uint BarBackground = 0x88000000;
     private static readonly Vector2 BarSize = new(120f, 20f);
     private const uint BarFontSize = 14;
@@ -50,6 +54,7 @@ public class FightHudModule : AModule
     private readonly Dictionary<int, Shown> _shown = new();
     private float _sinceRefresh;
     private Entity _ePlayerBar;
+    private Entity _eStaminaBar;
     private float _playerSinceEnd = FightHudRules.LingerSeconds;
 
     private nogame.tools.NpcLabels _labelsBuilt;
@@ -81,6 +86,15 @@ public class FightHudModule : AModule
     /** The player's bar's gauge, or null while it is hidden. */
     public ushort? PlayerBarGauge =>
         _ePlayerBar.IsAlive ? _ePlayerBar.Get<engine.draw.components.OSDText>().GaugeValue : null;
+
+
+    /** The player's stamina gauge, or null while it is hidden (KAR-592). */
+    public ushort? StaminaBarGauge =>
+        _eStaminaBar.IsAlive ? _eStaminaBar.Get<engine.draw.components.OSDText>().GaugeValue : null;
+
+
+    /** Where the player's health bar sits: under the health number (Scores' OsdHealthDisplay), right-aligned with it. */
+    private static readonly Vector2 PlayerBarAt = new(786f - 32f - BarSize.X, 48f + 48f + 40f - 5f);
 
 
     private void _refresh(float elapsed)
@@ -121,6 +135,31 @@ public class FightHudModule : AModule
             _labels.SetGauge(npcId, FightHudRules.GaugeOf(shown.Value, shown.Max), NpcGaugeColor);
 
         _refreshPlayerBar(fighting.Count > 0, elapsed);
+        _refreshStaminaBar();
+    }
+
+
+    private void _refreshStaminaBar()
+    {
+        var budget = PlayerStaminaModule.Current?.Budget;
+        bool show = budget != null && (_ePlayerBar.IsAlive || budget.Value < StaminaBudget.Max);
+        if (!show)
+        {
+            if (_eStaminaBar.IsAlive) _eStaminaBar.Dispose();
+            return;
+        }
+        if (!_eStaminaBar.IsAlive)
+        {
+            _eStaminaBar = _engine.CreateEntity("nogame.fight.playerStaminaBar");
+            _eStaminaBar.Set(new engine.draw.components.OSDText(
+                PlayerBarAt + new Vector2(0f, BarSize.Y + 2f), StaminaBarSize,
+                "", BarFontSize, NameColor, BarBackground, HAlign.Center)
+            {
+                GaugeColor = StaminaGaugeColor
+            });
+        }
+        _eStaminaBar.Get<engine.draw.components.OSDText>().GaugeValue =
+            FightHudRules.GaugeOf(budget.Value, StaminaBudget.Max);
     }
 
 
@@ -146,9 +185,8 @@ public class FightHudModule : AModule
         if (!_ePlayerBar.IsAlive)
         {
             _ePlayerBar = _engine.CreateEntity("nogame.fight.playerHealthBar");
-            // Under the health number (Scores' OsdHealthDisplay), right-aligned with it.
             _ePlayerBar.Set(new engine.draw.components.OSDText(
-                new Vector2(786f - 32f - BarSize.X, 48f + 48f + 40f - 5f), BarSize,
+                PlayerBarAt, BarSize,
                 "You", BarFontSize, NameColor, BarBackground, HAlign.Center)
             {
                 GaugeColor = PlayerGaugeColor
@@ -175,6 +213,7 @@ public class FightHudModule : AModule
         _labels.Clear();
         _shown.Clear();
         if (_ePlayerBar.IsAlive) _ePlayerBar.Dispose();
+        if (_eStaminaBar.IsAlive) _eStaminaBar.Dispose();
         if (Current == this) Current = null;
     }
 
