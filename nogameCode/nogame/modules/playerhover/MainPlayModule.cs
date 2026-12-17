@@ -147,6 +147,15 @@ public class MainPlayModule : engine.AModule, IInputPart
     }
 
 
+    /**
+     * KAR-582 (owner): on foot the follow camera starts about 6 m behind the player. The scale
+     * multiplies the hover's distance (13 m at the starting zoom, FollowCameraController.CameraDistance
+     * 0.25), so 0.46 gives 6 m; it was 0.25 (3.3 m, measured 3.4 m), which read as about 2 m.
+     * The wheel still zooms from 0.46 * 5 m = 2.3 m outwards.
+     */
+    public const float FootDistanceScale = 0.46f;
+
+
     private void _onIsPersonActivated(Event ev)
     {
         lock (_lo)
@@ -159,7 +168,8 @@ public class MainPlayModule : engine.AModule, IInputPart
             _playerState = PlayerState.Outside;
         }
         I.Get<EventQueue>().Push(new Event(FollowCameraController.EventTypeRequestMode, "MouseControlsCamera"));
-        I.Get<EventQueue>().Push(new Event(FollowCameraController.EventTypeRecommendDistance, "0.25"));
+        I.Get<EventQueue>().Push(new Event(FollowCameraController.EventTypeRecommendDistance,
+            FootDistanceScale.ToString(System.Globalization.CultureInfo.InvariantCulture)));
     }
 
 

@@ -28,7 +28,10 @@ public class FollowCameraZoomTests
     private const float MinDistance = 5f;
     private const float MaxDistance = 133f;
     private const float DefaultZoomState = 0.15f;
-    private const float FootScale = 0.25f;
+    /** The zoom state the game actually starts at: OnModuleActivate sets it to CameraDistance. */
+    private const float StartZoomState = 0.25f;
+    /** MainPlayModule.FootDistanceScale (KAR-582; 0.25 before). */
+    private const float FootScale = 0.46f;
     private const float HoverScale = 1.0f;
 
 
@@ -50,19 +53,53 @@ public class FollowCameraZoomTests
 
 
     /**
-     * On foot the same wheel position puts the camera a quarter as far away.
+     * On foot the same wheel position puts the camera FootScale as far away.
      */
     [Fact]
-    public void OnFootTheCameraIsAQuarterAsFar()
+    public void OnFootTheCameraIsCloserByTheFootScale()
     {
         Assert.Equal(_distance(DefaultZoomState, HoverScale) * FootScale, _distance(DefaultZoomState, FootScale), 4);
-        Assert.Equal(1.97f, _distance(DefaultZoomState, FootScale), 2);
+    }
+
+
+    /**
+     * KAR-582 (owner): where the camera starts. The controller starts at zoom state
+     * CameraDistance (0.25), not at the field's 0.15: the hover sits 13 m behind (measured
+     * headless 13.1 m) and the walker, with the foot scale 0.46, about 6 m (it was 3.3 m with
+     * 0.25, measured 3.4 m - "looks like 2 m behind").
+     */
+    [Fact]
+    public void AtTheStartTheWalkerIsAbout6mBehind_TheHover13m()
+    {
+        string? root = _findRepoRoot();
+        Assert.True(null != root, "could not locate the repository root");
+        string source = File.ReadAllText(Path.Combine(root!, "JoyceCode", "builtin", "controllers", "FollowCameraController.cs"));
+        Assert.Contains("public float CameraDistance { get; set; } = 0.25f;", source);
+        Assert.Contains("_zoomState = CameraDistance;", source);
+        Assert.Equal(13f, _distance(StartZoomState, HoverScale), 2);
+        Assert.InRange(_distance(StartZoomState, FootScale), 5.5f, 6.5f);
+    }
+
+
+    /**
+     * The game sends the foot scale as a named constant, in the invariant culture - not a literal
+     * that drifts from this test.
+     */
+    [Fact]
+    public void MainPlayModuleSendsTheFootScale()
+    {
+        string? root = _findRepoRoot();
+        Assert.True(null != root, "could not locate the repository root");
+        string source = File.ReadAllText(Path.Combine(root!, "nogameCode", "nogame", "modules", "playerhover", "MainPlayModule.cs"));
+        Assert.Contains($"public const float FootDistanceScale = {FootScale.ToString(CultureInfo.InvariantCulture)}f;", source);
+        Assert.Contains("FootDistanceScale.ToString(System.Globalization.CultureInfo.InvariantCulture)", source);
+        Assert.DoesNotContain("EventTypeRecommendDistance, \"0.25\"", source);
     }
 
 
     /**
      * The scale multiplies the minimum too. With the wheel turned all the way in the
-     * hover stops at 5 m and the walker at 1.25 m; a scale that only shrank the range
+     * hover stops at 5 m and the walker at 2.3 m; a scale that only shrank the range
      * above the minimum would have both stop at 5 m, which is the mutation this rules
      * out.
      */

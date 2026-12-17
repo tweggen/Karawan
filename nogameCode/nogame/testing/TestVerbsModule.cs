@@ -84,6 +84,7 @@ public class TestVerbsModule : AModule
         _on(Hold, _onHold);
         _on(Health, _onHealth);
         _on(Flasks, _onFlasks);
+        _on(CameraDistance, _onCameraDistance);
         _on(AddCubes, _onAddCubes);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
@@ -1416,6 +1417,23 @@ public class TestVerbsModule : AModule
         }
         Trace(_dcVerbs, $"{Health}: {gameState.Health} at {(Vector3)gameState.PlayerPosition}");
         _push(HealthIs, gameState.Health.ToString());
+    }
+
+
+    private void _onCameraDistance(string code)
+    {
+        if (!_engine.Camera.TryGet(out var eCamera) || !_engine.Player.TryGet(out var ePlayer)
+            || !eCamera.IsAlive || !ePlayer.IsAlive
+            || !eCamera.Has<Transform3ToWorld>() || !ePlayer.Has<Transform3ToWorld>())
+        {
+            _push(CameraDistanceIs, "none");
+            return;
+        }
+        var vCamera = eCamera.Get<Transform3ToWorld>().Matrix.Translation;
+        var vPlayer = ePlayer.Get<Transform3ToWorld>().Matrix.Translation;
+        float d = Vector3.Distance(vCamera, vPlayer);
+        Trace(_dcVerbs, $"{CameraDistance}: camera {vCamera}, player {vPlayer}: {d:F2} m, horizontal {Vector2.Distance(new Vector2(vCamera.X, vCamera.Z), new Vector2(vPlayer.X, vPlayer.Z)):F2} m, above {vCamera.Y - vPlayer.Y:F2} m.");
+        _push(CameraDistanceIs, d.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
     }
 
 
