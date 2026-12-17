@@ -24,7 +24,7 @@ public class AutoRemoveBehavior : ABehavior
              * doom it again on every one of those frames.
              *
              * Every other self-removing behaviour in the tree carries the same latch
-             * (CubeVanishBehavior, PolytopeVanishBehaviour, FollowQuestToastBehavior);
+             * (CubeVanishBehavior, FollowQuestToastBehavior);
              * this one was the exception, which is what surfaced as the crash inside
              * AddDoomedEntity.
              */

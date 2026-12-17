@@ -679,6 +679,9 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
 
 - **D1 - losing.** Recommended: knocked out, get up where you fell with 300 health, the attacker
   takes 20 % of your cash. Alternatives: wake up at home; reload the last save (game over).
+  - *Changed by KAR-591 (owner D7, TALE-FIGHT-STRATEGIES.md §9.2):* the player gets up at the last
+    polytope they rested at, with 1000 health; where they fell with 300 only if they never rested or
+    that rest point no longer exists. The mugging stays.
 - **D2 - animation.** Recommended: `Punch_RightHand` for every NPC model (backup fighters can be
   anyone). Alternative: only the models curated for fighting roles.
 - **D3 - who fights back.** Recommended: drifter and hustler fight (T1, T2), everyone else flees

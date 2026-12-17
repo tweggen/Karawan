@@ -27,7 +27,6 @@ public class DriveCarCollisionsController : AController
     
     private PlingPlayer _plingPlayer = new();
     
-    private Boom.ISound _polyballSound;
     private Boom.ISound _soundCrash = null;
 
     private DefaultEcs.Entity _ePlayer;
@@ -60,7 +59,7 @@ public class DriveCarCollisionsController : AController
      * body and hand report their contacts under the ship's event names, and every step onto a
      * pavement piece or a kerb cost 14 as if the ship had scraped a wall, walking into a parked
      * car 17 (measured: 1000 -> 927 in 14 s at the owner's spot). On foot a contact costs nothing,
-     * makes no crash and no sound; picking up cubes and polytopes still counts. Damage on foot
+     * makes no crash and no sound; picking up cubes still counts (a polytope is a rest point since KAR-591). Damage on foot
      * comes only from an NPC's strike (S4b) and, since KAR-576, a moving car (CarHitsWalker).
      */
     public bool OnFoot { get; set; }
@@ -148,20 +147,6 @@ public class DriveCarCollisionsController : AController
         _createCollisionParticles(cev);
         _playCollisionSound();
         _decreaseHealth(14, engine.tale.KnockoutCause.Kind.ShipWall, cev);
-    }
-
-
-    private void _onPolytopeCollision(engine.news.Event ev)
-    {
-        var cev = ev as ContactEvent;
-        cev.ContactInfo.PropertiesB.Entity.Set(
-            new engine.behave.components.Behavior(new nogame.cities.PolytopeVanishBehaviour() { Engine = _engine }));
-        var gameState = M<AutoSave>().GameState;
-        gameState.NumberPolytopes++;
-        gameState.Health = 1000;
-
-        _polyballSound.Stop();
-        _polyballSound.Play();
     }
 
 
@@ -301,11 +286,6 @@ public class DriveCarCollisionsController : AController
         {
             _soundCrash = _aSound.FindSound($"car-collision.ogg");
         }
-
-        {
-            _polyballSound = _aSound.FindSound("polyball.ogg");
-            _polyballSound.Volume = 0.03f;
-        }
     }
 
 
@@ -315,7 +295,7 @@ public class DriveCarCollisionsController : AController
         Subscribe(HoverBehavior.PLAYER_COLLISION_CUBE, _onCubeCollision);
         Subscribe(HoverBehavior.PLAYER_COLLISION_CAR3, _onCarCollision);
         Subscribe(HoverBehavior.PLAYER_COLLISION_CITIZEN, _onCitizenCollision);
-        Subscribe(HoverBehavior.PLAYER_COLLISION_POLYTOPE, _onPolytopeCollision);
+        // KAR-591 (owner D8): touching a polytope neither consumes it nor heals - it is a rest point (RestBehavior).
         
         _engine.Camera.AddNowOnChange(_onPlayerEntityChanged);
         

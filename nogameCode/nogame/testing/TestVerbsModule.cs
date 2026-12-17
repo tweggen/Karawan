@@ -33,6 +33,8 @@ namespace nogame.testing;
  *                                                      gets the need; reports test.tale.needs "<npc id>"
  *   test.tale.know        "<selector> <trust>"         the NPC knows the player at that trust (KAR-556)
  *   test.player.walkNear  "<selector> <metres>"        the player walks in to that distance of the NPC
+ *   test.player.walkToRest "<metres>"                  the player walks in to the nearest polytope (KAR-591)
+ *   test.player.restPoint -                            reports the saved rest point and the distance to it
  *   test.tale.pressure    "<subject> [by <a>] [tell <s>]"  declared pressure on the subject, told to a
  *                                                      speaker (KAR-557); reports test.tale.pressed
  *
@@ -87,6 +89,8 @@ public class TestVerbsModule : AModule
         _on(Standing, _onStanding);
         _on(Know, _onKnow);
         _on(WalkNear, _onWalkNear);
+        _on(WalkToRest, _onWalkToRest);
+        _on(RestPoint, _ => _onRestPoint());
         _on(Pressure, _onPressure);
         _on(War, _onWar);
         _on(Side, _onSide);
@@ -1233,6 +1237,50 @@ public class TestVerbsModule : AModule
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = _approachDirection(at, player, metres, p.E);
         _walkTo(at + away * metres, at, () => _push(WalkedNear, p.Id.ToString()));
+    }
+
+
+    /** KAR-591: walk in to the nearest polytope placed so far, on the floor, facing its ball. */
+    private void _onWalkToRest(string code)
+    {
+        if (!float.TryParse(code, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out float metres) || metres < 0.5f
+            || metres > nogame.modules.fight.RestPoints.Reach)
+        {
+            _fail($"{WalkToRest}: '{code}' is no distance between 0.5 and {nogame.modules.fight.RestPoints.Reach} m");
+            return;
+        }
+        var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        if (nogame.modules.fight.RestPoints.Nearest(player) is not { } rest)
+        {
+            _fail($"{WalkToRest}: no polytope has been placed yet");
+            return;
+        }
+        var toward = ((Vector3)player - rest.Stand) with { Y = 0f };
+        toward = toward.LengthSquared() > 1e-4f ? Vector3.Normalize(toward) : Vector3.UnitX;
+        var stand = rest.Stand + toward * metres;
+        var ePlayer = _engine.Player.Value;
+        stand.Y = _walkingFloorAt(stand, ePlayer);
+        Trace(_dcVerbs, $"{WalkToRest}: to {stand}, {metres} m from the ball of {rest.Id} at {rest.Stand}.");
+        _walkTo(stand, rest.Stand, () => _push(WalkedToRest, rest.Id));
+    }
+
+
+    /** KAR-591: the saved rest point, and how far the player stands from its ball. */
+    private void _onRestPoint()
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        var saved = gameState?.LastRestPoint;
+        if (saved == null)
+        {
+            _push(RestPointIs, "none");
+            return;
+        }
+        string id = nogame.modules.fight.RestPoints.IdOf(saved);
+        Vector3 stand = nogame.modules.fight.RestPoints.PlacedStand(id) ?? (Vector3)saved.Stand;
+        float d = (((Vector3)gameState.PlayerPosition - stand) with { Y = 0f }).Length();
+        Trace(_dcVerbs, $"{RestPoint}: {id}, ball at {stand}, player at {(Vector3)gameState.PlayerPosition}, {d:F2} m.");
+        _push(RestPointIs, $"{id}|{d.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}");
     }
 
 

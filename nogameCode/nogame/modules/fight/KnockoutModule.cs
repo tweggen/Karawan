@@ -16,9 +16,13 @@ namespace nogame.modules.fight;
  * contacts - those only lower the number and note themselves with NoteHit). For three seconds a
  * see-through band says "You were knocked out." and, under it, what the last hit was (KAR-570:
  * a black screen hid the scene and the cause), whoever fights the player breaks off
- * (ConfrontBehavior reads IsKnockedOut), and the
- * player gets up where they fell with 300 health. On foot the attacker takes 20 % of the player's
- * cash - a mugging; in the ship nothing is taken, there is no one to take it. No game over.
+ * (ConfrontBehavior reads IsKnockedOut), and the player gets up. On foot the attacker takes 20 % of
+ * the player's cash - a mugging; in the ship nothing is taken, there is no one to take it. No game over.
+ *
+ * KAR-591 (owner D7): the player gets up on foot at the last polytope they rested at, beside the
+ * stand, with 1000 health; the ship stays where it was. Where they fell, with 300 health, only if
+ * they never rested or that rest point no longer exists (RestPoints.WakeSpot). A knockout touches no
+ * TALE state beyond the mugging.
  */
 public class KnockoutModule : AModule
 {
@@ -47,6 +51,8 @@ public class KnockoutModule : AModule
     private const uint BandFill = 0x99000000;
 
     private float _since;
+    /** KAR-591: knocked out in the ship - the walker is put at the rest point once it is out. */
+    private Vector3? _wakeOnFootAt;
     private Entity _eOverlay;
     private Entity _eCause;
 
@@ -133,9 +139,72 @@ public class KnockoutModule : AModule
     private void _getUp(nogame.GameState gameState)
     {
         IsKnockedOut = false;
-        gameState.Health = ConfrontationRules.HealthAfterKnockout;
         _removeOverlay();
-        Trace(_dc, $"The player gets up with {gameState.Health} health.");
+
+        var saved = gameState.LastRestPoint;
+        string id = RestPoints.IdOf(saved);
+        string clusterAtStand = null;
+        if (saved != null)
+            clusterAtStand = I.TryGet<engine.world.ClusterList>()?.GetClusterAt((Vector3)saved.Stand)?.IdString;
+        var spot = RestPoints.WakeSpot(saved, RestPoints.PlacedStand(id), clusterAtStand);
+        if (spot == null)
+        {
+            gameState.Health = ConfrontationRules.HealthAfterKnockout;
+            string why = saved == null ? "never rested" : $"rest point {id} no longer exists";
+            Trace(_dc, $"The player gets up where they fell with {gameState.Health} health ({why}).");
+            nogame.characters.citizen.ConfrontEvents.Push(RestPoints.EventWoke, RestPoints.WokeWhereTheyFell);
+            return;
+        }
+
+        gameState.Health = RestPoints.RestHealth;
+        if (gameState.PlayerEntity == 1)
+        {
+            _putWalkerAt(spot.Value, gameState);
+            Trace(_dc, $"The player wakes at rest point {id}, {spot.Value}, with {gameState.Health} health.");
+            nogame.characters.citizen.ConfrontEvents.Push(RestPoints.EventWoke, $"rest:{id}");
+            return;
+        }
+
+        // In the ship: out first, on foot; the ship stays where it is.
+        _wakeOnFootAt = spot.Value;
+        _wakeId = id;
+        Trace(_dc, $"The player wakes at rest point {id}: getting out of the ship first.");
+        I.Get<engine.news.EventQueue>().Push(new engine.news.Event(
+            nogame.modules.playerhover.MainPlayModule.EventTypeGetOutOfHover, ""));
+    }
+
+
+    private string _wakeId;
+
+
+    /** KAR-591: the walker is out of the ship - put it at the rest point it wakes at. */
+    private void _onPersonActivated(engine.news.Event ev)
+    {
+        if (_wakeOnFootAt is not { } spot) return;
+        _wakeOnFootAt = null;
+        var gameState = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gameState == null) return;
+        _putWalkerAt(spot, gameState);
+        Trace(_dc, $"The player wakes at rest point {_wakeId}, {spot}, with {gameState.Health} health.");
+        nogame.characters.citizen.ConfrontEvents.Push(RestPoints.EventWoke, $"rest:{_wakeId}");
+    }
+
+
+    /** On foot, on the floor under <paramref name="spot"/> (as an NPC finds its floor). */
+    private void _putWalkerAt(Vector3 spot, nogame.GameState gameState)
+    {
+        var ePlayer = _engine.Player.Value;
+        if (!ePlayer.IsAlive) return;
+        try
+        {
+            spot.Y = nogame.characters.citizen.PlayerApproach.FloorAt(spot, ePlayer);
+        }
+        catch (Exception e)
+        {
+            Trace(_dc, $"No floor under the rest point spot {spot} yet ({e.Message}); the saved height stands.");
+        }
+        I.Get<engine.joyce.TransformApi>().SetPosition(ePlayer, spot);
+        gameState.PlayerPosition = (engine.geom.SerializableVector3)spot;
     }
 
 
@@ -153,12 +222,17 @@ public class KnockoutModule : AModule
         IsKnockedOut = false;
         lock (_loHit) _lastHit = null;
         _engine.OnLogicalFrame += _onLogicalFrame;
+        _wakeOnFootAt = null;
+        I.Get<engine.news.SubscriptionManager>().Subscribe(
+            nogame.modules.playerhover.MainPlayModule.EventTypeIsPersonActivated, _onPersonActivated);
     }
 
 
     protected override void OnModuleDeactivate()
     {
         _engine.OnLogicalFrame -= _onLogicalFrame;
+        I.Get<engine.news.SubscriptionManager>().Unsubscribe(
+            nogame.modules.playerhover.MainPlayModule.EventTypeIsPersonActivated, _onPersonActivated);
         _removeOverlay();
         IsKnockedOut = false;
     }

@@ -58,6 +58,12 @@ public abstract class ANearbyBehavior : ABehavior
 
     public virtual float Distance { get; set; } = 16f;
 
+    /**
+     * KAR-591: whether the action can be taken now at all, beyond the narration's MayConverse - e.g.
+     * resting only on foot. An unavailable behaviour shows no prompt and takes no <interact>.
+     */
+    protected virtual bool IsAvailable => true;
+
 
     protected abstract void OnAction(Event ev);
 
@@ -68,7 +74,7 @@ public abstract class ANearbyBehavior : ABehavior
     /// </summary>
     private float _computeScore(EmissionContext ectx)
     {
-        if (!_mayConverse) return Single.MaxValue;
+        if (!_mayConverse || !IsAvailable) return Single.MaxValue;
         if (!EPOI.IsAlive || !EPOI.Has<Transform3ToWorld>()) return Single.MaxValue;
 
         Vector3 npcPos = EPOI.Get<Transform3ToWorld>().Matrix.Translation;
@@ -136,7 +142,7 @@ public abstract class ANearbyBehavior : ABehavior
 
             foreach (var behavior in _inRangeSet)
             {
-                bool shouldShow = (behavior == best) && behavior._mayConverse;
+                bool shouldShow = (behavior == best) && behavior._mayConverse && behavior.IsAvailable;
                 if (behavior._isShowingPrompt != shouldShow)
                 {
                     behavior._isShowingPrompt = shouldShow;
@@ -171,7 +177,7 @@ public abstract class ANearbyBehavior : ABehavior
      */
     private void _onInputButton(Event ev)
     {
-        if (!_mayConverse) return;
+        if (!_mayConverse || !IsAvailable) return;
         if (ev.Code != "<interact>") return;
 
         OnAction(ev);
@@ -184,7 +190,7 @@ public abstract class ANearbyBehavior : ABehavior
      */
     private float _onInputButtonDistance(Event ev, EmissionContext ectx)
     {
-        if (ev.Code != "<interact>" || !_mayConverse)
+        if (ev.Code != "<interact>" || !_mayConverse || !IsAvailable)
         {
             return Single.MaxValue;
         }

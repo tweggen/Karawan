@@ -184,6 +184,19 @@ public static class TestVerbs
      */
     public const string WalkNear = "test.player.walkNear";
     public const string WalkedNear = "test.player.walkedNear";
+    /**
+     * KAR-591: "&lt;metres&gt;" - the player walks in (KAR-538) to that horizontal distance of the nearest
+     * polytope placed so far, on the floor, facing it. Reports WalkedToRest "&lt;rest point id&gt;".
+     */
+    public const string WalkToRest = "test.player.walkToRest";
+    public const string WalkedToRest = "test.player.walkedToRest";
+    /**
+     * KAR-591: the saved rest point (GameState.LastRestPoint). Reports RestPointIs "none", or
+     * "&lt;id&gt;|&lt;metres&gt;" - the player's horizontal distance to its ball (where it stands now, if
+     * placed this session).
+     */
+    public const string RestPoint = "test.player.restPoint";
+    public const string RestPointIs = "test.player.restPointIs";
     /** The selector Know and WalkNear take for the NPC test.tale.need picked last. */
     public const string LastNeedSelector = "need";
     /** KAR-557: the selector for the NPC test.tale.know picked last. */
