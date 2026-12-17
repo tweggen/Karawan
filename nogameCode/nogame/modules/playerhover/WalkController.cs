@@ -159,6 +159,8 @@ public class WalkController : AController, IInputPart
 
     private bool _traceWalking = true;
 
+    private static readonly engine.Dc _dcStamina = engine.Dc.TaleEntity;
+
 
     protected override void OnLogicalFrame(object sender, float dt)
     {
@@ -352,6 +354,12 @@ public class WalkController : AController, IInputPart
         }
 
 
+        /*
+         * KAR-592 (owner D10): running spends stamina; out of it, the player walks.
+         */
+        var stamina = nogame.modules.fight.PlayerStaminaModule.Current?.Budget;
+        bool isRunning = haveVelocity && _isRunPressed && (stamina == null || stamina.TryRun(dt));
+
         CharacterAnimState walkAnimState;
         if (haveVelocity)
         {
@@ -359,7 +367,7 @@ public class WalkController : AController, IInputPart
              * Walking speed in km/h
              */
             float speed;
-            if (_isRunPressed)
+            if (isRunning)
             {
                 speed = 22f;
             }
@@ -372,7 +380,7 @@ public class WalkController : AController, IInputPart
             Vector3 vuWalkFront = Vector3.Normalize(vNewTargetVelocity);
             qWalkFront = engine.geom.Camera.CreateQuaternionFromPlaneFront(vuWalkFront);
 
-            if (_isRunPressed)
+            if (isRunning)
             {
                 walkAnimState = CharacterAnimState.Running;
             }
@@ -427,6 +435,15 @@ public class WalkController : AController, IInputPart
                 break;
         }
 
+
+        /*
+         * KAR-592 (owner D10): a punch costs stamina; at 0 it is refused - no swing, no event.
+         */
+        if (_isFireTriggered && stamina != null && !stamina.TryPunch())
+        {
+            _isFireTriggered = false;
+            Trace(_dcStamina, $"WalkController: punch refused, out of stamina.");
+        }
 
         if (_isFireTriggered)
         {

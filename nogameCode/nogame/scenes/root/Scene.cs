@@ -52,6 +52,7 @@ public class Scene : AModule, IScene, IInputPart
         new SharedModule<nogame.quests.Request.RequestQuestModule>(),
         new SharedModule<nogame.modules.tale.TaleModule>(),
         new MyModule<nogame.modules.fight.KnockoutModule>(),   // S4b B-b (KAR-545): health 0
+        new MyModule<nogame.modules.fight.PlayerStaminaModule>(),   // KAR-592: stamina on foot
         new MyModule<nogame.modules.fight.FightHudModule>(),   // KAR-590: health bars in a fight
         new MyModule<nogame.modules.tale.RequestMarkerModule>(),
         new SharedModule<builtin.controllers.InputController>(),
