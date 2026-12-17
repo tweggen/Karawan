@@ -199,6 +199,23 @@ the style (§3.1), group type first:
 
 ### 3.5 Advanced individual strategies: tactics (owner, 2026-12-16)
 
+> **Built (KAR-589, 2026-12-17)**, with these differences from the text below:
+> - `IFightTactic`, `BrawlTactic`, `FightTactics.For`, the part names (`FightParts`) and the
+>   tactic's inputs (`FightSituation`) are pure, in `engine.tale` (`FightTactic.cs`); its output is
+>   a `FightMove` (a part and a distance; no part ends the fight).
+> - The encounter's inputs come from `FightBook.SituationOf`: role, allies still in it, their mean
+>   fight health (each participant reports its own, `ReportFightHealth`), token free.
+> - New part `hold` (`HoldStrategyPart` + `HoldBehavior`): close in to the distance and stand,
+>   facing the player. It does not back away from a player who walks up.
+> - What the parts share across a change of part (position, the notice, the 30 s strike clock, the
+>   strike rhythm, the stagger) is `FightState`; the fight's checks, the player's punches and the
+>   stagger are `AFightBehavior`'s, the base of `ConfrontBehavior` and `HoldBehavior`.
+> - Brawl keeps an engaging NPC within 3 m engaged when both tokens are taken: a token is taken
+>   for 0.5 s of every 1.2 s strike cycle, and falling back to 3 m each time would make it pace to
+>   and fro. It waits for its turn at striking range, as since KAR-588.
+> - A tactic ends a fight only when a part gives up (a break-off, or getting up from `down`),
+>   never at a re-think.
+
 The owner also asked to prepare for advanced individual strategies. The fight strategy's parts
 are therefore not fixed. Each participant has an **`IFightTactic`** that chooses its next part
 whenever the current one gives up, and at a fixed re-think interval (0.5 s).

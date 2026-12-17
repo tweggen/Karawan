@@ -64,19 +64,16 @@ public class FightHealthTests
     }
 
 
-    /** §3.3: engage goes down at 0 fight health; every other end, and the end of down, is the fight's. */
+    /** §3.3 (KAR-589: Brawl's order): engage goes down at 0 fight health; every other end, and the end of down, is the fight's. */
     [Fact]
     public void ThePhases_EngageThenDown_ThenTheParent()
     {
-        Assert.Equal(FightPhases.Down, FightPhases.After(FightPhases.Engage, ConfrontEvents.ReasonDown));
-        Assert.Null(FightPhases.After(FightPhases.Down, ConfrontEvents.ReasonDown));
-        foreach (var reason in new[]
-                 {
-                     ConfrontEvents.ReasonKnockout, ConfrontEvents.ReasonFled, ConfrontEvents.ReasonDistance,
-                     ConfrontEvents.ReasonShip, ConfrontEvents.ReasonTimeout, ConfrontEvents.ReasonBlocked,
-                     ConfrontEvents.ReasonCrash, ConfrontEvents.ReasonPurged, null
-                 })
-            Assert.Null(FightPhases.After(FightPhases.Engage, reason));
+        FightSituation S(string part, bool brokenOff, bool wentDown, float health) =>
+            new(FightStyles.Brawl, FightRole.Lead, part, brokenOff, wentDown, health, 500f, 0f, 0f, 0.5f, 0, 1f, true, 1f);
+
+        Assert.Equal(FightMove.Down, BrawlTactic.Instance.Next(S(FightPhases.Engage, true, true, 0f)));
+        Assert.True(BrawlTactic.Instance.Next(S(FightPhases.Down, true, true, 0f)).Ends);
+        Assert.True(BrawlTactic.Instance.Next(S(FightPhases.Engage, true, false, 300f)).Ends);
         Assert.Equal(6f, FightPhases.DownSeconds);
     }
 

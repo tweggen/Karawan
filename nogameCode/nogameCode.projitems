@@ -19,6 +19,10 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\BumpEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\CitizenCollisionRouter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\ConfrontBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\AFightBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\FightState.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\HoldBehavior.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\HoldStrategyPart.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\ConfrontEvents.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\ConfrontStrategyPart.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\characters\citizen\FightPhases.cs" />

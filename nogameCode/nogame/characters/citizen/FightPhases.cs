@@ -4,27 +4,21 @@ namespace nogame.characters.citizen;
 
 
 /**
- * KAR-587 (docs/tale/plans/proposed/TALE-FIGHT-STRATEGIES.md §3.3): the order of FightStrategy's parts
- * and what a fight's end reports - pure, so xUnit links it (with ConfrontEvents) without the game.
+ * KAR-587 (docs/tale/plans/proposed/TALE-FIGHT-STRATEGIES.md §3.3): FightStrategy's part names and what
+ * a fight's end reports - pure, so xUnit links it (with ConfrontEvents) without the game.
  *
- *   engage --(fight health 0: "down")--> down --(DownSeconds)--> the parent, reason "down"
- *   engage --(any other reason)--------> the parent, with that reason
- *
- * The parent (TaleEntityStrategy) then resumes the NPC's routine, or flees for "fled" (an NPC with no
- * style: a backup of any role). Later parts (a tactic's hold, a police arrest) plug in here.
+ * Since KAR-589 the order of the parts is the NPC's tactic's (engine.tale.IFightTactic; Brawl:
+ * engage or hold, down at 0 fight health, then the parent). The parent (TaleEntityStrategy) then
+ * resumes the NPC's routine, or flees for "fled" (an NPC with no style: a backup of any role).
  */
 public static class FightPhases
 {
-    public const string Engage = "engage";
-    public const string Down = "down";
+    public const string Engage = FightParts.Engage;
+    public const string Hold = FightParts.Hold;
+    public const string Down = FightParts.Down;
 
     /** How long a knocked-down NPC lies before it gets up (seconds). */
     public const float DownSeconds = 6f;
-
-
-    /** The part that follows <paramref name="ended"/> when it gave up for <paramref name="reason"/>; null: the fight is over. */
-    public static string After(string ended, string reason) =>
-        ended == Engage && reason == ConfrontEvents.ReasonDown ? Down : null;
 
 
     /*

@@ -68,6 +68,27 @@ public class CharacterAnimationDriverTests
 
 
     /**
+     * KAR-589: a behaviour drives an animation if its own source does, or a base class it derives
+     * from does - the fight's `hold` and `engage` behaviours animate through AFightBehavior.Animate.
+     * Only declared base classes found in the scanned tree count, and the walk is bounded.
+     */
+    private static bool _drivesOrInherits(
+        Dictionary<string, List<string>> byName, Dictionary<string, string> sources, string decl, string name)
+    {
+        for (int depth = 0; depth < 8 && decl != null; depth++)
+        {
+            string source = sources[decl];
+            if (_drivesAnAnimation(source)) return true;
+            var m = Regex.Match(source, @"\bclass\s+" + Regex.Escape(name) + @"\b[^{:]*:\s*([A-Z][A-Za-z0-9_]*)");
+            if (!m.Success) return false;
+            name = m.Groups[1].Value;
+            decl = _resolve(byName, name, decl, source);
+        }
+        return false;
+    }
+
+
+    /**
      * What a hop follows: strategies, behaviours and controllers.
      *
      * Controllers are in the list because of the PLAYER, and that is worth writing down
@@ -353,7 +374,7 @@ public class CharacterAnimationDriverTests
 
                 ++nBehaviours;
 
-                Assert.True(_drivesAnAnimation(sources[decl]),
+                Assert.True(_drivesOrInherits(byName, sources, decl, name),
                     $"{Path.GetFileName(f)} can put a character into {name} "
                     + $"({Path.GetFileName(decl)}), which never sets an animation - so a "
                     + "character sitting in it renders in its bind pose, a T-pose, for as "

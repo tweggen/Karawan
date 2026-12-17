@@ -256,6 +256,29 @@ public sealed class FightBook
     }
 
 
+    /** KAR-589: <paramref name="npcId"/>'s fight health now, as a share of its maximum, for its allies' tactics. */
+    public void ReportFightHealth(int npcId, float share)
+    {
+        lock (_lo) _current?.ReportHealth(npcId, share);
+    }
+
+
+    /**
+     * KAR-589: what <paramref name="npcId"/>'s tactic reads of the encounter - its role, its allies
+     * and their health, and whether an attack token is free for it. Not in the encounter: a lead
+     * alone with every token free.
+     */
+    public (FightRole role, int allies, float alliesHealth, bool tokenFree) SituationOf(int npcId)
+    {
+        lock (_lo)
+        {
+            if (_current == null || !_current.Has(npcId)) return (FightRole.Lead, 0, 1f, true);
+            var (allies, health) = _current.AlliesOf(npcId);
+            return (_current.RoleOf(npcId) ?? FightRole.Lead, allies, health, _current.TokenFreeFor(npcId));
+        }
+    }
+
+
     /** End it for <paramref name="npcId"/>; stamps the cooldown. Harmless for an NPC that was not fighting. */
     public void End(int npcId, DateTime gameNow, string reason = null)
     {
