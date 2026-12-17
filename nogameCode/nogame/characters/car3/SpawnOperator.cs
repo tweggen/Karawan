@@ -29,7 +29,6 @@ public class SpawnOperator : ISpawnOperator
     private float _carsPerStreetPoint = 1f;
     private float _minCarsFactor = 1f;
     private float _maxCarsFactor = 2f;
-    private bool _areParametersDirty = true;
     
     public engine.geom.AABB AABB
     {
@@ -57,48 +56,44 @@ public class SpawnOperator : ISpawnOperator
         {
             return;
         }
-        
-        /*
-         * Read the probability for this fragment from the cluster heat map,
-         * return an appropriate spawnStatus.
-         */
-        // float density = _clusterHeatMap.GetDensity(idxFragment);
-        
+
+        spawnStatus = new() { InCreation = 0 };
+        _computeLimits_nl(idxFragment, spawnStatus);
+        _mapFragmentStatus[idxFragment] = spawnStatus;
+    }
+
+
+    /**
+     * How many cars this fragment wants, from its street points and the density parameters.
+     * KAR-597: also called for every known fragment when the parameters change - the limits used
+     * to be computed once per fragment and cached, so a density change (test.world.traffic off
+     * sets all three to 0) never reached a fragment already loaded, and its cars kept respawning.
+     */
+    private void _computeLimits_nl(in Index3 idxFragment, SpawnStatus spawnStatus)
+    {
         var cd = _clusterHeatMap.GetClusterDesc(idxFragment);
         if (null == cd)
         {
-            spawnStatus = new()
-            {
-                MinCharacters = 0,
-                MaxCharacters = 0,
-                InCreation = 0
-            };
-        }
-        else
-        {
-
-            /*
-             * Now, before being able to estimate the number of cars, let's see
-             * how many different possible spawning points we have.
-             */
-            var ilistSPs = cd.GetStreetPointsInFragment(idxFragment);
-
-            // TXWTODO: Filter, so that we have meaningful spawning points.
-            float nMaxSpawns = ilistSPs.Count * _carsPerStreetPoint;
-
-            /*_
-             * Note that it is technically wrong to return the number of characters in creation
-             * in total. However, this only would prevent more characters compared to the offset.
-             */
-            spawnStatus = new()
-            {
-                MinCharacters = (ushort)(_minCarsFactor * nMaxSpawns),
-                MaxCharacters = (ushort)(_maxCarsFactor * nMaxSpawns),
-                InCreation = (ushort)0
-            };
+            spawnStatus.MinCharacters = 0;
+            spawnStatus.MaxCharacters = 0;
+            return;
         }
 
-        _mapFragmentStatus[idxFragment] = spawnStatus;
+        /*
+         * Now, before being able to estimate the number of cars, let's see
+         * how many different possible spawning points we have.
+         */
+        var ilistSPs = cd.GetStreetPointsInFragment(idxFragment);
+
+        // TXWTODO: Filter, so that we have meaningful spawning points.
+        float nMaxSpawns = ilistSPs.Count * _carsPerStreetPoint;
+
+        /*_
+         * Note that it is technically wrong to return the number of characters in creation
+         * in total. However, this only would prevent more characters compared to the offset.
+         */
+        spawnStatus.MinCharacters = (ushort)(_minCarsFactor * nMaxSpawns);
+        spawnStatus.MaxCharacters = (ushort)(_maxCarsFactor * nMaxSpawns);
     }
 
 
@@ -192,7 +187,13 @@ public class SpawnOperator : ISpawnOperator
         _carsPerStreetPoint = (float) engine.Props.Get($"{_spawnCarsProperties}.carsPerStreetPoint", 6f);
         _minCarsFactor = (float) engine.Props.Get($"{_spawnCarsProperties}.minCarsFactor", 1f);
         _maxCarsFactor = (float) engine.Props.Get($"{_spawnCarsProperties}.maxCarsFactor", 2f);
-        _areParametersDirty = true;
+
+        // KAR-597: every fragment already known takes the new densities, not only those loaded later.
+        lock (_lo)
+        {
+            foreach (var (idxFragment, spawnStatus) in _mapFragmentStatus)
+                _computeLimits_nl(idxFragment, spawnStatus);
+        }
     }
     
 
@@ -212,6 +213,8 @@ public class SpawnOperator : ISpawnOperator
             foreach (var kill in listKills)
             {
                 var entity = kill.Item2;
+                // KAR-597: the spawn controller and test.world.traffic may both terminate a car.
+                if (!entity.IsAlive) continue;
                 entity.Disable();
                 I.Get<HierarchyApi>().Delete(ref entity);
             }

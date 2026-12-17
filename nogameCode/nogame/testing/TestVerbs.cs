@@ -80,11 +80,15 @@ public static class TestVerbs
      * the drink action, as a player presses it (input.button.pressed "&lt;drink&gt;").
      */
     /**
-     * KAR-582: how far the play camera is from the player now. Reports DistanceIs
-     * "&lt;metres&gt;" (straight line, invariant culture, one decimal), or "none" without a camera or player.
+     * KAR-582: how far the play camera is from the player. Reports DistanceIs "&lt;metres&gt;"
+     * (straight line, invariant culture, one decimal), or "none" without a camera or player.
+     * KAR-597: with "&lt;min&gt; &lt;max&gt;" it waits up to CameraSettleSeconds for the distance to come
+     * within that range first - the camera eases in, and slower under load (two world generations
+     * in CI) - then reports it, in range or not.
      */
     public const string CameraDistance = "test.camera.distance";
     public const string CameraDistanceIs = "test.camera.distanceIs";
+    public const float CameraSettleSeconds = 10f;
     public const string Flasks = "test.player.flasks";
     public const string FlasksAre = "test.player.flasksAre";
     /**
@@ -109,7 +113,8 @@ public static class TestVerbs
      * KAR-551: "off" - no NPC traffic from now on: the car spawner's densities go to 0 and every
      * living car is terminated through its spawn operator. A fight in the street ends the moment
      * any vehicle touches the attacker (crash) - measured, a passing car ended a scripted fight
-     * in 1 of ~25 runs. Reports TrafficStopped "&lt;cars removed&gt;".
+     * in 1 of ~25 runs. Reports TrafficStopped "&lt;cars removed&gt;". KAR-597: it stays off - a sweep
+     * every 0.5 s removes any car that lands later (a spawn in flight when traffic went off).
      */
     /**
      * KAR-576: the walker steps into the way of the nearest moving car, a few metres ahead of it
