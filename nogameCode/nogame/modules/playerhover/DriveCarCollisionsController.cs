@@ -65,18 +65,20 @@ public class DriveCarCollisionsController : AController
     public bool OnFoot { get; set; }
 
 
-    private void _decreaseHealth(int less, engine.tale.KnockoutCause.Kind cause, ContactEvent cev)
+    private void _decreaseHealth(int less, engine.tale.KnockoutCause.Kind cause, ContactEvent cev, string how = null)
     {
-        // KAR-575: which body touched what - the walker, its hand or the ship - and where.
-        if (engine.DebugFilter.Is(_dcHealth))
-        {
-            var ci = cev?.ContactInfo;
-            engine.Logger.Trace(_dcHealth, $"DriveCarCollisionsController: health -{less} ({cause}): "
-                + $"{ci?.PropertiesA?.Name ?? "(no properties)"} touched {ci?.PropertiesB?.Name ?? "a body without properties"}, "
-                + $"player {(M<AutoSave>().GameState is { } gsNow ? (Vector3)gsNow.PlayerPosition : Vector3.Zero)}, depth {ci?.Depth:F3}, normal {ci?.ContactNormal}.");
-        }
+        /*
+         * KAR-575: which body touched what - the walker, its hand or the ship - and where.
+         * KAR-596: noted with the hit too, so test.player.health can say what took the health.
+         */
+        var ci = cev?.ContactInfo;
+        string detail = $"-{less}: {ci?.PropertiesA?.Name ?? "(no properties)"} touched "
+            + $"{ci?.PropertiesB?.Name ?? "a body without properties"} (layers {ci?.PropertiesB?.SolidLayerMask})"
+            + (how != null ? $", {how}" : "")
+            + $" at {(M<AutoSave>().GameState is { } gsNow ? (Vector3)gsNow.PlayerPosition : Vector3.Zero)}";
+        engine.Logger.Trace(_dcHealth, $"DriveCarCollisionsController: health {detail}, depth {ci?.Depth:F3}, normal {ci?.ContactNormal}.");
 
-        nogame.modules.fight.KnockoutModule.NoteHit(new engine.tale.KnockoutCause.Hit(cause));
+        nogame.modules.fight.KnockoutModule.NoteHit(new engine.tale.KnockoutCause.Hit(cause, Detail: detail));
         lock (_lo)
         {
             var gameState = M<AutoSave>().GameState;
@@ -203,7 +205,7 @@ public class DriveCarCollisionsController : AController
             if (less == 0) return;
             _createCollisionParticles(cev);
             _playCollisionSound();
-            _decreaseHealth(less, engine.tale.KnockoutCause.Kind.CarHitWalker, cev);
+            _decreaseHealth(less, engine.tale.KnockoutCause.Kind.CarHitWalker, cev, $"the car at {speed:F1} m/s");
             return;
         }
         _createCollisionParticles(cev);

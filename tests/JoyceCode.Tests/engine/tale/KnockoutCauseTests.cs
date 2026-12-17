@@ -35,6 +35,17 @@ public class KnockoutCauseTests
     }
 
 
+    [Fact]
+    public void TheLog_CarriesTheDetail_TheScreenDoesNot()
+    {
+        // KAR-596: a script that lost health says which body took it.
+        var hit = new KnockoutCause.Hit(KnockoutCause.Kind.CarHitWalker, Detail: "car3 at 8.3 m/s");
+        Assert.Equal("Last hit: a car hit you.", KnockoutCause.Describe(hit));
+        Assert.Equal("Last hit: a car hit you. [car3 at 8.3 m/s]", KnockoutCause.ForLog(hit));
+        Assert.Equal("Last hit: a car hit you.", KnockoutCause.ForLog(new KnockoutCause.Hit(KnockoutCause.Kind.CarHitWalker)));
+    }
+
+
     [Theory]
     [InlineData(KnockoutCause.Kind.ShipCar, "car")]
     [InlineData(KnockoutCause.Kind.ShipPedestrian, "pedestrian")]

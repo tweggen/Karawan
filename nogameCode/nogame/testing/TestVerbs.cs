@@ -71,7 +71,8 @@ public static class TestVerbs
     public const string CashIs = "test.player.cashIs";
     /**
      * KAR-572: the player's health - with a number, set it first; without, report it. Reports
-     * HealthIs "&lt;health&gt;" (getting into the ship must not cost any).
+     * HealthIs "&lt;health&gt;" (getting into the ship must not cost any). KAR-596: setting it also
+     * forgets the last hit, and the log line names the last hit since then - what took the health.
      */
     public const string Health = "test.player.health";
     public const string HealthIs = "test.player.healthIs";

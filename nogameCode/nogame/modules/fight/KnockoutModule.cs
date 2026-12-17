@@ -45,6 +45,18 @@ public class KnockoutModule : AModule
         FlaskModule.NoteHit();   // KAR-593: a hit interrupts a drink
     }
 
+    /** KAR-596: the last hit noted, without taking it (tests, debug: what took the health). */
+    public static KnockoutCause.Hit? LastHit
+    {
+        get { lock (_loHit) return _lastHit; }
+    }
+
+    /** KAR-596: forget the last hit - a test that sets the health starts counting from there. */
+    public static void ForgetHit()
+    {
+        lock (_loHit) _lastHit = null;
+    }
+
     /** What the knockout screen says under its headline, for the last knockout (tests, debug). */
     public static string LastCauseText { get; private set; }
 
