@@ -4,14 +4,12 @@
   "globalTimeout": 120,
   "steps": [
     { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
-    { "sleep": 4000, "comment": "the camera settles behind the hover" },
-    { "inject": { "type": "test.camera.distance" } },
-    { "expect": { "type": "test.camera.distanceIs", "codeMatches": "^1[23]\\.[0-9]$" }, "timeout": 5, "comment": "the hover: about 13 m, unchanged" },
+    { "inject": { "type": "test.camera.distance", "code": "12 13.9" }, "comment": "waits up to 10 s for the camera to settle" },
+    { "expect": { "type": "test.camera.distanceIs", "codeMatches": "^1[23]\\.[0-9]$" }, "timeout": 15, "comment": "the hover: about 13 m, unchanged" },
     { "inject": { "type": "test.player.mode", "code": "walk" } },
     { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
-    { "sleep": 4000, "comment": "the camera settles behind the walker" },
-    { "inject": { "type": "test.camera.distance" } },
-    { "expect": { "type": "test.camera.distanceIs", "codeMatches": "^(5\\.[5-9]|6\\.[0-9])$" }, "timeout": 5, "comment": "on foot: about 6 m behind" },
+    { "inject": { "type": "test.camera.distance", "code": "5.5 6.9" }, "comment": "waits up to 10 s for the camera to settle" },
+    { "expect": { "type": "test.camera.distanceIs", "codeMatches": "^(5\\.[5-9]|6\\.[0-9])$" }, "timeout": 15, "comment": "on foot: about 6 m behind" },
     { "sleep": 500 },
     { "action": "quit", "result": "pass" }
   ]

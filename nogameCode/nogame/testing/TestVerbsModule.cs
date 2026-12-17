@@ -1422,18 +1422,45 @@ public class TestVerbsModule : AModule
 
     private void _onCameraDistance(string code)
     {
+        float min = 0f, max = float.MaxValue;
+        if (!string.IsNullOrWhiteSpace(code))
+        {
+            var parts = code.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 2
+                || !float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out min)
+                || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out max))
+            {
+                _fail($"{CameraDistance}: '{code}' is not \"<min> <max>\"");
+                return;
+            }
+        }
+        _cameraDistanceWithin(min, max, 0f);
+    }
+
+
+    private void _cameraDistanceWithin(float min, float max, float waited)
+    {
+        float? d = _cameraDistance();
+        bool settled = d is { } dd && dd >= min && dd <= max;
+        if (!settled && waited < CameraSettleSeconds)
+        {
+            _after(0.25f, () => _cameraDistanceWithin(min, max, waited + 0.25f));
+            return;
+        }
+        Trace(_dcVerbs, $"{CameraDistance}: {(d is { } x ? x.ToString("F2", CultureInfo.InvariantCulture) : "none")} m after {waited:F2} s (wanted {min}..{max}).");
+        _push(CameraDistanceIs, d is { } v ? v.ToString("F1", CultureInfo.InvariantCulture) : "none");
+    }
+
+
+    /** The play camera's straight-line distance to the player, or null without either. */
+    private float? _cameraDistance()
+    {
         if (!_engine.Camera.TryGet(out var eCamera) || !_engine.Player.TryGet(out var ePlayer)
             || !eCamera.IsAlive || !ePlayer.IsAlive
             || !eCamera.Has<Transform3ToWorld>() || !ePlayer.Has<Transform3ToWorld>())
-        {
-            _push(CameraDistanceIs, "none");
-            return;
-        }
-        var vCamera = eCamera.Get<Transform3ToWorld>().Matrix.Translation;
-        var vPlayer = ePlayer.Get<Transform3ToWorld>().Matrix.Translation;
-        float d = Vector3.Distance(vCamera, vPlayer);
-        Trace(_dcVerbs, $"{CameraDistance}: camera {vCamera}, player {vPlayer}: {d:F2} m, horizontal {Vector2.Distance(new Vector2(vCamera.X, vCamera.Z), new Vector2(vPlayer.X, vPlayer.Z)):F2} m, above {vCamera.Y - vPlayer.Y:F2} m.");
-        _push(CameraDistanceIs, d.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+            return null;
+        return Vector3.Distance(eCamera.Get<Transform3ToWorld>().Matrix.Translation,
+            ePlayer.Get<Transform3ToWorld>().Matrix.Translation);
     }
 
 
@@ -1648,20 +1675,54 @@ public class TestVerbsModule : AModule
         engine.Props.Set("nogame.characters.car3.carsPerStreetPoint", 0f);
         engine.Props.Set("nogame.characters.car3.minCarsFactor", 0f);
         engine.Props.Set("nogame.characters.car3.maxCarsFactor", 0f);
-        // The living ones: terminated by their operator, which keeps its spawn counts right.
-        var behaviorType = typeof(nogame.characters.car3.Behavior);
-        int removed = 0;
-        if (I.Get<engine.behave.SpawnController>().TryGetSpawnOperator(behaviorType, out var op))
+        int removed = _terminateTrafficCars();
+        /*
+         * KAR-597: and it stays off. A spawn already in flight (SpawnOperator.SpawnCharacter awaits
+         * the car's creation, then queues its setup) or one started before the spawner read the new
+         * densities still lands after this sweep - a stopped car3 beside a fighter ended a scripted
+         * fight as a crash. Sweep again every TrafficSweepSeconds for the rest of the run.
+         */
+        if (!_trafficOff)
         {
-            var kills = new List<(engine.joyce.Index3, Entity)>();
-            foreach (var e in _engine.GetEcsWorld().GetEntities()
-                         .With<engine.behave.components.Behavior>().With<Transform3ToWorld>().AsEnumerable())
-                if (e.IsAlive && e.Get<engine.behave.components.Behavior>().Provider?.GetType() == behaviorType)
-                    kills.Add((engine.world.Fragment.PosToIndex3(e.Get<Transform3ToWorld>().Matrix.Translation), e));
-            if (kills.Count > 0) op.TerminateCharacters(kills);
-            removed = kills.Count;
+            _trafficOff = true;
+            _after(TrafficSweepSeconds, _sweepTraffic);
         }
         _push(TrafficStopped, removed.ToString());
+    }
+
+
+    private bool _trafficOff;
+    private int _lateCarsSwept;
+    /** Cars already handed to the operator: their removal runs in a cleanup action, maybe after the next sweep. */
+    private readonly HashSet<Entity> _carsTerminated = new();
+    private const float TrafficSweepSeconds = 0.5f;
+
+
+    private void _sweepTraffic()
+    {
+        int late = _terminateTrafficCars();
+        if (late > 0)
+        {
+            _lateCarsSwept += late;
+            Trace(_dcVerbs, $"{Traffic}: {late} car(s) appeared after traffic went off - removed ({_lateCarsSwept} so far).");
+        }
+        _after(TrafficSweepSeconds, _sweepTraffic);
+    }
+
+
+    /** Terminate every living NPC traffic car through its spawn operator (which keeps its counts right). */
+    private int _terminateTrafficCars()
+    {
+        var behaviorType = typeof(nogame.characters.car3.Behavior);
+        if (!I.Get<engine.behave.SpawnController>().TryGetSpawnOperator(behaviorType, out var op)) return 0;
+        var kills = new List<(engine.joyce.Index3, Entity)>();
+        foreach (var e in _engine.GetEcsWorld().GetEntities()
+                     .With<engine.behave.components.Behavior>().With<Transform3ToWorld>().AsEnumerable())
+            if (e.IsAlive && e.Get<engine.behave.components.Behavior>().Provider?.GetType() == behaviorType
+                && _carsTerminated.Add(e))
+                kills.Add((engine.world.Fragment.PosToIndex3(e.Get<Transform3ToWorld>().Matrix.Translation), e));
+        if (kills.Count > 0) op.TerminateCharacters(kills);
+        return kills.Count;
     }
 
 
