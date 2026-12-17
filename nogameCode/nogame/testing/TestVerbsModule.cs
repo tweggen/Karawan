@@ -1414,8 +1414,12 @@ public class TestVerbsModule : AModule
                 return;
             }
             gameState.Health = health;
+            nogame.modules.fight.KnockoutModule.ForgetHit();   // KAR-596: report only hits after this
         }
-        Trace(_dcVerbs, $"{Health}: {gameState.Health} at {(Vector3)gameState.PlayerPosition}");
+        // KAR-596: and what last took health, so a script that lost some says by what.
+        var lastHit = nogame.modules.fight.KnockoutModule.LastHit;
+        Trace(_dcVerbs, $"{Health}: {gameState.Health} at {(Vector3)gameState.PlayerPosition}, "
+            + $"last hit: {(lastHit is { } h ? engine.tale.KnockoutCause.ForLog(h) : "none noted")}");
         _push(HealthIs, gameState.Health.ToString());
     }
 

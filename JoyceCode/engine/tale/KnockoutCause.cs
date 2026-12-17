@@ -15,7 +15,12 @@ public static class KnockoutCause
 {
     public enum Kind { None, Punch, ShipCar, ShipPedestrian, ShipWall, CarHitWalker }
 
-    public readonly record struct Hit(Kind Kind, int NpcId = -1, string Role = null, string Group = null);
+    /**
+     * <paramref name="Detail"/> (KAR-596) is for the log only, never the screen: which body touched
+     * which, and how - so a script that lost health says what took it.
+     */
+    public readonly record struct Hit(Kind Kind, int NpcId = -1, string Role = null, string Group = null,
+        string Detail = null);
 
 
     /** The line under "You were knocked out." */
@@ -34,9 +39,12 @@ public static class KnockoutCause
     }
 
 
-    /** For the log: the same, with the NPC's id. */
-    public static string ForLog(Hit? last) =>
-        last is { Kind: Kind.Punch } hit ? $"{Describe(last)} (NPC {hit.NpcId})" : Describe(last);
+    /** For the log: the same, with the NPC's id and the hit's detail. */
+    public static string ForLog(Hit? last)
+    {
+        string text = last is { Kind: Kind.Punch } punch ? $"{Describe(last)} (NPC {punch.NpcId})" : Describe(last);
+        return last is { Detail: { Length: > 0 } detail } ? $"{text} [{detail}]" : text;
+    }
 
 
     static string _who(string role, string group)
