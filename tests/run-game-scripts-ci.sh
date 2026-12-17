@@ -83,6 +83,11 @@ lane_b() {
     run tale-sides-fight       tests/game/tale-sides-fight.json
     # KAR-587: five punches put a fighter down; it gets up and resumes its routine.
     run tale-fight-down        tests/game/tale-fight-down.json
+    # KAR-591: rest at a polytope, lose a fight, wake there; the rest point survives a load.
+    local rwr=$(mktemp -d)
+    run rest-respawn           tests/game/rest-respawn.json "$rwr"
+    run rest-respawn-load      tests/game/rest-respawn-load-verify.json "$rwr"
+    rm -rf "$rwr"
 }
 
 rm -f "$LOG_DIR/.failed"

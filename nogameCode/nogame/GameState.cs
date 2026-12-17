@@ -23,6 +23,12 @@ public class GameState
     public int Cash { get; set; } = 0;
 
     /**
+     * KAR-591: the last polytope the player rested at, where a knockout wakes them (D7); null if they
+     * never rested - which is what an older save loads as.
+     */
+    public nogame.modules.fight.RestPointRecord LastRestPoint { get; set; } = null;
+
+    /**
      * The player mode, e.g. "hover", "walking".
      * Legacy: PlayerEntity 0 means hover, 1 means walk.
      */

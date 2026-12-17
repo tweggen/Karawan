@@ -51,7 +51,7 @@ public class GeneratePolytopeOperator : IFragmentOperator
         
         /*
          * We need to create two instances, one for the stand and one for the ball.
-         * The stand will be static, the ball will not be, as it can be consumed.
+         * The stand is static; the ball is an entity, carrying the rest point (KAR-591).
          */
         Model modelStand = await I.Get<ModelCache>().LoadModel(
             new ModelCacheParams() 
@@ -100,8 +100,17 @@ public class GeneratePolytopeOperator : IFragmentOperator
             }});
 
         /*
-         * Now, a bit more work for the ball, which is a dynamic entity that can
-         * vanish. 
+         * KAR-591 (owner D8): the polytope is a rest point. Its identity is (cluster, fragment index):
+         * at most one polytope per fragment, seeded per cluster - a stable name for the save.
+         */
+        var idx = worldFragment.IdxFragment;
+        string strFragment = nogame.modules.fight.RestPoints.FragmentKey(idx.I, idx.J, idx.K);
+        var v3Stand = worldFragment.Position + vPos;
+        nogame.modules.fight.RestPoints.NotePlaced(
+            nogame.modules.fight.RestPoints.IdOf(_clusterDesc.IdString, strFragment), v3Stand);
+
+        /*
+         * Now, a bit more work for the ball, an entity of its own.
          */
         var tSetupEntity = new Action<DefaultEcs.Entity>((DefaultEcs.Entity eTarget) =>
         {
@@ -137,6 +146,18 @@ public class GeneratePolytopeOperator : IFragmentOperator
                 prefSphere = worldFragment.Engine.Simulation.Bodies.GetBodyReference(new BodyHandle(po.IntHandle));
             }
             eTarget.Set(new engine.physics.components.Body(po, prefSphere));
+            eTarget.Set(new engine.behave.components.Behavior(new RestBehavior
+            {
+                EPOI = eTarget,
+                Cluster = _clusterDesc.IdString,
+                Fragment = strFragment,
+                Stand = v3Stand
+            })
+            {
+                MaxDistance = (short)nogame.modules.fight.RestPoints.Reach,
+                // The ball stays visible beyond the prompt's reach.
+                Flags = (ushort)engine.behave.components.Behavior.BehaviorFlags.DontVisibInRange
+            });
             eTarget.Set(new engine.draw.components.OSDText(
                 new Vector2(0, -30f),
                 new Vector2(160f, 18f),

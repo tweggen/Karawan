@@ -397,6 +397,20 @@ this plan decides or changes is repeated here.
 
 ### 9.2 Rest points and the respawn (B2)
 
+> **Built (KAR-591, 2026-12-17)**, with these differences from the text below:
+> - The prompt is `RestBehavior` (an `ANearbyBehavior`, like "E to Talk") on the polytope's ball,
+>   within 5 m of the ball, on foot only (new hook `ANearbyBehavior.IsAvailable`).
+> - `GameState.LastRestPoint` is a `RestPointRecord`: cluster `IdString`, fragment index `"i,j,k"`,
+>   the ball's position and the spot the player rested at. Waking puts the player back on that
+>   spot, which is beside the stand and on the floor by construction (`FloorAt` refines the height).
+> - "No longer exists": `RestPoints.WakeSpot` uses the polytope as placed this session (moving the
+>   spot with it if it moved), else the saved spot if the cluster at the saved ball is still the saved
+>   cluster, else where the player fell.
+> - Knocked out in the ship: the player gets out (the ship stays), then is put at the rest point.
+> - `PolytopeVanishBehaviour` is gone; touching the ball does nothing. Flasks come with B3.
+> - Game scripts `rest-respawn` and `rest-respawn-load-verify` (verbs `test.player.walkToRest`,
+>   `test.player.restPoint`; events `nogame.player.rested`, `nogame.player.woke`).
+
 - **Stable identity:** a polytope is placed seeded per cluster and fragment
   (`GeneratePolytopeOperator`), at most one per fragment. Its saved identity is
   `(cluster IdString, fragment index)`, a stable name and never a registration order (the

@@ -116,7 +116,8 @@ public class SelfDoomingBehaviorTests
             }
         }
 
-        Assert.True(checkedFiles.Count >= 4,
+        // 3 since KAR-591: PolytopeVanishBehaviour is gone - a polytope is a rest point, not consumed.
+        Assert.True(checkedFiles.Count >= 3,
             $"expected to find the known self-dooming behaviours, found {checkedFiles.Count}: "
             + String.Join(", ", checkedFiles));
 
