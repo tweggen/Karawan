@@ -347,6 +347,8 @@ public class ScenarioCompiler
                 Role = role,
                 ClusterIndex = syntheticClusterIndex,
                 NpcIndex = i,
+                SocialOrder = i,   // KAR-595: the rank the scenario exports it under
+
                 HomeLocationId = homeId,
                 WorkplaceLocationId = workId,
                 SocialVenueIds = new List<int> { venueId },

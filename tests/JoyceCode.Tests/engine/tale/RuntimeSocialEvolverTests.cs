@@ -132,6 +132,10 @@ public class RuntimeSocialEvolverTests
         var s3 = evolver.TickEncounters(1, npcs, spatial, T0.AddDays(1));
         Assert.Equal(1, s3.Encounters);
         Assert.Equal(0.08f, npcs[0].Trust[2], 5);
+
+        // KAR-595: each encounter is one more meeting, on both sides - detection's tie-break.
+        Assert.Equal(2, npcs[0].Meetings[2]);
+        Assert.Equal(2, npcs[1].Meetings[1]);
     }
 
     [Fact]

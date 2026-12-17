@@ -80,6 +80,54 @@ public static class GroupAggregates
         SizeKey, WealthMeanKey, FearMeanKey, AngerMeanKey, MoralityMeanKey, TensionMaxKey
     };
 
+    /** A member's wealth and morality when it has none: the classifier's defaults. */
+    public const float DefaultWealth = 0.5f;
+    public const float DefaultMorality = 0.7f;
+
+
+    /**
+     * The median of one property over a roster (KAR-595), members not in <paramref name="npcs"/>
+     * skipped, <paramref name="fallback"/> for a member without the property; of an even count
+     * the mean of the middle two; 0 for nobody.
+     */
+    public static float MedianOf(IEnumerable<int> memberIds, IReadOnlyDictionary<int, NpcSchedule> npcs,
+        string property, float fallback)
+    {
+        var values = new List<float>();
+        foreach (int id in memberIds)
+        {
+            if (npcs.TryGetValue(id, out var npc))
+                values.Add(npc.Properties.GetValueOrDefault(property, fallback));
+        }
+        if (values.Count == 0) return 0f;
+        values.Sort();
+        int mid = values.Count / 2;
+        return values.Count % 2 == 1 ? values[mid] : (values[mid - 1] + values[mid]) / 2f;
+    }
+
+
+    /**
+     * The <paramref name="q"/> quantile (0..1) of one property over a roster, nearest rank: the
+     * value at least a share q of the members are at or below (KAR-595: the lower quartile is a
+     * group's ruthless core). Members not in <paramref name="npcs"/> skipped, the fallback for a
+     * member without the property; 0 for nobody.
+     */
+    public static float QuantileOf(IEnumerable<int> memberIds, IReadOnlyDictionary<int, NpcSchedule> npcs,
+        string property, float fallback, float q)
+    {
+        var values = new List<float>();
+        foreach (int id in memberIds)
+        {
+            if (npcs.TryGetValue(id, out var npc))
+                values.Add(npc.Properties.GetValueOrDefault(property, fallback));
+        }
+        if (values.Count == 0) return 0f;
+        values.Sort();
+        int index = Math.Clamp((int)Math.Ceiling(q * values.Count) - 1, 0, values.Count - 1);
+        return values[index];
+    }
+
+
     public static bool IsRangeKey(string key)
     {
         foreach (var k in RangeKeys)
@@ -89,8 +137,9 @@ public static class GroupAggregates
 
 
     /*
-     * One running sum. The defaults and the arithmetic are GroupTypeRegistry's as they were
-     * (float sums, divided at the end): classification must not move, or every bake does.
+     * One running sum (float sums, divided at the end). The group.*_mean preconditions read it;
+     * since KAR-595 the classifier takes wealth as the median (MedianOf) and morality as the
+     * lower quartile (QuantileOf) instead.
      */
     private struct Sum
     {
@@ -99,8 +148,8 @@ public static class GroupAggregates
 
         public void Add(NpcSchedule npc)
         {
-            Wealth += npc.Properties.GetValueOrDefault("wealth", 0.5f);
-            Morality += npc.Properties.GetValueOrDefault("morality", 0.7f);
+            Wealth += npc.Properties.GetValueOrDefault("wealth", DefaultWealth);
+            Morality += npc.Properties.GetValueOrDefault("morality", DefaultMorality);
             Anger += npc.Properties.GetValueOrDefault("anger", 0f);
             Reputation += npc.Properties.GetValueOrDefault("reputation", 0.5f);
             Fear += npc.Properties.GetValueOrDefault("fear", 0f);

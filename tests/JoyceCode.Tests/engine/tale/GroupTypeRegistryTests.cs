@@ -263,4 +263,133 @@ public class GroupTypeRegistryTests
         // Asked twice: still no match (the warning is emitted only once).
         Assert.Equal("criminal", registry.ClassifyGroup(npcs.Keys.ToList(), npcs));
     }
+
+
+    /**
+     * KAR-595: wealth is the members' median. The start city's baked gang after the first
+     * re-detect (measured 2026-12-16): a nightworker, a rich upright merchant and a socialite -
+     * mean wealth 0.33 (not criminal), median 0.05.
+     */
+    [Fact]
+    public void Wealth_IsTheMedian_SoOneRichMemberDoesNotDecide()
+    {
+        var registry = MakeDefaultRegistry();
+        var npcs = ToDict(
+            MakeNpc(51, "nightworker", wealth: 0.05f, morality: 0.29f),
+            MakeNpc(66, "merchant", wealth: 0.93f, morality: 1.00f),
+            MakeNpc(191, "socialite", wealth: 0.00f, morality: 0.00f));
+
+        Assert.Equal("criminal", registry.ClassifyGroup(npcs.Keys.ToList(), npcs));
+    }
+
+
+    /**
+     * KAR-595 (owner): morality is the ruthless core's, the lower quartile. A rich, ruthless boss
+     * with three broke, fairly decent recruits: mean morality 0.45 and median 0.6 say "not a
+     * gang", mean wealth 0.3 too; the median wealth and the core's morality say it is one.
+     */
+    [Fact]
+    public void Morality_IsTheRuthlessCore_SoDecentRecruitsDoNotUnmakeAGang()
+    {
+        var registry = MakeDefaultRegistry();
+        var gang = ToDict(
+            MakeNpc(1, "hustler", wealth: 0.9f, morality: 0.0f),
+            MakeNpc(2, "drifter", wealth: 0.1f, morality: 0.6f),
+            MakeNpc(3, "drifter", wealth: 0.1f, morality: 0.6f),
+            MakeNpc(4, "drifter", wealth: 0.1f, morality: 0.6f));
+        Assert.Equal("criminal", registry.ClassifyGroup(gang.Keys.ToList(), gang));
+
+        // Without a ruthless member there is no core: a broke, decent circle is no gang.
+        gang[1].Properties["morality"] = 0.6f;
+        Assert.Equal("social", registry.ClassifyGroup(gang.Keys.ToList(), gang));
+    }
+
+
+    [Fact]
+    public void Quantile_IsTheNearestRank_TheValueAShareOfTheMembersAreAtOrBelow()
+    {
+        var npcs = ToDict(
+            MakeNpc(1, "drifter", wealth: 0.5f, morality: 0.8f),
+            MakeNpc(2, "drifter", wealth: 0.5f, morality: 0.1f),
+            MakeNpc(3, "drifter", wealth: 0.5f, morality: 0.6f),
+            MakeNpc(4, "drifter", wealth: 0.5f, morality: 0.4f),
+            MakeNpc(5, "drifter", wealth: 0.5f, morality: 0.9f));
+        // Sorted 0.1 0.4 0.6 0.8 0.9: a quarter of five rounds up to two members.
+        Assert.Equal(0.4f, GroupAggregates.QuantileOf(npcs.Keys, npcs, "morality", 0.7f, 0.25f), 5);
+        Assert.Equal(0.1f, GroupAggregates.QuantileOf(npcs.Keys, npcs, "morality", 0.7f, 0f), 5);
+        Assert.Equal(0.9f, GroupAggregates.QuantileOf(npcs.Keys, npcs, "morality", 0.7f, 1f), 5);
+        Assert.Equal(0f, GroupAggregates.QuantileOf(new int[0], npcs, "morality", 0.7f, 0.25f));
+    }
+
+
+    [Fact]
+    public void Median_OfAnEvenCount_IsTheMeanOfTheMiddleTwo()
+    {
+        var npcs = ToDict(
+            MakeNpc(1, "drifter", wealth: 0.1f, morality: 0.2f),
+            MakeNpc(2, "drifter", wealth: 0.3f, morality: 0.2f),
+            MakeNpc(3, "drifter", wealth: 0.9f, morality: 0.2f),
+            MakeNpc(4, "drifter", wealth: 0.0f, morality: 0.2f));
+        Assert.Equal(0.2f, GroupAggregates.MedianOf(npcs.Keys, npcs, "wealth", 0.5f), 5);
+        Assert.Equal(0f, GroupAggregates.MedianOf(new int[0], npcs, "wealth", 0.5f));
+        // A member without the property counts with the fallback.
+        npcs[4].Properties.Remove("wealth");
+        Assert.Equal(0.4f, GroupAggregates.MedianOf(npcs.Keys, npcs, "wealth", 0.5f), 5);
+    }
+
+
+    /** Four drifters with the given median wealth and core (lower-quartile) morality. */
+    private static Dictionary<int, NpcSchedule> Group(float wealth, float morality) => ToDict(
+        MakeNpc(1, "drifter", wealth: 0f, morality: morality),
+        MakeNpc(2, "drifter", wealth: wealth, morality: 1f),
+        MakeNpc(3, "drifter", wealth: wealth, morality: 1f),
+        MakeNpc(4, "drifter", wealth: 1f, morality: 1f));
+
+
+    [Fact]
+    public void AKeptCriminalGroup_StaysCriminalWithinTheMargin_AndLosesItBeyond()
+    {
+        var registry = MakeDefaultRegistry();
+        float m = GroupTypeRegistry.TypeHysteresis;
+
+        // Just past the strict limits (0.3/0.4): new, it is social; kept, still criminal.
+        var edge = Group(0.3f + m / 2f, 0.4f + m / 2f);
+        Assert.Equal("social", registry.ClassifyGroup(edge.Keys.ToList(), edge));
+        Assert.Equal("criminal", registry.ClassifyGroup(edge.Keys.ToList(), edge, keptType: "criminal"));
+
+        // Beyond the margin it goes - by wealth, or by morality.
+        var rich = Group(0.3f + m * 1.5f, 0.2f);
+        Assert.Equal("social", registry.ClassifyGroup(rich.Keys.ToList(), rich, keptType: "criminal"));
+        var decent = Group(0.1f, 0.4f + m * 1.5f);
+        Assert.Equal("social", registry.ClassifyGroup(decent.Keys.ToList(), decent, keptType: "criminal"));
+
+        // The margin is the kept type's only: a social group at the edge does not become criminal.
+        Assert.Equal("social", registry.ClassifyGroup(edge.Keys.ToList(), edge, keptType: "social"));
+    }
+
+
+    [Fact]
+    public void AKeptPatrolUnit_KeepsItsTypeDownToTheLoweredAuthorityShare()
+    {
+        var registry = MakeDefaultRegistry();
+        // 9 of 20 authority (45 %): under the 50 % limit, within 50 % - 10 %.
+        var npcs = new Dictionary<int, NpcSchedule>();
+        for (int i = 0; i < 20; i++)
+            npcs[i] = MakeNpc(i, i < 9 ? "authority" : "office_worker", wealth: 0.6f, morality: 0.8f);
+        Assert.Equal("social", registry.ClassifyGroup(npcs.Keys.ToList(), npcs));
+        Assert.Equal("patrol_unit", registry.ClassifyGroup(npcs.Keys.ToList(), npcs, keptType: "patrol_unit"));
+    }
+
+
+    [Fact]
+    public void AHigherPriorityType_ThatMatchesOutright_WinsOverTheKeptType()
+    {
+        var registry = MakeDefaultRegistry();
+        // Poor and ruthless, and mostly police: a patrol unit, whatever it was before.
+        var npcs = ToDict(
+            MakeNpc(1, "authority", wealth: 0.1f, morality: 0.1f),
+            MakeNpc(2, "authority", wealth: 0.1f, morality: 0.1f),
+            MakeNpc(3, "drifter", wealth: 0.1f, morality: 0.1f));
+        Assert.Equal("patrol_unit", registry.ClassifyGroup(npcs.Keys.ToList(), npcs, keptType: "criminal"));
+    }
 }

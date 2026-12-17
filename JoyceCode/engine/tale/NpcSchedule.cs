@@ -57,6 +57,23 @@ public class NpcSchedule
     // Group membership (-1 = no group)
     public int GroupId = -1;
 
+    /**
+     * KAR-595: the NPC's place in group detection's order - its rank in the baked scenario, the
+     * same number the bake's detection used - so the live game redetects the bake's groups
+     * instead of new ones from the same trust. -1: none, detection orders by NpcId. Set by the
+     * bake (the NPC's index) and by ScenarioApplicator at every populate (matched NPCs their
+     * rank, the others after all ranks); never saved.
+     */
+    public int SocialOrder = -1;
+
+    /**
+     * KAR-595: how often the NPC met each other NPC (encounters), by NpcId: the bake's count
+     * (ScenarioApplicator), then live encounters on top. Group detection's tie-break among
+     * equally strong ties (KAR-522), as the DES reads it from its RelationshipTracker. Null:
+     * none. Kept in the cluster's social snapshots.
+     */
+    public Dictionary<int, int>? Meetings;
+
     // Phase 5: Interrupt and escalation support
     public ArcStack ArcStack = new();
     public int LastEncounterPartnerId = -1;

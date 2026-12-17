@@ -261,8 +261,23 @@ public class ScenarioApplicator
             npcB.Trust ??= new Dictionary<int, float>();
             npcA.Trust[realB] = Math.Clamp(rel.TrustAtoB, 0f, 1f);
             npcB.Trust[realA] = Math.Clamp(rel.TrustBtoA, 0f, 1f);
+            // KAR-595: how often they met, group detection's tie-break as in the bake.
+            if (rel.InteractionCount > 0)
+            {
+                (npcA.Meetings ??= new Dictionary<int, int>())[realB] = rel.InteractionCount;
+                (npcB.Meetings ??= new Dictionary<int, int>())[realA] = rel.InteractionCount;
+            }
             result.RelationshipsApplied++;
         }
+
+        /*
+         * KAR-595: every NPC's place in group detection's order. A matched NPC takes its rank -
+         * the number the bake's detection knew it by - so detection over the baked trust finds
+         * the bake's groups; the others follow all ranks, in NpcId order.
+         */
+        int nextOrder = scenario.Npcs.Count == 0 ? 0 : scenario.Npcs.Max(n => n.Rank) + 1;
+        foreach (var rn in realNpcs.OrderBy(n => n.NpcId))
+            rn.SocialOrder = realIdToRank.TryGetValue(rn.NpcId, out int rank) ? rank : nextOrder++;
 
         return result;
     }

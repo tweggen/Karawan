@@ -77,7 +77,9 @@ public class ScenarioGangTests : IClassFixture<ScenarioCompilerTests.RegistryFix
     [Trait("Category", "Perf")]
     public void EveryShippedScenario_HoldsAGang()
     {
-        string generated = Path.GetFullPath(Path.Combine(global::engine.GameRoot.PathTo("JoyceCode"), "..", "nogame", "generated"));
+        // KAR_SCENARIO_DIR reads another checkout's bake, to compare two bakes' group types.
+        string generated = Environment.GetEnvironmentVariable("KAR_SCENARIO_DIR")
+            ?? Path.GetFullPath(Path.Combine(global::engine.GameRoot.PathTo("JoyceCode"), "..", "nogame", "generated"));
         var missing = new List<string>();
         int n = 0;
         foreach (var file in Directory.GetFiles(generated, "sc-*").OrderBy(f => f, StringComparer.Ordinal))
@@ -86,8 +88,10 @@ public class ScenarioGangTests : IClassFixture<ScenarioCompilerTests.RegistryFix
             var sc = ScenarioExporter.ReadFromStream(stream);
             n++;
             int gangs = sc.Groups.Count(g => g.Type == ScenarioCompiler.GangType);
+            string types = string.Join(", ", sc.Groups.GroupBy(g => g.Type).OrderBy(t => t.Key, StringComparer.Ordinal)
+                .Select(t => $"{t.Key} {t.Count()}"));
             _out.WriteLine($"{sc.Category}/{sc.Index}: seed {sc.Seed}, simulated with {sc.SimulationSeed}, " +
-                           $"{sc.Groups.Count} groups, {gangs} criminal");
+                           $"{sc.Groups.Count} groups ({types}), {gangs} criminal");
             if (gangs == 0) missing.Add($"{sc.Category}/{sc.Index}");
         }
         Assert.True(n > 0, "no baked scenario found");
