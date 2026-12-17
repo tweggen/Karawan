@@ -1,0 +1,18 @@
+{
+  "name": "camera-distance",
+  "description": "KAR-582 (owner): the follow camera in the real game - about 13 m behind the hover, and about 6 m behind the player on foot (it was 3.4 m, which read as 2 m). Measured as the straight-line distance from the play camera to the player.",
+  "globalTimeout": 120,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "sleep": 4000, "comment": "the camera settles behind the hover" },
+    { "inject": { "type": "test.camera.distance" } },
+    { "expect": { "type": "test.camera.distanceIs", "codeMatches": "^1[23]\\.[0-9]$" }, "timeout": 5, "comment": "the hover: about 13 m, unchanged" },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "sleep": 4000, "comment": "the camera settles behind the walker" },
+    { "inject": { "type": "test.camera.distance" } },
+    { "expect": { "type": "test.camera.distanceIs", "codeMatches": "^(5\\.[5-9]|6\\.[0-9])$" }, "timeout": 5, "comment": "on foot: about 6 m behind" },
+    { "sleep": 500 },
+    { "action": "quit", "result": "pass" }
+  ]
+}

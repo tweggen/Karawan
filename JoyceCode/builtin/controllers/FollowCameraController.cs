@@ -181,8 +181,8 @@ public class FollowCameraController : AController, IInputPart
      * zoomState is the 0..1 wheel position, mapped quadratically onto
      * [minDistance, maxDistance] so the first turns of the wheel move the camera by
      * little and the last by a lot. scale is what the game recommends for the way the
-     * player is currently moving (MainPlayModule sends 0.25 on foot and 1.0 in the
-     * hover through EventTypeRecommendDistance) and it multiplies the WHOLE distance,
+     * player is currently moving (MainPlayModule sends FootDistanceScale, 0.46, on foot -
+     * KAR-582 - and 1.0 in the hover through EventTypeRecommendDistance) and it multiplies the WHOLE distance,
      * minimum included: on foot the closest the wheel can go has to be closer than the
      * closest the hover can go, and a scale that only shrank the range above the
      * minimum would have both modes meet at the same 5 m with the wheel turned in.
@@ -1100,10 +1100,11 @@ public class FollowCameraController : AController, IInputPart
 
 
     /**
-     * The recommendation travels as text ("0.25"). It is parsed with the invariant
-     * culture on purpose: Convert.ToDouble reads it in the CURRENT culture, and on a
-     * German Windows "0.25" is twenty-five (the point is a thousands separator there),
-     * which would put the foot camera 25 times further away instead of 4 times closer.
+     * The recommendation travels as text ("0.46" on foot since KAR-582, "0.25" before). It is
+     * parsed with the invariant culture on purpose: Convert.ToDouble reads it in the CURRENT
+     * culture, and on a German Windows "0.25" is twenty-five (the point is a thousands
+     * separator there), which would put the foot camera 25 times further away instead of
+     * closer. The sender formats it with the invariant culture too.
      * That defect was invisible for as long as _scaleFactor was never read.
      */
     public static float ParseRecommendedDistance(string code)

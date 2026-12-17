@@ -79,6 +79,12 @@ public static class TestVerbs
      * KAR-593: the player's flasks. Reports FlasksAre "&lt;charges&gt;/&lt;max&gt;". The drink itself is
      * the drink action, as a player presses it (input.button.pressed "&lt;drink&gt;").
      */
+    /**
+     * KAR-582: how far the play camera is from the player now. Reports DistanceIs
+     * "&lt;metres&gt;" (straight line, invariant culture, one decimal), or "none" without a camera or player.
+     */
+    public const string CameraDistance = "test.camera.distance";
+    public const string CameraDistanceIs = "test.camera.distanceIs";
     public const string Flasks = "test.player.flasks";
     public const string FlasksAre = "test.player.flasksAre";
     /**
