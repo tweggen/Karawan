@@ -431,8 +431,21 @@ this plan decides or changes is repeated here.
 
 ### 9.3 Flasks and stamina (B3, B4)
 
-> **Stamina built (KAR-592, 2026-12-17)**, with these differences from the text below (flasks are B3,
-> still open):
+> **Flasks built (KAR-593, 2026-12-17)**, with these differences from the text below:
+> - The rules are the pure `Flasks` and `FlaskDrink`; `FlaskModule` runs the drink and heals into
+>   `GameState.Health` (never above 1000).
+> - `drink` is a bindable action: R and gamepad B. `WalkController` stands the player still and
+>   throws no punch while drinking.
+> - A drink spends its charge at the start. It is refused while striking, knocked out, at full
+>   health, or with no charge left (`nogame.player.drinkRefused`). A hit interrupts it
+>   (`KnockoutModule.NoteHit`, every source of damage): what it gave so far stays.
+> - A flask the cubes add arrives empty: flasks refill only at a rest (`RestBehavior`). Cube
+>   collection goes through `FlaskModule.CollectCubes`.
+> - The HUD shows "Flask charges/max" left of the health number.
+> - Game scripts `flasks` and `flasks-load-verify` (verbs `test.player.flasks`,
+>   `test.player.addCubes`).
+>
+> **Stamina built (KAR-592, 2026-12-17)**, with these differences from the text below:
 > - The budget is the pure `StaminaBudget` (100, 30/s after 0.6 s, punch 15, running 10/s), owned
 >   and ticked by `PlayerStaminaModule`.
 > - A punch is refused only at 0: with 5 left it is thrown and stamina drops to 0.

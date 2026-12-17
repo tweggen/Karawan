@@ -11,8 +11,9 @@ namespace nogame.cities;
 /**
  * KAR-591 (docs/tale/plans/proposed/TALE-FIGHT-STRATEGIES.md §9.2, owner D8): a polytope is a rest
  * point the player uses on purpose. Within RestPoints.Reach of its ball, on foot, "E to rest" shows,
- * as "E to Talk" does for an NPC. Resting heals to 1000, counts in NumberPolytopes, and makes this
- * polytope the last rest point, where a knockout wakes the player (KnockoutModule).
+ * as "E to Talk" does for an NPC. Resting heals to 1000, counts in NumberPolytopes, refills the
+ * flasks (KAR-593), and makes this polytope the last rest point, where a knockout wakes the player
+ * (KnockoutModule).
  *
  * A rest never touches TALE: no NPC, grudge, racket or standing is reset. The ball is not consumed.
  */
@@ -45,6 +46,7 @@ public class RestBehavior : ANearbyBehavior
         gameState.LastRestPoint = RestPoints.Record(Cluster, Fragment, Stand, spot);
         gameState.Health = RestPoints.RestHealth;
         gameState.NumberPolytopes++;
+        gameState.FlaskCharges = gameState.FlaskMax;   // KAR-593: flasks refill only here
         string id = RestPoints.IdOf(Cluster, Fragment);
         Trace(_dc, $"The player rests at {id} (ball {Stand}, standing at {spot}).");
         KnockoutModule.Flash("Rested");

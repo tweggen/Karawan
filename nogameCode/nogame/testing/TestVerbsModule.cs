@@ -83,6 +83,8 @@ public class TestVerbsModule : AModule
         _on(Feet, _ => _onFeet());
         _on(Hold, _onHold);
         _on(Health, _onHealth);
+        _on(Flasks, _onFlasks);
+        _on(AddCubes, _onAddCubes);
         _on(NearGang, code => _onNearGang(code == "make", 0f));
         _on(Click, _ => _onClick());
         _on(Opportunities, _onOpportunities);
@@ -1414,6 +1416,37 @@ public class TestVerbsModule : AModule
         }
         Trace(_dcVerbs, $"{Health}: {gameState.Health} at {(Vector3)gameState.PlayerPosition}");
         _push(HealthIs, gameState.Health.ToString());
+    }
+
+
+    private void _onFlasks(string code)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null)
+        {
+            _fail($"{Flasks}: no game state");
+            return;
+        }
+        _push(FlasksAre, $"{gameState.FlaskCharges}/{gameState.FlaskMax}");
+    }
+
+
+    private void _onAddCubes(string code)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null)
+        {
+            _fail($"{AddCubes}: no game state");
+            return;
+        }
+        if (!int.TryParse(code, out int n) || n <= 0)
+        {
+            _fail($"{AddCubes}: '{code}' is no positive number of cubes");
+            return;
+        }
+        for (int i = 0; i < n; ++i) nogame.modules.fight.FlaskModule.CollectCubes(gameState);
+        Trace(_dcVerbs, $"{AddCubes}: {n} cubes, now {gameState.NumberCubes}, flasks {gameState.FlaskCharges}/{gameState.FlaskMax}.");
+        _push(CubesAre, gameState.NumberCubes.ToString());
     }
 
 

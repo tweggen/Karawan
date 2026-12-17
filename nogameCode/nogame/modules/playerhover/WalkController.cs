@@ -154,6 +154,12 @@ public class WalkController : AController, IInputPart
     /** KAR-586: the binding action that punches on foot (nogame.bindings.json: left mouse button, RB). */
     public const string AttackAction = "attack";
 
+    /** KAR-593: the binding action that drinks a flask on foot (nogame.bindings.json: R, B). */
+    public const string DrinkAction = "drink";
+
+    /** Set by the press, kept until the next logical frame takes it - a quick tap is never lost. */
+    private bool _isDrinkTriggered = false;
+
     /** KAR-560: a rise above this in one logical frame (metres) is reported - a jump starts at 0.1 m. */
     private const float MaxRisePerFrame = 5f;
 
@@ -335,6 +341,23 @@ public class WalkController : AController, IInputPart
             haveVelocity = true;
         }
         #endif
+
+        /*
+         * KAR-593 (owner D9): the drink action starts a drink - FlaskModule decides whether it may.
+         * While drinking the player stands still and throws no punch, until there is a drink clip.
+         */
+        var flasks = nogame.modules.fight.FlaskModule.Current;
+        if (_isDrinkTriggered)
+        {
+            _isDrinkTriggered = false;
+            flasks?.TryDrink(striking: _attackState == AttackState.Attacking);
+        }
+        if (flasks is { IsDrinking: true })
+        {
+            haveVelocity = false;
+            _isFireTriggered = false;
+            _jumpTriggered = false;
+        }
 
         Quaternion qWalkFront; 
         
@@ -948,6 +971,10 @@ public class WalkController : AController, IInputPart
                         _isFireTriggered = true;
                         ev.IsHandled = true;
                         break;
+                    case "<drink>":
+                        _isDrinkTriggered = true;
+                        ev.IsHandled = true;
+                        break;
                 }
 
                 break;
@@ -959,6 +986,11 @@ public class WalkController : AController, IInputPart
                 if (ev.Code == AttackAction)
                 {
                     _isFireTriggered = true;
+                    ev.IsHandled = true;
+                }
+                else if (ev.Code == DrinkAction)
+                {
+                    _isDrinkTriggered = true;
                     ev.IsHandled = true;
                 }
                 break;
@@ -978,6 +1010,9 @@ public class WalkController : AController, IInputPart
                         break;
                     case "<attack>":
                         _isFireTriggered = false;
+                        ev.IsHandled = true;
+                        break;
+                    case "<drink>":
                         ev.IsHandled = true;
                         break;
                 }

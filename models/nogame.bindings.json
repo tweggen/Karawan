@@ -27,6 +27,10 @@
     "description": "Attack (punch) on foot",
     "controls": [ "MouseButton:0", "GamepadButton:RightBumper" ]
   },
+  "drink": {
+    "description": "Drink a healing flask on foot",
+    "controls": [ "Key:R", "GamepadButton:B" ]
+  },
   "followquest": {
     "description": "Follow the currently-triggered quest",
     "controls": [ "Key:Q" ]

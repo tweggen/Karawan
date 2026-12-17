@@ -1,0 +1,47 @@
+{
+  "name": "flasks",
+  "description": "KAR-593 (combat B3, owner D9): the player starts with one flask. Drinking it (the drink action) heals 400; with none left a drink is refused. 100 cubes add a second flask, which arrives empty; a rest at a polytope refills both. The game is saved there; flasks-load-verify.json loads it in a second process (same rwpath).",
+  "globalTimeout": 180,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "inject": { "type": "test.world.traffic", "code": "off" }, "comment": "no car runs into the walker" },
+    { "expect": { "type": "test.world.trafficStopped" }, "timeout": 10 },
+    { "sleep": 15000, "comment": "let the fragments and their polytopes around the start load" },
+
+    { "inject": { "type": "test.player.flasks" } },
+    { "expect": { "type": "test.player.flasksAre", "code": "1/1" }, "timeout": 5, "comment": "a new game: one flask, full" },
+
+    { "inject": { "type": "test.player.health", "code": "300" }, "comment": "hurt" },
+    { "expect": { "type": "test.player.healthIs", "code": "300" }, "timeout": 5 },
+    { "inject": { "type": "input.button.pressed", "code": "<drink>" }, "comment": "R / B: drink" },
+    { "inject": { "type": "input.button.released", "code": "<drink>" } },
+    { "expect": { "type": "nogame.player.drank", "code": "400" }, "timeout": 5, "comment": "it heals 400 over one second" },
+    { "inject": { "type": "test.player.health" } },
+    { "expect": { "type": "test.player.healthIs", "code": "700" }, "timeout": 5 },
+    { "inject": { "type": "test.player.flasks" } },
+    { "expect": { "type": "test.player.flasksAre", "code": "0/1" }, "timeout": 5 },
+
+    { "inject": { "type": "input.button.pressed", "code": "<drink>" } },
+    { "inject": { "type": "input.button.released", "code": "<drink>" } },
+    { "expect": { "type": "nogame.player.drinkRefused", "code": "empty" }, "timeout": 5, "comment": "none left" },
+
+    { "inject": { "type": "test.player.addCubes", "code": "100" }, "comment": "100 cubes, as the ship collects them" },
+    { "expect": { "type": "test.player.cubesAre", "code": "100" }, "timeout": 5 },
+    { "inject": { "type": "test.player.flasks" } },
+    { "expect": { "type": "test.player.flasksAre", "code": "0/2" }, "timeout": 5, "comment": "a second flask - empty until a rest" },
+
+    { "inject": { "type": "test.player.walkToRest", "code": "2" }, "comment": "walk in to the nearest polytope" },
+    { "expect": { "type": "test.player.walkedToRest" }, "timeout": 10 },
+    { "sleep": 1000, "comment": "the prompt comes into range and shows" },
+    { "inject": { "type": "input.button.pressed", "code": "<interact>" }, "comment": "E to rest" },
+    { "expect": { "type": "nogame.player.rested" }, "timeout": 5 },
+    { "inject": { "type": "test.player.flasks" } },
+    { "expect": { "type": "test.player.flasksAre", "code": "2/2" }, "timeout": 5, "comment": "a rest refills the flasks" },
+
+    { "inject": { "type": "builtin.SaveGame.TriggerSave", "code": "test" }, "comment": "saved with two full flasks" },
+    { "sleep": 3000, "comment": "let the save complete" },
+    { "action": "quit", "result": "pass" }
+  ]
+}

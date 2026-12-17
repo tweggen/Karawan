@@ -76,6 +76,19 @@ public static class TestVerbs
     public const string Health = "test.player.health";
     public const string HealthIs = "test.player.healthIs";
     /**
+     * KAR-593: the player's flasks. Reports FlasksAre "&lt;charges&gt;/&lt;max&gt;". The drink itself is
+     * the drink action, as a player presses it (input.button.pressed "&lt;drink&gt;").
+     */
+    public const string Flasks = "test.player.flasks";
+    public const string FlasksAre = "test.player.flasksAre";
+    /**
+     * KAR-593: "&lt;n&gt;" cubes collected, through the same path as a cube the ship drives into
+     * (FlaskModule.CollectCubes), so they earn flasks as collected ones do. Reports CubesAre
+     * "&lt;NumberCubes&gt;".
+     */
+    public const string AddCubes = "test.player.addCubes";
+    public const string CubesAre = "test.player.cubesAre";
+    /**
      * KAR-548 (S4b T4): walk the player to NearGangDistance of a ready fighting-role member of a
      * criminal group whose racket is due, with no other gang member within NearGangIsolation of
      * it (so it is the one the driver sends); its fear pinned. Reports GangNear "&lt;npc&gt;".
