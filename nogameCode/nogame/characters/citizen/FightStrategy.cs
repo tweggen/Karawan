@@ -11,15 +11,21 @@ namespace nogame.characters.citizen;
 
 /**
  * KAR-587 (docs/tale/plans/proposed/TALE-FIGHT-STRATEGIES.md §3.3): an NPC fighting the player - the
- * `confront` part of TaleEntityStrategy, itself a strategy of parts (FightPhases):
+ * `confront` part of TaleEntityStrategy, itself a strategy of parts (engine.tale.FightParts):
  *   - `engage` (ConfrontStrategyPart + ConfrontBehavior): notice, close in, strike, stagger;
+ *   - `hold` (HoldStrategyPart + HoldBehavior, KAR-589): wait for a turn at a distance, facing the player;
  *   - `down` (KnockedDownStrategyPart + KnockedDownBehavior): at 0 fight health it falls, lies for
  *     FightPhases.DownSeconds and gets up.
- * Then it gives up to the parent, which resumes the routine the NPC was in.
+ *
+ * KAR-589 (§3.5): which part comes next is the NPC's IFightTactic's (FightTactics.For) - asked when a
+ * part gives up, and every FightTactics.RethinkSeconds while engaging or holding (Rethink). When the
+ * tactic ends the fight, it gives up to the parent, which resumes the routine the NPC was in. A new
+ * individual strategy is a new tactic plus its parts, registered here.
  *
  * The fight as a whole lives here: its end reason (the first one counts), its fight health
- * (components.FightHealth on the entity while it runs), and what its end reports - in OnExit,
- * whatever ends it (`purged` when a fragment purge detaches the NPC mid-fight).
+ * (components.FightHealth on the entity while it runs), what its parts share (FightState), and what
+ * its end reports - in OnExit, whatever ends it (`purged` when a fragment purge detaches the NPC
+ * mid-fight).
  */
 public class FightStrategy : AOneOfStrategy
 {
@@ -27,13 +33,21 @@ public class FightStrategy : AOneOfStrategy
 
     private readonly IStrategyController _parent;
     private readonly ConfrontStrategyPart _engage;
+    private readonly HoldStrategyPart _hold;
     private readonly KnockedDownStrategyPart _down;
+    private IFightTactic _tactic = BrawlTactic.Instance;
 
     public int NpcId { get; }
     public TaleManager TaleManager { get; }
 
     /** Why it ended; set before it gives up, read by TaleEntityStrategy.GiveUpStrategy. */
     public string EndReason { get; private set; }
+
+    /** KAR-589: what the parts' behaviours share across a change of part. */
+    internal FightState State { get; } = new();
+
+    /** KAR-589: the tactic of the fight now running. */
+    public IFightTactic Tactic => _tactic;
 
     private bool _ending;
     /** A give-up queued by an earlier fight of this NPC's must not end this one. */
@@ -52,6 +66,13 @@ public class FightStrategy : AOneOfStrategy
             NpcId = npcId,
             CharacterModelDescription = cmd
         };
+        _hold = new HoldStrategyPart
+        {
+            Controller = this,
+            Fight = this,
+            NpcId = npcId,
+            CharacterModelDescription = cmd
+        };
         _down = new KnockedDownStrategyPart
         {
             Controller = this,
@@ -60,13 +81,108 @@ public class FightStrategy : AOneOfStrategy
         };
         Strategies = new()
         {
-            { FightPhases.Engage, _engage },
-            { FightPhases.Down, _down }
+            { FightParts.Engage, _engage },
+            { FightParts.Hold, _hold },
+            { FightParts.Down, _down }
         };
     }
 
 
-    public override string GetStartStrategy() => FightPhases.Engage;
+    /** KAR-589: the tactic's first part - `engage`, or `hold` for a backup that joins with both tokens taken. */
+    public override string GetStartStrategy()
+    {
+        var move = _tactic.Next(_situation(null, _playerDistance()));
+        if (move.Ends) return FightParts.Engage;
+        _prepare(move);
+        Trace(_dc, $"NPC {NpcId}: {_tactic.Id} starts with {move.Part}.");
+        return move.Part;
+    }
+
+
+    private string _partOf(IStrategyPart part) =>
+        ReferenceEquals(part, _engage) ? FightParts.Engage
+        : ReferenceEquals(part, _hold) ? FightParts.Hold
+        : ReferenceEquals(part, _down) ? FightParts.Down
+        : null;
+
+
+    /** A move's parameters, before its part is entered. */
+    private void _prepare(FightMove move)
+    {
+        if (move.Part == FightParts.Hold) _hold.Distance = move.Distance > 0f ? move.Distance : BrawlTactic.HoldDistance;
+    }
+
+
+    /** How far the player is, on the ground plane; far when unknown. */
+    private float _playerDistance()
+    {
+        var gs = nogame.modules.tale.TaleNarrationBindings.TryGetGameState();
+        if (gs == null || !_entity.IsAlive) return float.MaxValue;
+        var at = State.Placed ? State.Position
+            : _entity.Has<engine.joyce.components.Transform3ToWorld>()
+                ? _entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation
+                : (System.Numerics.Vector3?)null;
+        if (at == null) return float.MaxValue;
+        return ((gs.PlayerPosition - at.Value) with { Y = 0f }).Length();
+    }
+
+
+    /** KAR-589: what the tactic reads, now. */
+    private FightSituation _situation(string currentPart, float playerDistance)
+    {
+        var npc = TaleManager.GetSchedule(NpcId);
+        var (role, allies, alliesHealth, tokenFree) = TaleManager.Confrontations.SituationOf(NpcId);
+        // No fight health on the entity (not set yet, or gone): unknown, which is not down.
+        float health = 1f, max = 1f;
+        if (_entity.IsAlive && _entity.Has<FightHealth>())
+        {
+            var h = _entity.Get<FightHealth>();
+            health = h.Value;
+            max = h.Max;
+        }
+        float Prop(string name, float fallback) =>
+            npc?.Properties != null && npc.Properties.TryGetValue(name, out var v) ? v : fallback;
+        return new FightSituation(
+            Style: TaleManager.FightStyleOf(npc),
+            Role: role,
+            CurrentPart: currentPart,
+            BrokenOff: EndReason != null,
+            WentDown: EndReason == ConfrontEvents.ReasonDown,
+            Health: health,
+            MaxHealth: max,
+            Fear: Prop("fear", 0f),
+            Anger: Prop("anger", 0f),
+            Morality: Prop("morality", GroupAggregates.DefaultMorality),
+            Allies: allies,
+            AlliesHealth: alliesHealth,
+            TokenFree: tokenFree,
+            PlayerDistance: playerDistance);
+    }
+
+
+    /**
+     * KAR-589 (§3.5): the re-think, from the active part's behaviour every FightTactics.RethinkSeconds
+     * (logical thread). If the tactic wants another part, the change is queued - never made from
+     * inside a behaviour's frame - and dropped if the fight ended or changed part meanwhile. A tactic
+     * ends a fight only when a part gives up, never here.
+     */
+    public void Rethink(float playerDistance)
+    {
+        if (_ending) return;
+        var active = GetActiveStrategy();
+        string part = _partOf(active);
+        if (part != FightParts.Engage && part != FightParts.Hold) return;
+        var move = _tactic.Next(_situation(part, playerDistance));
+        if (move.Ends || move.Part == part) return;
+        int generation = _generation;
+        _engine.QueueEventHandler(() =>
+        {
+            if (generation != _generation || _ending || !ReferenceEquals(GetActiveStrategy(), active)) return;
+            Trace(_dc, $"NPC {NpcId}: {_tactic.Id} goes from {part} to {move.Part} at {playerDistance:F1} m.");
+            _prepare(move);
+            TriggerStrategy(move.Part);
+        });
+    }
 
 
     /**
@@ -81,9 +197,10 @@ public class FightStrategy : AOneOfStrategy
         EndReason = reason;
         Trace(_dc, $"NPC {NpcId} breaks off the confrontation: {reason}.");
         int generation = _generation;
+        var part = GetActiveStrategy();
         _engine.QueueEventHandler(() =>
         {
-            if (generation == _generation) GiveUpStrategy(_engage);
+            if (generation == _generation) GiveUpStrategy(part);
         });
     }
 
@@ -109,6 +226,7 @@ public class FightStrategy : AOneOfStrategy
         ref var health = ref _entity.Get<FightHealth>();
         var npc = TaleManager.GetSchedule(NpcId);
         health.Value = FightHealthRules.AfterPunch(health.Value, TaleManager.FightStyleOf(npc));
+        TaleManager.Confrontations.ReportFightHealth(NpcId, health.Max > 0f ? health.Value / health.Max : 0f);
         Trace(_dc, $"NPC {NpcId}: fight health {health.Value:F0} of {health.Max:F0}.");
         if (!FightHealthRules.IsDown(health.Value)) return false;
         BreakOff(ConfrontEvents.ReasonDown);
@@ -118,23 +236,24 @@ public class FightStrategy : AOneOfStrategy
 
     public override void GiveUpStrategy(IStrategyPart strategy)
     {
-        if (!ReferenceEquals(strategy, GetActiveStrategy()))
+        if (strategy == null || !ReferenceEquals(strategy, GetActiveStrategy()))
         {
             Trace(_dc, $"NPC {NpcId}: a stale give-up from an inactive fight part, ignored.");
             return;
         }
 
-        string ended = ReferenceEquals(strategy, _engage) ? FightPhases.Engage : FightPhases.Down;
-        string next = FightPhases.After(ended, EndReason);
-        if (next != null)
+        string ended = _partOf(strategy);
+        var move = _tactic.Next(_situation(ended, _playerDistance()));
+        if (!move.Ends)
         {
-            Trace(_dc, $"NPC {NpcId}: {ended} ends ({EndReason}), {next} follows.");
-            TriggerStrategy(next);
-            if (next == FightPhases.Down) ConfrontEvents.Push(ConfrontEvents.Down, NpcId.ToString());
+            Trace(_dc, $"NPC {NpcId}: {ended} ends ({EndReason}), {_tactic.Id} goes on with {move.Part}.");
+            _prepare(move);
+            TriggerStrategy(move.Part);
+            if (move.Part == FightParts.Down) ConfrontEvents.Push(ConfrontEvents.Down, NpcId.ToString());
             return;
         }
 
-        if (ended == FightPhases.Down) ConfrontEvents.Push(ConfrontEvents.Up, NpcId.ToString());
+        if (ended == FightParts.Down) ConfrontEvents.Push(ConfrontEvents.Up, NpcId.ToString());
         _parent.GiveUpStrategy(this);
     }
 
@@ -144,13 +263,18 @@ public class FightStrategy : AOneOfStrategy
         ++_generation;
         _ending = false;
         EndReason = null;
+        State.Reset();
 
         var npc = TaleManager.GetSchedule(NpcId);
-        float max = FightHealthRules.StartHealth(npc, TaleManager.FightStyleOf(npc));
+        var style = TaleManager.FightStyleOf(npc);
+        float max = FightHealthRules.StartHealth(npc, style);
         if (_entity.IsAlive) _entity.Set(new FightHealth { Value = max, Max = max });
+        TaleManager.Confrontations.ReportFightHealth(NpcId, 1f);
 
         // "<npc>" for the lead, "<npc>:backup" for an NPC who joined its encounter (T3, KAR-547/588).
-        bool backup = TaleManager.Confrontations.RoleOf(NpcId) == FightRole.Backup;
+        var role = TaleManager.Confrontations.RoleOf(NpcId) ?? FightRole.Lead;
+        bool backup = role == FightRole.Backup;
+        _tactic = FightTactics.For(npc, style, role);
         if (engine.DebugFilter.Is(_dc) && _entity.IsAlive && _entity.Has<engine.joyce.components.Transform3ToWorld>()
             && nogame.modules.tale.TaleNarrationBindings.TryGetGameState() is { } gs)
             Trace(_dc, $"NPC {NpcId} starts confronting the player{(backup ? " as a backup" : "")} at "

@@ -50,6 +50,8 @@ public sealed class FightEncounter
 
     private readonly List<FightParticipant> _participants = new();
     private readonly HashSet<int> _striking = new();
+    /** KAR-589: each participant's fight health as a share of its maximum, as it last reported it. */
+    private readonly Dictionary<int, float> _health = new();
 
 
     public FightEncounter(int id, int leadId, DateTime startedAt, IFightJoinPolicy joinPolicy, int target = PlayerTrust.Key)
@@ -99,6 +101,35 @@ public sealed class FightEncounter
     internal void ReleaseToken(int npcId) => _striking.Remove(npcId);
 
 
+    /** KAR-589: an attack token is free, or <paramref name="npcId"/> holds one - the tactic's TokenFree. */
+    public bool TokenFreeFor(int npcId) => _striking.Contains(npcId) || _striking.Count < AttackTokens;
+
+
+    /** KAR-589: <paramref name="npcId"/>'s fight health now, as a share of its maximum (0..1). */
+    internal void ReportHealth(int npcId, float share)
+    {
+        if (Has(npcId)) _health[npcId] = Math.Clamp(share, 0f, 1f);
+    }
+
+
+    /**
+     * KAR-589: the other participants still in it, and their mean fight health as a share of their
+     * maximum - 1 for one that has not reported yet, and 1 when there are none.
+     */
+    public (int count, float health) AlliesOf(int npcId)
+    {
+        int count = 0;
+        float sum = 0f;
+        foreach (var p in _participants)
+        {
+            if (p.NpcId == npcId) continue;
+            count++;
+            sum += _health.TryGetValue(p.NpcId, out var h) ? h : 1f;
+        }
+        return (count, count == 0 ? 1f : sum / count);
+    }
+
+
     /** <paramref name="npcId"/> leaves; returns false if it was not in it. The last one out ends it. */
     internal bool Leave(int npcId, string reason)
     {
@@ -106,6 +137,7 @@ public sealed class FightEncounter
         if (i < 0) return false;
         _participants.RemoveAt(i);
         _striking.Remove(npcId);
+        _health.Remove(npcId);
         if (_participants.Count == 0) EndReason = reason ?? "ended";
         return true;
     }

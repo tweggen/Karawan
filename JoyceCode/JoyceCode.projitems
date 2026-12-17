@@ -518,6 +518,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Confrontation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\FightStyle.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\FightEncounter.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\tale\FightTactic.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\KnockoutCause.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\Racket.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\tale\WalkUpAsk.cs" />

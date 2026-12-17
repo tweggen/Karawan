@@ -122,6 +122,15 @@ internal sealed class SightLine
     public string Blocker { get; private set; }
 
 
+    /** KAR-589: a new fight starts with a clear view. */
+    public void Reset()
+    {
+        _since = 0f;
+        BlockedFor = 0f;
+        Blocker = null;
+    }
+
+
     public bool Check(in Vector3 from, in Vector3 player, float dt)
     {
         _since += dt;
