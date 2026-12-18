@@ -25,6 +25,17 @@ public enum StrikeStep
 }
 
 
+/** KAR-601 (combat C2): what one NPC strike did to the player. */
+public enum StrikeResult
+{
+    /** Out of reach or turned away; the player did nothing about it. */
+    Missed,
+    Hit,
+    /** The player dodged it: inside the dodge's invulnerable moment, or dashed out of reach. */
+    Dodged
+}
+
+
 public static class ConfrontationRules
 {
     /** Above this fear an NPC does not start or keep up a fight; it flees. */
@@ -111,6 +122,20 @@ public static class ConfrontationRules
         float cos = System.Numerics.Vector3.Dot(to / d, System.Numerics.Vector3.Normalize(fwd));
         return cos >= MathF.Cos(StrikeHalfAngleDegrees * MathF.PI / 180f);
     }
+
+    /**
+     * KAR-601 (combat C2, plan §2.4b): the outcome of a strike whose hit test
+     * (<paramref name="lands"/>, StrikeLands) runs while the player is <paramref name="invulnerable"/>
+     * (the first moment of a dodge) or <paramref name="dashing"/> (anywhere in it). Invulnerable
+     * beats a hit; a strike that misses a dashing player was dodged, not just missed.
+     */
+    public static StrikeResult StrikeOutcome(bool lands, bool invulnerable, bool dashing)
+    {
+        if (invulnerable) return StrikeResult.Dodged;
+        if (lands) return StrikeResult.Hit;
+        return dashing ? StrikeResult.Dodged : StrikeResult.Missed;
+    }
+
 
     /** KAR-600: where a strike is, <paramref name="t"/> seconds after its wind-up started. */
     public static StrikeStep StepAt(float t) =>

@@ -76,6 +76,7 @@ public class TestVerbsModule : AModule
         _on(Approach, _onApproach);
         _on(Hud, _onHud);
         _on(Punch, _onPunch);
+        _on(Dodge, _onDodge);
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
         _on(ToggleMap, _ => _onToggleMap());
@@ -2048,6 +2049,72 @@ public class TestVerbsModule : AModule
             });
         }
         punchOnce();
+    }
+
+
+    /*
+     * KAR-601: tap run as a player does; "strike" times the tap against the next wind-up. The
+     * report waits for the dash to end and says how far it went.
+     */
+    private void _onDodge(string code)
+    {
+        var sm = I.Get<engine.news.SubscriptionManager>();
+        bool started = false;
+        Vector3 from = Vector3.Zero;
+        Action<engine.news.Event> onDodge = null;
+        onDodge = _ =>
+        {
+            if (started) return;
+            started = true;
+            var p = _engine.Player.Value;
+            if (p.IsAlive && p.Has<engine.joyce.components.Transform3>())
+                from = p.Get<engine.joyce.components.Transform3>().Position;
+        };
+        void tap()
+        {
+            nogame.modules.fight.PlayerStaminaModule.RefillForTests();   // KAR-592: no script depends on stamina
+            sm.Subscribe(nogame.characters.citizen.ConfrontEvents.PlayerDodge, onDodge);
+            _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<run>");
+            _after(DodgeTapSeconds, () =>
+            {
+                _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<run>");
+                // The dodge starts in the frame after the release; report once it ended.
+                _after(nogame.modules.fight.Dodge.DashSeconds + 0.2f, () =>
+                {
+                    sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.PlayerDodge, onDodge);
+                    if (!started) { _push(Dodged, "refused"); return; }
+                    var p = _engine.Player.Value;
+                    var to = p.IsAlive && p.Has<engine.joyce.components.Transform3>()
+                        ? p.Get<engine.joyce.components.Transform3>().Position : from;
+                    float moved = ((to - from) with { Y = 0f }).Length();
+                    Trace(_dcVerbs, $"TestVerbsModule: {Dodge}: dashed {from} -> {to}, {moved:F2} m.");
+                    _push(Dodged, moved.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+                });
+            });
+        }
+
+        if (code != "strike") { tap(); return; }
+
+        // Tap so that the dodge starts DodgeLeadSeconds before the hit test (the release, one
+        // frame later, starts it).
+        float delay = ConfrontationRules.WindUpSeconds + ConfrontationRules.StrikeContactSeconds
+                      - DodgeLeadSeconds - DodgeTapSeconds;
+        bool seen = false;
+        Action<engine.news.Event> onWindUp = null;
+        onWindUp = _ =>
+        {
+            if (seen) return;
+            seen = true;
+            sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
+            _after(delay, tap);
+        };
+        sm.Subscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
+        _after(DodgeWaitSeconds, () =>
+        {
+            if (seen) return;
+            sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
+            _fail($"{Dodge}: no strike wound up within {DodgeWaitSeconds} s");
+        });
     }
 
 

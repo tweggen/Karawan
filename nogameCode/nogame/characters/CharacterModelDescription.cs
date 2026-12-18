@@ -8,6 +8,9 @@ public class CharacterModelDescription
     public string RunAnimName { get; set; } //= "Run_InPlace";
     public string IdleAnimName { get; set; } // "Idle_Generic";
     public string JumpAnimName { get; set; } //= "Standing_Jump";
+
+    /** KAR-601: the player's dodge; a stopgap until there is a roll clip. Null: the jump clip. */
+    public string DodgeAnimName { get; set; }
     
     public string DeathAnimName { get; set; } //= "Death_FallForwards";
 

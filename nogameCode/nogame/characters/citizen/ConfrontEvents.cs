@@ -16,6 +16,8 @@ public static class ConfrontEvents
     public const string Strike = "tale.confront.strike";
     /** Code: "&lt;npc id&gt;:&lt;punch no&gt;" - a punch of the player's that landed on the attacker (B-c). */
     public const string Hit = "tale.confront.hit";
+    /** KAR-601 (combat C2): code: the attacker's npc id - its strike missed because the player dodged. */
+    public const string Dodged = "tale.confront.dodged";
     /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, down, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
     /** KAR-588: code: "&lt;npc id&gt;:&lt;encounter id&gt;:&lt;join policy&gt;" - an NPC joined the running encounter as a backup (gang, police). */
@@ -31,6 +33,8 @@ public static class ConfrontEvents
 
     /** B-c: the walking player threw a punch; code: the punch number (WalkController). */
     public const string PlayerPunch = "player.punch";
+    /** KAR-601 (combat C2): the walking player started a dodge; code: the dodge number (WalkController). */
+    public const string PlayerDodge = "player.dodge";
     /** B-b: code: the damage of a strike that landed on the player. */
     public const string PlayerHit = "player.hit";
     /** B-b: code: "walk" or "ship" - where the player was knocked out. */

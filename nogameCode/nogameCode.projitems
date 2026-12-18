@@ -143,6 +143,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FightHudModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FightHudRules.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\StaminaBudget.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\Dodge.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\PlayerGuard.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\PlayerStaminaModule.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\Flasks.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\modules\fight\FlaskModule.cs" />

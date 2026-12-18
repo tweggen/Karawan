@@ -12,6 +12,7 @@ public static class CharacterModelDescriptionFactory
             RunAnimName = "Run_InPlace",
             IdleAnimName = "Idle_Generic",
             JumpAnimName = "Standing_Jump",
+            DodgeAnimName = "Running_Jump",   // KAR-601: stopgap, no roll clip yet (plan §2.2)
             PunchRightAnim = "Punch_RightHand",
             PunchLeftAnim = "Punch_LeftHand",
             AnimationPackName = "full",
