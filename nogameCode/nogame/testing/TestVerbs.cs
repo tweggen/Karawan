@@ -139,6 +139,13 @@ public static class TestVerbs
     public const string Traffic = "test.world.traffic";
     public const string TrafficStopped = "test.world.trafficStopped";
     /**
+     * KAR-598: toggles the map as the &lt;map&gt; key does - it pushes nogame.modules.map.toggleMap, the
+     * event the key resolves to: the minimap opens fullscreen, centred on the player and staying
+     * there; fullscreen goes back to the minimap. Reports MapToggled.
+     */
+    public const string ToggleMap = "test.ui.toggleMap";
+    public const string MapToggled = "test.ui.mapToggled";
+    /**
      * KAR-541: the player punches - faces the NPC last approached (or "npc:&lt;id&gt;"), presses
      * the attack action (&lt;attack&gt;, KAR-586) and releases it 0.2 s later (released in the same frame, the punch is lost) - up
      * to PunchTries times, 0.6 s apart, until the NPC reports the hit, as a player tries again.

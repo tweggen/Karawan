@@ -65,6 +65,9 @@ lane_a() {
     run tale-police-backup     tests/game/tale-police-backup.json
     # KAR-582: the follow camera sits about 13 m behind the hover and 6 m behind the walker.
     run camera-distance        tests/game/camera-distance.json
+    # KAR-598: the fullscreen map open over the city the player left does not keep it populated.
+    # Two cities generate, and the first must depopulate (60 s grace): own timeout.
+    SCRIPT_TIMEOUT=420 run map-left-city tests/game/map-left-city.json
     # KAR-593: drink a flask, 100 cubes add one, a rest refills; the flasks survive a load.
     local rwf=$(mktemp -d)
     run flasks                 tests/game/flasks.json "$rwf"

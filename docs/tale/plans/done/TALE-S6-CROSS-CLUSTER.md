@@ -479,8 +479,9 @@ Taken on 2026-12-13:
   - **Measured:** with the map's range cleared, A depopulated 62 s after the beam.
   - **The fix:** in mini mode the range is centred on the player, snapped to the fragment grid
     (`nogame/modules/map/Module._computeAABB`).
-  - **Not fixed, filed as KAR-598:** a 2D-only request still keeps a fragment once loaded in 3D
-    counted as 3D. The fullscreen map does this while it is open.
+  - **Not fixed here, filed as KAR-598:** a 2D-only request still kept a fragment once loaded in 3D
+    counted as 3D. The fullscreen map did this while it was open. KAR-598 fixed it: a fragment is
+    populated in 3D until it has gone 25 s without a 3D request (`engine.world.FragmentPopulation`).
 - **A city decays when it comes back to life.** §7 said the order of the watch and populate did not
   matter; it does.
   - A city repopulates when its fragments come within reach, about a second before the once-a-second

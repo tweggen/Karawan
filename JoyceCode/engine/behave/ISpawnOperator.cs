@@ -39,7 +39,9 @@ public interface ISpawnOperator
     
     /**
      * Purge all cached information about the given fragment.
-     * This is called when a fragment is unloaded.
+     * This is called when a fragment is unloaded, or (KAR-598) when it stays loaded but is no
+     * longer populated in 3D - the map still requests it. Called again on its unload; it may come
+     * back: requested in 3D again, it is polled with GetFragmentSpawnStatus anew.
      */
     public void PurgeFragment(in Index3 idxFragment);
     

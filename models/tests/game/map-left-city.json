@@ -1,0 +1,101 @@
+{
+  "name": "map-left-city",
+  "description": "KAR-598: the fullscreen map open over a city the player left does not keep that city populated - it depopulates after its grace period",
+  "globalTimeout": 540,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "drive"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 10000,
+      "comment": "city A, the start city, loads around the ship"
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "here populated"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ [a-z]+ true$"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.ui.toggleMap",
+        "code": ""
+      },
+      "comment": "the <map> key: the fullscreen map opens over city A and stays there"
+    },
+    {
+      "expect": {
+        "type": "test.ui.mapToggled"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.player.teleport",
+        "code": "city:next"
+      },
+      "comment": "the player leaves A while the map still shows it"
+    },
+    {
+      "expect": {
+        "type": "test.player.teleported",
+        "codeMatches": "^[0-9]+$"
+      },
+      "timeout": 70
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "here populated"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ [a-z]+ true$"
+      },
+      "timeout": 190
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "left depopulated"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ - false$"
+      },
+      "timeout": 190,
+      "comment": "A depopulates after its grace period although the map shows it"
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

@@ -33,6 +33,19 @@ public class Fragment : IDisposable
 
     public int LastIteration { get; set; }
 
+    /**
+     * KAR-598: what the loader last counted this fragment as populated for
+     * (FragmentPopulation.PopulatedHow), so it notices when the fragment stops being populated
+     * in 3D while it stays loaded. Written and read under the loader's lock.
+     */
+    public byte PopulatedHow { get; set; }
+
+    /**
+     * KAR-598: when a viewer last requested this fragment in 3D - its 3D population holds for the
+     * loader's KeepFragmentMinTime after that (FragmentPopulation). Under the loader's lock.
+     */
+    public DateTime LastRequested3dAt { get; set; } = DateTime.MinValue;
+
     public Vector3 Position { get; }
     public geom.AABB AABB;
 

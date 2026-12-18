@@ -297,6 +297,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\world\CreatorRegistry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\world\FixedPosViewer.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\world\FragmentVisibility.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\world\FragmentPopulation.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\world\IClusterOperator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\world\ICreator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\world\IOperator.cs" />

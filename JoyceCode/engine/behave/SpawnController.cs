@@ -55,6 +55,7 @@ public class SpawnController : AController
          * that have SpawnOperators associated.
          */
         var listPopulatedFragments = _loader.GetPopulatedFragments(FragmentVisibility.Visible3dNow);
+        _populatedNow = new HashSet<Index3>(listPopulatedFragments);
 
         /*
          * Increase the generation.
@@ -83,6 +84,15 @@ public class SpawnController : AController
             }
         }
     }
+
+
+    /**
+     * KAR-598: the fragments populated in this round. The per-fragment stats outlive a fragment's
+     * population (a fragment once populated keeps its last spawn status; an entity standing in a
+     * fragment creates an entry), so spawning and polling the operators is limited to these -
+     * polling a fragment tells TALE it is resident.
+     */
+    private HashSet<Index3> _populatedNow = new();
 
 
     private int _callCounter = 0;
@@ -130,6 +140,15 @@ public class SpawnController : AController
             {
                 if (!aabb.Intersects(Fragment.GetAABB(kvpFrag.Key)))
                 {
+                    continue;
+                }
+
+                if (!_populatedNow.Contains(kvpFrag.Key))
+                {
+                    /*
+                     * KAR-598: not populated (any more): nothing is spawned here, and the
+                     * operator is not asked - asking would mark it resident again.
+                     */
                     continue;
                 }
 
@@ -361,7 +380,49 @@ public class SpawnController : AController
 
 
     /**
-     * Purge all information for a given fragment once the fragment is unloaded.
+     * KAR-598: the fragment stays loaded but is no longer populated in 3D (the map still requests
+     * it). An unloaded fragment takes everything it owns with it (Fragment.RemoveFragmentEntities);
+     * this one keeps what its fragment operators made - buildings, cubes, trams, which nothing
+     * makes again - and loses only the characters spawned for it: those owned by it whose
+     * behaviour a spawn operator spawns. The operators then purge it; TALE also dooms the NPC
+     * entities it recorded as owned there, whose behaviours it never registers.
+     * Logical thread only, as the loader that calls it.
+     */
+    public void DepopulateFragment(Index3 idxFragment, int fragmentId)
+    {
+        HashSet<Type> spawnedTypes;
+        lock (_lo)
+        {
+            spawnedTypes = new HashSet<Type>(_mapSpawnOperators.Keys);
+        }
+
+        List<DefaultEcs.Entity> listDoomed = new();
+        foreach (var entity in _engine.GetEcsWorld().GetEntities()
+                     .With<engine.world.components.Owner>()
+                     .With<Behavior>()
+                     .AsEnumerable())
+        {
+            if (entity.Get<engine.world.components.Owner>().Id != fragmentId) continue;
+            var provider = entity.Get<Behavior>().Provider;
+            if (provider != null && spawnedTypes.Contains(provider.GetType()))
+            {
+                listDoomed.Add(entity);
+            }
+        }
+
+        Trace(_dc, $"Fragment {idxFragment} depopulated: {listDoomed.Count} spawned characters go.");
+        if (listDoomed.Count > 0)
+        {
+            _engine.AddDoomedEntities(listDoomed);
+        }
+
+        PurgeFragment(idxFragment);
+    }
+
+
+    /**
+     * Purge all information for a given fragment once the fragment is unloaded, or (KAR-598)
+     * once it stays loaded but is no longer populated in 3D.
      */
     public void PurgeFragment(Index3 idxFragment)
     {
@@ -369,6 +430,14 @@ public class SpawnController : AController
         lock (_lo)
         {
             ops = _mapSpawnOperators.Values.ToImmutableList();
+
+            /*
+             * A stale spawn status would otherwise be used again for this fragment.
+             */
+            foreach (var kvpBehavior in _behaviorStats.MapPerBehaviorStats)
+            {
+                kvpBehavior.Value.MapPerFragmentStats.Remove(idxFragment);
+            }
         }
 
         foreach (var op in ops)

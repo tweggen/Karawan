@@ -256,7 +256,14 @@ KAR-490).
   `TaleClusterResidency` (`TaleManager.Residency`) counts the loaded
   fragments that touch each cluster: the spawn operator's poll reports a
   fragment active for every cluster it intersects, `PurgeFragment` reports
-  it gone. `TaleModule._onSocialFrame` checks once a second and calls
+  it gone. Both count only fragments **populated in 3D**: requested in 3D
+  within the last 25 s (`KeepFragmentMinTime`), not merely loaded in 3D once
+  (`engine.world.FragmentPopulation`, KAR-598).
+  A fragment that stays loaded because the map still shows it, in 2D, is
+  depopulated as if it was unloaded: `SpawnController.DepopulateFragment`
+  dooms the characters spawned for it and calls `PurgeFragment`; the spawn
+  controller neither spawns in nor polls a fragment outside its populated
+  list. `TaleModule._onSocialFrame` checks once a second and calls
   `DepopulateCluster` for a populated cluster no fragment has touched for
   `DepopulateGraceSeconds` (60 s real time, longer than the loader's
   25 s `KeepFragmentMinTime`, so the entities are gone and a cluster edge
@@ -293,8 +300,9 @@ type, the operator registers `IdleBehavior`, and TALE NPCs carry
   entity) in `engine.tale.TaleEntityOwnership`, written in the entity-setup
   action together with `InCreation--`.
 - `PurgeFragment(idx)` dematerialises exactly the NPCs whose entity `idx`
-  owns — wherever their schedule now points — and records where each
-  entity stood (`TaleManager.OnNpcDematerialized`). Before W3 it cleared
+  owns — wherever their schedule now points — records where each
+  entity stood (`TaleManager.OnNpcDematerialized`) and dooms the entity
+  (an unloaded fragment dooms it anyway; a depopulated one does not, KAR-598). Before W3 it cleared
   the flag for NPCs whose *schedule position* lay in the fragment, which
   left NPCs that never respawned or made a second entity for one NPC.
 - Each poll of a fragment drops ownership entries whose entity died while
