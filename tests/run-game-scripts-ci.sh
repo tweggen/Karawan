@@ -93,6 +93,8 @@ lane_b() {
     run tale-sides-fight       tests/game/tale-sides-fight.json
     # KAR-587: five punches put a fighter down; it gets up and resumes its routine.
     run tale-fight-down        tests/game/tale-fight-down.json
+    # KAR-602 (combat C3): block until the guard breaks, then parry and riposte.
+    run tale-guard             tests/game/tale-guard.json
     # KAR-567 (S6-b): standing is per city; a city the player left 14 days ago thinks less of them.
     # Two cities generate, and the first must depopulate (its fragments go, then 60 s): own timeout.
     SCRIPT_TIMEOUT=420 run tale-two-cities tests/game/tale-two-cities.json

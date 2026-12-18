@@ -220,12 +220,12 @@ public class FightStrategy : AOneOfStrategy
      *
      * @returns true when it is down now.
      */
-    public bool TakePunch()
+    public bool TakePunch(float factor = 1f)
     {
         if (!_entity.IsAlive || !_entity.Has<FightHealth>()) return false;
         ref var health = ref _entity.Get<FightHealth>();
         var npc = TaleManager.GetSchedule(NpcId);
-        health.Value = FightHealthRules.AfterPunch(health.Value, TaleManager.FightStyleOf(npc));
+        health.Value = FightHealthRules.AfterPunch(health.Value, TaleManager.FightStyleOf(npc), factor);
         TaleManager.Confrontations.ReportFightHealth(NpcId, health.Max > 0f ? health.Value / health.Max : 0f);
         Trace(_dc, $"NPC {NpcId}: fight health {health.Value:F0} of {health.Max:F0}.");
         if (!FightHealthRules.IsDown(health.Value)) return false;

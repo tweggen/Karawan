@@ -77,6 +77,7 @@ public class TestVerbsModule : AModule
         _on(Hud, _onHud);
         _on(Punch, _onPunch);
         _on(Dodge, _onDodge);
+        _on(Block, _onBlock);
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
         _on(ToggleMap, _ => _onToggleMap());
@@ -2115,6 +2116,74 @@ public class TestVerbsModule : AModule
             sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
             _fail($"{Dodge}: no strike wound up within {DodgeWaitSeconds} s");
         });
+    }
+
+
+    /*
+     * KAR-602: press or release block as a player does; "parry" times the press against the next
+     * wind-up.
+     */
+    private void _onBlock(string code)
+    {
+        switch (code)
+        {
+            case "on":
+                nogame.modules.fight.PlayerStaminaModule.RefillForTests();   // KAR-592: no script depends on stamina
+                _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<block>");
+                _whenGuard(true, 1f, () => _push(BlockIs, "on"));
+                return;
+            case "off":
+                _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<block>");
+                _whenGuard(false, 1f, () => _push(BlockIs, "off"));
+                return;
+            case "parry":
+                break;
+            default:
+                _fail($"{Block}: code must be on, off or parry, not '{code}'");
+                return;
+        }
+
+        var sm = I.Get<engine.news.SubscriptionManager>();
+        // The press is read in the next frame, which starts the block.
+        float delay = ConfrontationRules.WindUpSeconds + ConfrontationRules.StrikeContactSeconds - ParryLeadSeconds;
+        bool seen = false;
+        Action<engine.news.Event> onWindUp = null;
+        onWindUp = _ =>
+        {
+            if (seen) return;
+            seen = true;
+            sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
+            _after(delay, () =>
+            {
+                nogame.modules.fight.PlayerStaminaModule.RefillForTests();
+                _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<block>");
+                _after(ParryHoldSeconds, () =>
+                {
+                    _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<block>");
+                    _push(BlockIs, "parry");
+                });
+            });
+        };
+        sm.Subscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
+        _after(DodgeWaitSeconds, () =>
+        {
+            if (seen) return;
+            sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
+            _fail($"{Block}: no strike wound up within {DodgeWaitSeconds} s");
+        });
+    }
+
+
+    /** KAR-602: run <paramref name="then"/> once the player's guard is up (or down), or fail. */
+    private void _whenGuard(bool up, float seconds, Action then)
+    {
+        if (nogame.modules.fight.PlayerGuard.BlockingFor >= 0f == up) { then(); return; }
+        if (seconds <= 0f)
+        {
+            _fail($"{Block}: the guard is still {(up ? "down" : "up")} - walking {TaleNarrationBindings.TryGetGameState()?.PlayerEntity == 1}");
+            return;
+        }
+        _after(0.05f, () => _whenGuard(up, seconds - 0.05f, then));
     }
 
 

@@ -5,7 +5,7 @@
 > [SOULSLIKE-COMBAT.md](../../../roadmap/proposed/SOULSLIKE-COMBAT.md) §2.5, §2.6, §3, §6.
 > **Status:** proposed, owner asked to lay it out and start (2026-12-18); epic KAR-599. Reviewed
 > 2026-12-18 (Fable, YELLOW: controls, the hit-test seam, the test timing and the script list),
-> all findings folded in. **Built:** C1 (KAR-600, #317), C2 (KAR-601) · **Written:** 2026-12-18 ·
+> all findings folded in. **Built:** C1 (KAR-600, #317), C2 (KAR-601, #318), C3 (KAR-602) · **Written:** 2026-12-18 ·
 > Line references are from `origin/master` at `76b8ad83`.
 
 ## 0. Why
@@ -120,6 +120,27 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
   dodge or block. A drink is already interrupted (`KnockoutModule.NoteHit`).
 - **Stopgap look:** the guard is the player's `Punch_LeftHand` clip held at its raised-fist frame.
   The frame is chosen by looking at it in the game, not guessed.
+- **As built (KAR-602):**
+  - RMB is the `block` binding; the left trigger stays `brake` and is read on foot through
+    `HeldTrigger` (held above 127 of 255, let go below 96, so it does not flicker at the threshold).
+  - **Only a fresh press parries.** A block held through a dodge, a drink or a flinch comes back
+    as an old block (`BlockGuard.ResumedFor`, past the window). Otherwise holding block through a
+    flinch would parry the next strike for free.
+  - **Behind the guard the player keeps their facing** while walking (the guard covers ±70° of
+    it). Otherwise backing away would turn the guard away from the attacker. Lock-on (C4) will
+    decide the facing instead.
+  - A block with less than 25 stamina left still holds and drops stamina to 0; the next one breaks
+    (the rule for punches and dodges). No drink starts from behind the guard.
+  - **The guard frame is not chosen by looking yet.** It is frame 14 of `Punch_LeftHand`, the end
+    of its draw-back, as frame 15 is the right punch's cocked fist. A probe of the clip's bone
+    positions gave implausible numbers (`Bone2Model` and the baked matrices did not compose into
+    the wrist's place), so the frame is the stopgap until someone looks at it in the game.
+  - `tale.confront.blocked`, `parried`, `guardBroken` and `riposte` (code `<npc>:<punch>`). A
+    strike that lands, or breaks the guard, asks the player to flinch through
+    `PlayerGuard.RequestFlinch`.
+  - Test verb `test.player.block` (`on`, `off`, and `parry`, timed against the next wind-up). The
+    game script `tale-guard` blocks four strikes, has the fifth break the guard, then parries and
+    ripostes (500 to 300 fight health on the HUD).
 
 ### 2.4 Lock-on (C4)
 

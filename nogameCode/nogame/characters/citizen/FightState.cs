@@ -27,6 +27,8 @@ internal sealed class FightState
     /** Until the next strike may start. */
     public float NextStrikeIn;
     public float StaggerLeft;
+    /** KAR-602: staggering from a parry - the player's next landed punch is a riposte. */
+    public bool RiposteOpen;
     /** The player's last punch that landed on this NPC, so one punch counts once. */
     public int LastPunch = -1;
     /** Since the tactic was last asked. */
@@ -45,6 +47,7 @@ internal sealed class FightState
         SinceStrike = 0f;
         NextStrikeIn = 0f;
         StaggerLeft = 0f;
+        RiposteOpen = false;
         LastPunch = -1;
         SinceThink = 0f;
     }

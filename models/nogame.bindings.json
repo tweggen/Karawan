@@ -31,6 +31,10 @@
     "description": "Drink a healing flask on foot",
     "controls": [ "Key:R", "GamepadButton:B" ]
   },
+  "block": {
+    "description": "Block on foot while held (the left trigger blocks too, read on foot)",
+    "controls": [ "MouseButton:1" ]
+  },
   "followquest": {
     "description": "Follow the currently-triggered quest",
     "controls": [ "Key:Q" ]

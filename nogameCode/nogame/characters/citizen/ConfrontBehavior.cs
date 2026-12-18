@@ -139,27 +139,7 @@ public class ConfrontBehavior : AFightBehavior
                 {
                     _strikeChecked = true;
                     var forward = Vector3.Transform(-Vector3.UnitZ, _state.Orientation);
-                    /*
-                     * KAR-601 (combat C2): the strike asks the player's guard (plan §2.4b). A dodged
-                     * strike does not call NoteHit - that would break off a drink and record a
-                     * knockout cause.
-                     */
-                    var outcome = gameState.PlayerEntity != 1 ? StrikeResult.Missed
-                        : ConfrontationRules.StrikeOutcome(
-                            ConfrontationRules.StrikeLands(_state.Position, forward, player),
-                            nogame.modules.fight.PlayerGuard.IsInvulnerable,
-                            nogame.modules.fight.PlayerGuard.IsDodging);
-                    if (outcome == StrikeResult.Dodged)
-                    {
-                        ConfrontEvents.Push(ConfrontEvents.Dodged, _npcId.ToString());
-                    }
-                    else if (outcome == StrikeResult.Hit)
-                    {
-                        gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
-                        nogame.modules.fight.KnockoutModule.NoteHit(_punchHit());
-                        ConfrontEvents.Push(ConfrontEvents.PlayerHit, ConfrontationRules.StrikeDamage.ToString());
-                        nogame.modules.fight.KnockoutModule.Flash($"-{ConfrontationRules.StrikeDamage}");
-                    }
+                    if (_land(gameState, player, forward)) { Place(entity); return; }   // parried: staggering now
                 }
                 break;
 
@@ -171,6 +151,76 @@ public class ConfrontBehavior : AFightBehavior
                 break;
         }
         Place(entity);
+    }
+
+
+    /**
+     * The hit test. KAR-601/602 (combat C2, C3): the strike asks the player's guard (plan §2.4b).
+     * A dodged, blocked or parried strike does not call NoteHit - that would break off a drink and
+     * record a knockout cause. A strike that lands - a hit or a broken guard - makes the player
+     * flinch.
+     *
+     * @returns true when the strike was parried: it is over, and this NPC staggers.
+     */
+    private bool _land(nogame.GameState gameState, in Vector3 player, in Vector3 forward)
+    {
+        if (gameState.PlayerEntity != 1) return false;
+        var stamina = nogame.modules.fight.PlayerStaminaModule.Current?.Budget;
+        var playerForward = Vector3.Transform(-Vector3.UnitZ, (Quaternion)gameState.PlayerOrientation);
+        var outcome = ConfrontationRules.StrikeOutcome(
+            ConfrontationRules.StrikeLands(_state.Position, forward, player),
+            nogame.modules.fight.PlayerGuard.IsInvulnerable,
+            nogame.modules.fight.PlayerGuard.IsDodging,
+            nogame.modules.fight.PlayerGuard.BlockingFor,
+            ConfrontationRules.BlockCovers(player, playerForward, _state.Position),
+            hasStamina: stamina == null || stamina.Value > 0f);
+        // The pure rule asked "any left?"; the budget agrees (a block with 10 left holds, at 0 it breaks).
+        if (outcome == StrikeResult.Blocked && stamina != null && !stamina.TryBlock()) outcome = StrikeResult.GuardBroken;
+        Trace(_dc, $"NPC {_npcId}: strike {outcome} - blocking for {nogame.modules.fight.PlayerGuard.BlockingFor:F2} s, "
+                   + $"stamina {stamina?.Value:F0}.");
+
+        switch (outcome)
+        {
+            case StrikeResult.Dodged:
+                ConfrontEvents.Push(ConfrontEvents.Dodged, _npcId.ToString());
+                return false;
+
+            case StrikeResult.Blocked:
+                ConfrontEvents.Push(ConfrontEvents.Blocked, _npcId.ToString());
+                return false;
+
+            case StrikeResult.Parried:
+                ConfrontEvents.Push(ConfrontEvents.Parried, _npcId.ToString());
+                _releaseToken();
+                _strikeT = -1f;
+                _clip = null;
+                _driver.Reset();
+                _state.StaggerLeft = ConfrontationRules.ParryStaggerSeconds;
+                _state.RiposteOpen = true;
+                return true;
+
+            case StrikeResult.GuardBroken:
+                ConfrontEvents.Push(ConfrontEvents.GuardBroken, _npcId.ToString());
+                _hitPlayer(gameState);
+                return false;
+
+            case StrikeResult.Hit:
+                _hitPlayer(gameState);
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+
+    private void _hitPlayer(nogame.GameState gameState)
+    {
+        gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
+        nogame.modules.fight.KnockoutModule.NoteHit(_punchHit());
+        nogame.modules.fight.PlayerGuard.RequestFlinch();
+        ConfrontEvents.Push(ConfrontEvents.PlayerHit, ConfrontationRules.StrikeDamage.ToString());
+        nogame.modules.fight.KnockoutModule.Flash($"-{ConfrontationRules.StrikeDamage}");
     }
 
 

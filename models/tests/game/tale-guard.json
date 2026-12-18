@@ -1,0 +1,40 @@
+{
+  "name": "tale-guard",
+  "description": "KAR-602 (combat C3, owner E3/E5): the player punches a hustler, it hits back. The player blocks: four strikes cost stamina and no health, the fifth breaks the guard and lands. Then a block timed just before a strike parries it, and the player's next punch is a riposte - double damage, 500 to 300 fight health (headless, tests/run-game-script.sh)",
+  "globalTimeout": 200,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "inject": { "type": "test.world.traffic", "code": "off" }, "comment": "KAR-551: no NPC cars - any vehicle touching the fighter ends its fight (crash)" },
+    { "expect": { "type": "test.world.trafficStopped" }, "timeout": 10 },
+    { "sleep": 15000, "comment": "let TALE NPCs materialise around the start" },
+    { "inject": { "type": "test.player.health", "code": "1000" } },
+    { "expect": { "type": "test.player.healthIs", "code": "1000" }, "timeout": 5 },
+    { "inject": { "type": "test.tale.approach", "code": "role:hustler" }, "comment": "walk up to a hustler on a level spot, facing it" },
+    { "expect": { "type": "test.tale.approached" }, "timeout": 10 },
+    { "sleep": 300 },
+    { "inject": { "type": "test.player.punch" }, "comment": "faces it, punches until it lands - the assault that starts the fight costs no fight health" },
+    { "expect": { "type": "tale.confront.started" }, "timeout": 5, "comment": "T1: it hits back, with fight health 500" },
+
+    { "inject": { "type": "test.player.block", "code": "on" }, "comment": "1: the guard up, facing it, stamina full (100); blocking stops its regeneration" },
+    { "expect": { "type": "test.player.blockIs", "code": "on" }, "timeout": 3 },
+    { "expect": { "type": "tale.confront.blocked" }, "timeout": 15, "comment": "the first strike on the guard: 25 stamina, no health - 75 left" },
+    { "expect": { "type": "tale.confront.blocked" }, "timeout": 5, "comment": "50 left" },
+    { "expect": { "type": "tale.confront.blocked" }, "timeout": 5, "comment": "25 left" },
+    { "expect": { "type": "tale.confront.blocked" }, "timeout": 5, "comment": "0 left" },
+    { "expect": { "type": "tale.confront.guardBroken" }, "timeout": 5, "comment": "no stamina: the guard breaks" },
+    { "expect": { "type": "player.hit", "code": "100" }, "timeout": 2, "comment": "and the strike lands in full - the player flinches" },
+    { "inject": { "type": "test.player.block", "code": "off" } },
+    { "expect": { "type": "test.player.blockIs", "code": "off" }, "timeout": 3 },
+
+    { "inject": { "type": "test.player.block", "code": "parry" }, "comment": "2: block just before the next strike's hit test, inside the 0.2 s parry window" },
+    { "expect": { "type": "tale.confront.parried" }, "timeout": 8, "comment": "parried: no cost, and it staggers for 1.2 s" },
+    { "expect": { "type": "test.player.blockIs", "code": "parry" }, "timeout": 2, "comment": "the verb let go of the block after the hit test" },
+    { "inject": { "type": "test.player.punch" }, "comment": "the riposte, inside the stagger" },
+    { "expect": { "type": "tale.confront.riposte" }, "timeout": 3, "comment": "the first punch that lands in a parry's stagger" },
+    { "sleep": 250, "comment": "the HUD refreshes 10 times a second" },
+    { "inject": { "type": "test.fight.hud" } },
+    { "expect": { "type": "test.fight.hudIs", "codeMatches": "^[0-9]+\\|[A-Z][^|]*\\|300/500\\|2457\\|you [0-9]+$" }, "timeout": 5, "comment": "double damage: 500 to 300 in one punch" }
+  ]
+}
