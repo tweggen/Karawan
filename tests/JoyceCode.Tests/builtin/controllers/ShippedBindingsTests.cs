@@ -286,7 +286,7 @@ public class ShippedBindingsTests
         Assert.Equal("attack", table.ActionOf(Control.GamepadButton("RightBumper")));
         Assert.Equal("<attack>", InputController.LogicalOfMouseButton(table, "0"));
         // Unbound mouse buttons keep their old names; nothing hard-wires "<fire>" any more.
-        Assert.Equal("mmb", InputController.LogicalOfMouseButton(table, "2"));
+        Assert.Equal("<lockon>", InputController.LogicalOfMouseButton(table, "2"));   // KAR-603
         Assert.Null(InputController.LogicalOfMouseButton(null, "0"));
     }
 

@@ -117,6 +117,7 @@ public class TestVerbsTests
                 global::nogame.characters.citizen.ConfrontEvents.GuardBroken,
                 global::nogame.characters.citizen.ConfrontEvents.Riposte,
                 global::nogame.characters.citizen.ConfrontEvents.PlayerDodge,
+                global::nogame.characters.citizen.ConfrontEvents.PlayerLockOn,
                 global::nogame.characters.citizen.ConfrontEvents.Ended,
                 global::nogame.characters.citizen.ConfrontEvents.Joined,
                 global::nogame.characters.citizen.ConfrontEvents.Down,

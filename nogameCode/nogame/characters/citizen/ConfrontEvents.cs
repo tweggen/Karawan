@@ -41,6 +41,8 @@ public static class ConfrontEvents
 
     /** B-c: the walking player threw a punch; code: the punch number (WalkController). */
     public const string PlayerPunch = "player.punch";
+    /** KAR-603 (combat C4): the walking player's lock changed; code: the locked NPC id, or "off" (WalkController). */
+    public const string PlayerLockOn = "player.lockOn";
     /** KAR-601 (combat C2): the walking player started a dodge; code: the dodge number (WalkController). */
     public const string PlayerDodge = "player.dodge";
     /** B-b: code: the damage of a strike that landed on the player. */

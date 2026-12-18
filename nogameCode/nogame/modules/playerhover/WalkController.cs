@@ -172,6 +172,19 @@ public class WalkController : AController, IInputPart
 
     /** KAR-602: the binding action that blocks on foot (nogame.bindings.json: right mouse button). */
     public const string BlockAction = "block";
+
+    /*
+     * KAR-603 (combat C4, owner E4): lock-on (the middle mouse button, or a right-stick click,
+     * which InputController turns into the `lockon` action). While locked, steering is relative to
+     * the target and the player faces it.
+     */
+    private readonly nogame.modules.fight.LockOn _lockOn = new();
+    private bool _isLockOnTriggered = false;
+    private int _reportedLockTarget = -1;
+    public const string LockOnAction = builtin.controllers.InputController.LockOnAction;
+
+    /** KAR-603: pushed when the lock changes; code: the locked NPC id, or "off". */
+    public const string LockOnEvent = nogame.characters.citizen.ConfrontEvents.PlayerLockOn;
     private bool _isFireTriggered = false;
 
     /** KAR-586: the binding action that punches on foot (nogame.bindings.json: left mouse button, RB). */
@@ -281,6 +294,23 @@ public class WalkController : AController, IInputPart
         }
 
         I.Get<builtin.controllers.InputController>().GetControllerState(out var controllerState);
+
+        /*
+         * KAR-603: the lock. Pressing chooses (or moves on, or releases); every frame the target
+         * must still stand in a fight within reach. Locked, "front" is the way to the target, so
+         * steering, the dodge and the facing below all follow it.
+         */
+        Vector3? v3LockTarget = _updateLockOn(vOrgTargetPos, vuFront);
+        if (v3LockTarget is { } v3Lock)
+        {
+            var vToLock = (v3Lock - vOrgTargetPos) with { Y = 0f };
+            if (vToLock.LengthSquared() > 0.01f)
+            {
+                vuFront = Vector3.Normalize(vToLock);
+                vuUp = Vector3.UnitY;
+                vuRight = Vector3.Normalize(Vector3.Cross(vuFront, vuUp));
+            }
+        }
 
         #if true
         Vector3 vWalkDirection =
@@ -1064,6 +1094,11 @@ public class WalkController : AController, IInputPart
                     + $"vertical impulse {_verticalImpulse:F2}, attack {_attackState}.");
         }
 
+        // KAR-603: locked on, the player always faces the target - walking, standing, blocking, dodging.
+        if (v3LockTarget.HasValue)
+        {
+            qWalkFront = engine.geom.Camera.CreateQuaternionFromPlaneFront(vuFront);
+        }
         var qFinalWalkFront = Quaternion.Slerp(qOrgTargetOrientation, qWalkFront, 0.2f);
         I.Get<TransformApi>().SetTransforms(_eTarget, true, CameraMask, qFinalWalkFront, vNewTargetPos);
         _eTarget.Set(new engine.joyce.components.Motion(vNewTargetVelocity));
@@ -1098,6 +1133,68 @@ public class WalkController : AController, IInputPart
     }
 
 
+    /**
+     * KAR-603: the fight participants the player could lock on to: NPCs with fight health left
+     * (FightHealth - a fighter that went down has 0 and drops out).
+     */
+    private List<nogame.modules.fight.LockCandidate> _lockCandidates()
+    {
+        var list = new List<nogame.modules.fight.LockCandidate>();
+        foreach (var e in _engine.GetEcsWorld().GetEntities()
+                     .With<engine.tale.components.FightHealth>()
+                     .With<engine.tale.components.TaleNpcId>()
+                     .With<Transform3ToWorld>().AsEnumerable())
+        {
+            if (!(e.Get<engine.tale.components.FightHealth>().Value > 0f)) continue;
+            list.Add(new(e.Get<engine.tale.components.TaleNpcId>().NpcId, e.Get<Transform3ToWorld>().Matrix.Translation));
+        }
+        return list;
+    }
+
+
+    /** KAR-603: one frame of the lock: a press, then the check. Returns the target's position while locked. */
+    private Vector3? _updateLockOn(Vector3 vPlayer, Vector3 vuViewFront)
+    {
+        if (!_isLockOnTriggered && !_lockOn.IsLocked)
+        {
+            if (_reportedLockTarget >= 0) _releaseLockOn();
+            return null;
+        }
+        var candidates = _lockCandidates();
+        if (_isLockOnTriggered)
+        {
+            _isLockOnTriggered = false;
+            int target = _lockOn.Press(candidates, vPlayer, vuViewFront);
+            Trace(_dcStamina, $"WalkController: lock-on pressed - {(target >= 0 ? $"NPC {target}" : "released")} of {candidates.Count} candidate(s).");
+        }
+        var v3Target = _lockOn.Check(candidates, vPlayer);
+        nogame.modules.fight.PlayerLockOn.Set(_lockOn.TargetId, v3Target);
+        builtin.controllers.CameraLockOn.Target = v3Target;
+        int now = v3Target.HasValue ? _lockOn.TargetId : -1;
+        if (now != _reportedLockTarget)
+        {
+            Trace(_dcStamina, $"WalkController: lock-on now {(now >= 0 ? $"NPC {now}" : "off")} (was {_reportedLockTarget}), frame {_engine.FrameNumber}.");
+            _reportedLockTarget = now;
+            I.Get<EventQueue>().Push(new Event(LockOnEvent, now >= 0 ? now.ToString() : "off"));
+        }
+        return v3Target;
+    }
+
+
+    private void _releaseLockOn()
+    {
+        _lockOn.Release();
+        _isLockOnTriggered = false;
+        nogame.modules.fight.PlayerLockOn.Clear();
+        builtin.controllers.CameraLockOn.Target = null;
+        if (_reportedLockTarget >= 0)
+        {
+            _reportedLockTarget = -1;
+            I.TryGet<EventQueue>()?.Push(new Event(LockOnEvent, "off"));
+        }
+    }
+
+
     public void InputPartOnInputEvent(Event ev)
     {
         switch (ev.Type)
@@ -1125,6 +1222,10 @@ public class WalkController : AController, IInputPart
                         _isBlockButtonHeld = true;
                         ev.IsHandled = true;
                         break;
+                    case "<lockon>":
+                        _isLockOnTriggered = true;
+                        ev.IsHandled = true;
+                        break;
                 }
 
                 break;
@@ -1146,6 +1247,11 @@ public class WalkController : AController, IInputPart
                 else if (ev.Code == BlockAction)
                 {
                     _isBlockButtonHeld = true;
+                    ev.IsHandled = true;
+                }
+                else if (ev.Code == LockOnAction)
+                {
+                    _isLockOnTriggered = true;
                     ev.IsHandled = true;
                 }
                 break;
@@ -1180,6 +1286,9 @@ public class WalkController : AController, IInputPart
                         _isBlockButtonHeld = false;
                         ev.IsHandled = true;
                         break;
+                    case "<lockon>":
+                        ev.IsHandled = true;
+                        break;
                 }
                 break;
        }
@@ -1196,6 +1305,7 @@ public class WalkController : AController, IInputPart
         _blockTrigger.Reset();
         _isBlockButtonHeld = false;
         nogame.modules.fight.PlayerGuard.Clear();
+        _releaseLockOn();
 
         _engine.Camera.RemoveOnChange(_onCameraEntityChanged);
     }
@@ -1216,6 +1326,7 @@ public class WalkController : AController, IInputPart
         _blockTrigger.Reset();
         _isBlockButtonHeld = false;
         nogame.modules.fight.PlayerGuard.Clear();
+        _releaseLockOn();
 
         _eCamera = _engine.Camera.Value;
         _engine.Camera.AddNowOnChange(_onCameraEntityChanged);

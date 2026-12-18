@@ -78,6 +78,16 @@ public class TestVerbsModule : AModule
         _on(Punch, _onPunch);
         _on(Dodge, _onDodge);
         _on(Block, _onBlock);
+        _on(LockOn, code =>
+        {
+            if (code == "state")
+                _after(LockOnStateDelaySeconds, () =>
+                {
+                    int t = nogame.modules.fight.PlayerLockOn.TargetId;
+                    _push(LockedOn, t >= 0 ? t.ToString() : "off");
+                });
+            else _onLockOn();
+        });
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
         _on(ToggleMap, _ => _onToggleMap());
@@ -2171,6 +2181,50 @@ public class TestVerbsModule : AModule
             sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
             _fail($"{Block}: no strike wound up within {DodgeWaitSeconds} s");
         });
+    }
+
+
+    /* KAR-603: press lock-on as a player does; report once it took effect. */
+    private void _onLockOn()
+    {
+        int before = nogame.modules.fight.PlayerLockOn.TargetId;
+        _push(engine.news.Event.INPUT_BUTTON_PRESSED, "<lockon>");
+        _after(0.1f, () =>
+        {
+            _push(engine.news.Event.INPUT_BUTTON_RELEASED, "<lockon>");
+            _whenLocked(before, LockOnWaitSeconds);
+        });
+    }
+
+
+    private void _whenLocked(int before, float seconds)
+    {
+        int target = nogame.modules.fight.PlayerLockOn.TargetId;
+        var p = _engine.Player.Value;
+        float facing = float.NaN;
+        if (target >= 0 && nogame.modules.fight.PlayerLockOn.TargetPosition is { } at
+            && p.IsAlive && p.Has<Transform3ToWorld>())
+        {
+            var m = p.Get<Transform3ToWorld>().Matrix;
+            var to = (at - m.Translation) with { Y = 0f };
+            var fwd = -new Vector3(m.M31, 0f, m.M33);
+            if (to.LengthSquared() > 1e-6f && fwd.LengthSquared() > 1e-6f)
+                facing = MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(to), Vector3.Normalize(fwd)), -1f, 1f)) * 180f / MathF.PI;
+        }
+        int marked = nogame.modules.fight.FightHudModule.Current?.MarkedNpcId ?? -1;
+        if (target < 0 && before >= 0) { _push(LockedOn, "off"); return; }
+        if (target >= 0 && target != before && facing <= LockOnFacingDegrees && marked == target)
+        {
+            _push(LockedOn, target.ToString());
+            return;
+        }
+        if (seconds <= 0f)
+        {
+            if (target < 0 && before < 0) { _push(LockedOn, "off"); return; }
+            _fail($"{LockOn}: target {target} (before {before}), facing it {facing:F0} deg (want <= {LockOnFacingDegrees}), HUD marks {marked}");
+            return;
+        }
+        _after(0.05f, () => _whenLocked(before, seconds - 0.05f));
     }
 
 

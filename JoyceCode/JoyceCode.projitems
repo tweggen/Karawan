@@ -138,6 +138,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\AFingerState.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\FollowCameraController.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\InputController.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\StickClick.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\BindingsLuaBindings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\InputMapper.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)builtin\controllers\RebindController.cs" />

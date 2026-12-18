@@ -72,6 +72,7 @@
     <Compile Include="..\..\nogameCode\nogame\modules\fight\StaminaBudget.cs" Link="nogame\StaminaBudget.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\Dodge.cs" Link="nogame\Dodge.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\Guard.cs" Link="nogame\Guard.cs" />
+    <Compile Include="..\..\nogameCode\nogame\modules\fight\LockOn.cs" Link="nogame\LockOn.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\Flasks.cs" Link="nogame\Flasks.cs" />
     <Compile Include="..\..\nogameCode\nogame\characters\citizen\PlayerApproach.cs" Link="nogame\PlayerApproach.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\story\NarrationSelectGate.cs" Link="nogame\NarrationSelectGate.cs" />

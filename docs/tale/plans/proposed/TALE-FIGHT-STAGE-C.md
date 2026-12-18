@@ -5,7 +5,7 @@
 > [SOULSLIKE-COMBAT.md](../../../roadmap/proposed/SOULSLIKE-COMBAT.md) §2.5, §2.6, §3, §6.
 > **Status:** proposed, owner asked to lay it out and start (2026-12-18); epic KAR-599. Reviewed
 > 2026-12-18 (Fable, YELLOW: controls, the hit-test seam, the test timing and the script list),
-> all findings folded in. **Built:** C1 (KAR-600, #317), C2 (KAR-601, #318), C3 (KAR-602) · **Written:** 2026-12-18 ·
+> all findings folded in. **Built:** C1 (KAR-600, #317), C2 (KAR-601, #318), C3 (KAR-602, #319, guard pose KAR-608 #320), C4 (KAR-603) · **Written:** 2026-12-18 ·
 > Line references are from `origin/master` at `76b8ad83`.
 
 ## 0. Why
@@ -166,6 +166,30 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
 - **It releases** when the target goes down, its fight ends, or it is more than 20 m away.
 - **Stopgap look:** circling uses the walk clip. `Walk_Left` is on disk, but there is no
   mirrored right one, and the engine cannot mirror a clip.
+- **As built (KAR-603):**
+  - **Controls:** MMB is the `lockon` binding. A right-stick click is recognised by
+    `builtin.controllers.StickClick`: pressed and released without the stick leaving 0.3 of its
+    travel, so a press that zooms is no click. `InputController` pushes it as the `lockon` action.
+  - **Who can be locked** are the NPCs with fight health left (`FightHealth` above 0, the HUD's
+    fighters). The pure `nogame.modules.fight.LockOn` chooses and cycles:
+    - each press in a round takes the best participant not yet locked in it, by angle from the
+      view and then distance. After the last one the lock releases.
+    - The order therefore does not depend on the camera having turned to the previous target.
+      Ranking by angle alone would bounce between two participants and never release.
+  - **While locked:** `WalkController` takes the line to the target as "front". Steering, the
+    dodge's direction and the facing follow it, and the player faces the target even while
+    blocking or dodging.
+    - The camera reads the target from the static `builtin.controllers.CameraLockOn`, a point, so
+      the engine's camera knows nothing of fights. Its yaw follows the line, and it looks 35 % of
+      the way to the target.
+    - The HUD shows the target's name in gold (`FightHudModule.MarkedNpcId`).
+  - **Release:** when the target goes down (fight health 0), its fight ends, it is beyond 20 m, or
+    the player leaves the walk (boards the ship).
+    - The release can come a frame **before** `tale.confront.down`: health reaches 0 at the
+      punch, the down event when the fight changes part. Scripts ask
+      (`test.player.lockOn state`) rather than expect an order.
+  - `player.lockOn` (code: the NPC id, or `off`) is pushed on every change.
+  - **Not judged by eye yet:** the camera framing. The game scripts run headless.
 
 ### 2.4b How a strike asks the player (C2, C3)
 

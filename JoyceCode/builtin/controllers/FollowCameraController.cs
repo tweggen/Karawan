@@ -104,6 +104,9 @@ public class FollowCameraController : AController, IInputPart
     public float STICK_HORIZONTAL_SENSITIVITY { get; set; } = 180f;
 
     public float YAngleDefault { get; set; } = 2f;
+
+    /** KAR-603: locked on, the camera looks at this share of the way from the player to the target. */
+    public float LOCK_ON_LOOK_SHARE { get; set; } = 0.35f;
     
     public float CameraRadius { get; set; } = 0.5f;
     public float CameraMass { get; set; } = 0.5f;
@@ -894,6 +897,21 @@ public class FollowCameraController : AController, IInputPart
          * The find a visible, unobstructed place, starting with the desired pos.
          */
         _computePerfectCameraOrientation(dt, cToParent.Matrix, out var qFront);
+
+        /*
+         * KAR-603 (combat C4): locked on to a target, the camera's yaw follows the line from the
+         * player to the target and it looks at a point between them, so both stay in view.
+         */
+        if (CameraLockOn.Target is { } v3LockTarget)
+        {
+            var vToTarget = (v3LockTarget - cToParent.Matrix.Translation) with { Y = 0f };
+            float lToTarget = vToTarget.Length();
+            if (lToTarget > 0.5f)
+            {
+                qFront = engine.geom.Camera.CreateQuaternionFromPlaneFront(vToTarget / lToTarget);
+                vCarrotPos += vToTarget * LOCK_ON_LOOK_SHARE;
+            }
+        }
 
         /*
          * smoothen camera movement.

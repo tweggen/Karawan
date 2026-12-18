@@ -31,6 +31,10 @@
     "description": "Drink a healing flask on foot",
     "controls": [ "Key:R", "GamepadButton:B" ]
   },
+  "lockon": {
+    "description": "Lock on to a fight opponent, next one, release (a right-stick click without moving it does too)",
+    "controls": [ "MouseButton:2" ]
+  },
   "block": {
     "description": "Block on foot while held (the left trigger blocks too, read on foot)",
     "controls": [ "MouseButton:1" ]

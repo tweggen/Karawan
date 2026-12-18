@@ -179,6 +179,20 @@ public static class TestVerbs
      * ParryLeadSeconds before that strike's hit test - inside the parry window - releases it
      * ParryHoldSeconds later and reports "parry".
      */
+    /**
+     * KAR-603 (combat C4): the player presses lock-on as a player does - the &lt;lockon&gt; control
+     * (the middle mouse button), pressed and released. Reports LockedOn with the locked NPC id once
+     * the player faces it (within LockOnFacingDegrees) and the fight HUD marks it - or "off" when
+     * the press released the lock (or none was there to lock) - within LockOnWaitSeconds; fails
+     * otherwise, saying which of the three did not happen. Code "state" presses nothing and reports
+     * the lock as it stands LockOnStateDelaySeconds later (an NPC's id or "off") - the lock's
+     * release and an event such as tale.confront.down come in no guaranteed order.
+     */
+    public const string LockOn = "test.player.lockOn";
+    public const float LockOnStateDelaySeconds = 0.2f;
+    public const string LockedOn = "test.player.lockedOn";
+    public const float LockOnFacingDegrees = 25f;
+    public const float LockOnWaitSeconds = 2f;
     public const string Block = "test.player.block";
     public const string BlockIs = "test.player.blockIs";
     /** A timed parry's block starts this long before the strike's hit test (the window is 0.2 s). */
