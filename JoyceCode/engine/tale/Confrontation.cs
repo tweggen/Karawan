@@ -32,7 +32,13 @@ public enum StrikeResult
     Missed,
     Hit,
     /** The player dodged it: inside the dodge's invulnerable moment, or dashed out of reach. */
-    Dodged
+    Dodged,
+    /** KAR-602 (combat C3): the player's guard took it - stamina, no health. */
+    Blocked,
+    /** KAR-602: a block started just before the hit test - no cost, the attacker staggers. */
+    Parried,
+    /** KAR-602: blocked with no stamina left - it lands in full and the player flinches. */
+    GuardBroken
 }
 
 
@@ -130,11 +136,66 @@ public static class ConfrontationRules
      * beats a hit; a strike that misses a dashing player was dodged, not just missed.
      */
     public static StrikeResult StrikeOutcome(bool lands, bool invulnerable, bool dashing)
+        => StrikeOutcome(lands, invulnerable, dashing, blockingFor: -1f, covered: false, hasStamina: true);
+
+
+    /**
+     * KAR-602 (combat C3, plan §2.3, §2.4b): the outcome with the player's guard.
+     * <paramref name="blockingFor"/> is how long the player has been blocking (negative: not
+     * blocking); <paramref name="covered"/> whether the attacker stands within the guard's
+     * ±BlockHalfAngleDegrees (BlockCovers); <paramref name="hasStamina"/> whether any is left.
+     *
+     *   - A dodge beats everything, a strike that does not land needs no guard.
+     *   - A covering block started at most ParryWindowSeconds before the hit test parries;
+     *   - an older one blocks while there is stamina, and breaks at 0.
+     *   - A block that does not cover the attacker (struck from the side or behind) is a hit.
+     */
+    public static StrikeResult StrikeOutcome(bool lands, bool invulnerable, bool dashing,
+        float blockingFor, bool covered, bool hasStamina)
     {
         if (invulnerable) return StrikeResult.Dodged;
-        if (lands) return StrikeResult.Hit;
-        return dashing ? StrikeResult.Dodged : StrikeResult.Missed;
+        if (!lands) return dashing ? StrikeResult.Dodged : StrikeResult.Missed;
+        if (blockingFor >= 0f && covered)
+        {
+            if (blockingFor <= ParryWindowSeconds) return StrikeResult.Parried;
+            return hasStamina ? StrikeResult.Blocked : StrikeResult.GuardBroken;
+        }
+        return StrikeResult.Hit;
     }
+
+
+    /**
+     * KAR-602: does the guard of a player at <paramref name="player"/> facing
+     * <paramref name="playerForward"/> cover a strike from <paramref name="attacker"/>? Flat angle
+     * only, within ±BlockHalfAngleDegrees; an attacker standing on the player covers.
+     */
+    public static bool BlockCovers(System.Numerics.Vector3 player, System.Numerics.Vector3 playerForward,
+        System.Numerics.Vector3 attacker)
+    {
+        var to = (attacker - player) with { Y = 0f };
+        var fwd = playerForward with { Y = 0f };
+        float d = to.Length();
+        if (d < 1e-3f) return true;
+        if (fwd.LengthSquared() < 1e-6f) return false;
+        float cos = System.Numerics.Vector3.Dot(to / d, System.Numerics.Vector3.Normalize(fwd));
+        return cos >= MathF.Cos(BlockHalfAngleDegrees * MathF.PI / 180f) - 1e-5f;
+    }
+
+
+    /** KAR-602: the guard covers strikes from within this of the player's facing (degrees). */
+    public const float BlockHalfAngleDegrees = 70f;
+
+    /** KAR-602: a block started at most this long before the hit test parries (seconds). */
+    public const float ParryWindowSeconds = 0.2f;
+
+    /** KAR-602: a parried attacker staggers this long (an ordinary landed punch: StaggerSeconds). */
+    public const float ParryStaggerSeconds = 1.2f;
+
+    /** KAR-602: the player's next landed punch in a parry's stagger does this many punches' damage. */
+    public const float RiposteFactor = 2f;
+
+    /** KAR-602: a strike that lands (not blocked, not dodged) stops the player this long. */
+    public const float FlinchSeconds = 0.3f;
 
 
     /** KAR-600: where a strike is, <paramref name="t"/> seconds after its wind-up started. */

@@ -72,7 +72,8 @@ public class WalkController : AController, IInputPart
         Jumping,
         PunchingRight,
         PunchingLeft,
-        Dodging
+        Dodging,
+        Blocking
     }
     
     
@@ -160,6 +161,17 @@ public class WalkController : AController, IInputPart
     private Vector3 _vuDodge = Vector3.Zero;
     private bool _dodgeTurns = false;
     private int _dodgeNumber;
+
+    /*
+     * KAR-602 (combat C3, owner E3): block while the block control (right mouse button) or, on
+     * foot, the left trigger is held - the trigger stays bound to brake, so it is read here.
+     */
+    private readonly nogame.modules.fight.BlockGuard _guard = new();
+    private readonly nogame.modules.fight.HeldTrigger _blockTrigger = new();
+    private bool _isBlockButtonHeld = false;
+
+    /** KAR-602: the binding action that blocks on foot (nogame.bindings.json: right mouse button). */
+    public const string BlockAction = "block";
     private bool _isFireTriggered = false;
 
     /** KAR-586: the binding action that punches on foot (nogame.bindings.json: left mouse button, RB). */
@@ -362,13 +374,15 @@ public class WalkController : AController, IInputPart
         var flasks = nogame.modules.fight.FlaskModule.Current;
         _runTap.Tick(dt);
         _dodge.Tick(dt);
+        // KAR-602: a strike that landed stops the player for a moment - no block, punch or dodge.
+        if (nogame.modules.fight.PlayerGuard.TakeFlinch()) _guard.Flinch();
         if (_isDodgeTriggered)
         {
             _isDodgeTriggered = false;
             if (flasks is { IsDrinking: true } || _jumpState != JumpState.Grounded
-                || nogame.modules.fight.KnockoutModule.IsKnockedOut)
+                || nogame.modules.fight.KnockoutModule.IsKnockedOut || _guard.IsFlinching)
             {
-                Trace(_dcStamina, $"WalkController: dodge refused - drinking, airborne or knocked out.");
+                Trace(_dcStamina, $"WalkController: dodge refused - drinking, airborne, knocked out or flinching.");
             }
             else if (!_dodge.TryStart(stamina))
             {
@@ -413,13 +427,36 @@ public class WalkController : AController, IInputPart
         if (_isDrinkTriggered)
         {
             _isDrinkTriggered = false;
-            flasks?.TryDrink(striking: _attackState == AttackState.Attacking);
+            // KAR-602: no drink from behind the guard.
+            if (!_guard.IsBlocking) flasks?.TryDrink(striking: _attackState == AttackState.Attacking);
         }
         if (flasks is { IsDrinking: true })
         {
             haveVelocity = false;
             _isFireTriggered = false;
             _jumpTriggered = false;
+        }
+
+        /*
+         * KAR-602 (combat C3, plan §2.3): the guard. While blocking the player walks at half speed,
+         * keeps facing the way they face (the guard covers ±70° of it), cannot run or punch, and
+         * stamina does not regenerate. A flinch stops the player: no walking, punch or block.
+         */
+        bool isTriggerHeld = _blockTrigger.Update(controllerState.AnalogLeft2);
+        _guard.Tick(_isBlockButtonHeld || isTriggerHeld,
+            mayBlock: !_dodge.IsDodging && flasks is not { IsDrinking: true }
+                      && _jumpState == JumpState.Grounded && !nogame.modules.fight.KnockoutModule.IsKnockedOut,
+            dt);
+        bool isBlocking = _guard.IsBlocking;
+        if (isBlocking)
+        {
+            _isFireTriggered = false;
+            stamina?.PauseRegen();
+        }
+        if (_guard.IsFlinching)
+        {
+            haveVelocity = false;
+            _isFireTriggered = false;
         }
 
         Quaternion qWalkFront; 
@@ -443,7 +480,7 @@ public class WalkController : AController, IInputPart
         /*
          * KAR-592 (owner D10): running spends stamina; out of it, the player walks.
          */
-        bool isRunning = !_dodge.IsDodging && haveVelocity && _runTap.IsRunning
+        bool isRunning = !_dodge.IsDodging && !isBlocking && haveVelocity && _runTap.IsRunning
                          && (stamina == null || stamina.TryRun(dt));
 
         CharacterAnimState walkAnimState;
@@ -457,6 +494,10 @@ public class WalkController : AController, IInputPart
             {
                 speed = 22f;
             }
+            else if (isBlocking)
+            {
+                speed = 4f;   // KAR-602: half the walking speed behind the guard
+            }
             else
             {
                 speed = 8f;
@@ -464,7 +505,9 @@ public class WalkController : AController, IInputPart
 
             vNewTargetVelocity += (-vWalkDirection.Z * vuFront + vWalkDirection.X * vuRight) * (speed / 3.6f);
             Vector3 vuWalkFront = Vector3.Normalize(vNewTargetVelocity);
-            qWalkFront = engine.geom.Camera.CreateQuaternionFromPlaneFront(vuWalkFront);
+            qWalkFront = isBlocking
+                ? qOrgTargetOrientation
+                : engine.geom.Camera.CreateQuaternionFromPlaneFront(vuWalkFront);
 
             if (isRunning)
             {
@@ -485,6 +528,12 @@ public class WalkController : AController, IInputPart
         if (_attackState == AttackState.Peaceful)
         {
             newAnimState = walkAnimState;
+        }
+
+        // KAR-602: the guard pose (a stopgap: the left punch held at its cocked fist).
+        if (isBlocking)
+        {
+            newAnimState = CharacterAnimState.Blocking;
         }
 
         /*
@@ -618,6 +667,10 @@ public class WalkController : AController, IInputPart
                         strAnimation = CharacterModelDescription.DodgeAnimName
                                        ?? CharacterModelDescription.JumpAnimName;
                         break;
+                    case CharacterAnimState.Blocking:
+                        strAnimation = CharacterModelDescription.PunchLeftAnim;
+                        forceFrameZero = nogame.modules.fight.BlockGuard.GuardFrame;
+                        break;
                     case CharacterAnimState.PunchingLeft:
                         strAnimation = CharacterModelDescription.PunchLeftAnim;
                         break;
@@ -655,6 +708,10 @@ public class WalkController : AController, IInputPart
                         // This prevents race conditions where frame counters from previous animations
                         // could be out of bounds for the new animation.
                         animState.SetAnimation(jModel, strAnimation, frameToUse, isOneShot);
+                        if (newAnimState == CharacterAnimState.Blocking)
+                        {
+                            animState.Hold(nogame.modules.fight.BlockGuard.GuardFrame);
+                        }
                     }
                     else
                     {
@@ -1009,7 +1066,7 @@ public class WalkController : AController, IInputPart
         var qFinalWalkFront = Quaternion.Slerp(qOrgTargetOrientation, qWalkFront, 0.2f);
         I.Get<TransformApi>().SetTransforms(_eTarget, true, CameraMask, qFinalWalkFront, vNewTargetPos);
         _eTarget.Set(new engine.joyce.components.Motion(vNewTargetVelocity));
-        nogame.modules.fight.PlayerGuard.Set(_dodge);
+        nogame.modules.fight.PlayerGuard.Set(_dodge, _guard);
         
         {
             var gameState = M<AutoSave>().GameState;
@@ -1063,6 +1120,10 @@ public class WalkController : AController, IInputPart
                         _isDrinkTriggered = true;
                         ev.IsHandled = true;
                         break;
+                    case "<block>":
+                        _isBlockButtonHeld = true;
+                        ev.IsHandled = true;
+                        break;
                 }
 
                 break;
@@ -1081,11 +1142,21 @@ public class WalkController : AController, IInputPart
                     _isDrinkTriggered = true;
                     ev.IsHandled = true;
                 }
+                else if (ev.Code == BlockAction)
+                {
+                    _isBlockButtonHeld = true;
+                    ev.IsHandled = true;
+                }
                 break;
             case Event.INPUT_ACTION_RELEASED:
                 if (ev.Code == AttackAction)
                 {
                     _isFireTriggered = false;
+                    ev.IsHandled = true;
+                }
+                else if (ev.Code == BlockAction)
+                {
+                    _isBlockButtonHeld = false;
                     ev.IsHandled = true;
                 }
                 break;
@@ -1104,6 +1175,10 @@ public class WalkController : AController, IInputPart
                     case "<drink>":
                         ev.IsHandled = true;
                         break;
+                    case "<block>":
+                        _isBlockButtonHeld = false;
+                        ev.IsHandled = true;
+                        break;
                 }
                 break;
        }
@@ -1116,6 +1191,9 @@ public class WalkController : AController, IInputPart
         _runTap.Reset();
         _dodge.Reset();
         _isDodgeTriggered = false;
+        _guard.Reset();
+        _blockTrigger.Reset();
+        _isBlockButtonHeld = false;
         nogame.modules.fight.PlayerGuard.Clear();
 
         _engine.Camera.RemoveOnChange(_onCameraEntityChanged);
@@ -1133,6 +1211,9 @@ public class WalkController : AController, IInputPart
         _runTap.Reset();
         _dodge.Reset();
         _isDodgeTriggered = false;
+        _guard.Reset();
+        _blockTrigger.Reset();
+        _isBlockButtonHeld = false;
         nogame.modules.fight.PlayerGuard.Clear();
 
         _eCamera = _engine.Camera.Value;

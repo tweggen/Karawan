@@ -106,12 +106,17 @@ public abstract class AFightBehavior : ABehavior
         ConfrontEvents.Push(ConfrontEvents.Hit, $"{_npcId}:{punch}");
         nogame.modules.tale.PlayerActionReporter.Report(_npcId, engine.tale.PlayerAction.DefendSelf, _state.Position);
         OnStruck();
+        // KAR-602 (combat C3): the first punch that lands in a parry's stagger is a riposte - double damage.
+        bool riposte = _state.RiposteOpen && _state.StaggerLeft > 0f;
+        _state.RiposteOpen = false;
+        if (riposte) ConfrontEvents.Push(ConfrontEvents.Riposte, $"{_npcId}:{punch}");
         // KAR-587: the punch costs fight health; at 0 the NPC goes down (the tactic's next part).
-        if (_fight.TakePunch()) return;
+        if (_fight.TakePunch(riposte ? ConfrontationRules.RiposteFactor : 1f)) return;
 
         _clip = null;
         _driver.Reset();
-        _state.StaggerLeft = ConfrontationRules.StaggerSeconds;
+        // A punch in a parry's stagger does not cut it short.
+        _state.StaggerLeft = MathF.Max(_state.StaggerLeft, ConfrontationRules.StaggerSeconds);
         var away = (_state.Position - player) with { Y = 0f };
         if (away.LengthSquared() > 1e-6f) _state.Position += Vector3.Normalize(away) * ConfrontationRules.StaggerPushback;
     }
@@ -154,6 +159,7 @@ public abstract class AFightBehavior : ABehavior
         if (_state.StaggerLeft > 0f)
         {
             _state.StaggerLeft -= dt;
+            if (_state.StaggerLeft <= 0f) _state.RiposteOpen = false;
             _state.Position.Y = _state.Floor = PlayerApproach.FloorAt(_state.Position, entity);
             Place(entity);
             Animate(entity, _cmd.IdleAnimName);

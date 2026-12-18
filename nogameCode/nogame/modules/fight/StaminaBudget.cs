@@ -6,7 +6,8 @@ namespace nogame.modules.fight;
 /**
  * KAR-592 (docs/tale/plans/proposed/TALE-FIGHT-STRATEGIES.md §9.3, owner D10): the player's stamina
  * on foot - 100 points, regenerating 30/s once 0.6 s passed without spending. A punch costs 15 and
- * running 10/s, a dodge 20 (KAR-601). Block comes with stage C3.
+ * running 10/s, a dodge 20 (KAR-601), a blocked strike 25 (KAR-602; blocking also stops
+ * regeneration).
  *
  *   - A punch is refused only at 0: with 5 left the punch is thrown and stamina drops to 0.
  *     A dodge the same - and being winded does not refuse it (plan §2.2).
@@ -26,6 +27,8 @@ public sealed class StaminaBudget
     public const float RunCostPerSecond = 10f;
     /** KAR-601: one dodge (combat C2). */
     public const float DodgeCost = 20f;
+    /** KAR-602: one strike taken on the guard (combat C3). */
+    public const float BlockCost = 25f;
     /** Run out of stamina while running, the player walks until it is back to this. */
     public const float RunResumeAt = 20f;
 
@@ -53,6 +56,22 @@ public sealed class StaminaBudget
         _spend(DodgeCost);
         return true;
     }
+
+
+    /**
+     * KAR-602: take a strike on the guard: false, and nothing spent, at 0 - the guard breaks.
+     * With 10 left the block holds and stamina drops to 0.
+     */
+    public bool TryBlock()
+    {
+        if (Value <= 0f) return false;
+        _spend(BlockCost);
+        return true;
+    }
+
+
+    /** KAR-602: no regeneration this frame (the player is blocking); the delay starts over. */
+    public void PauseRegen() => _sinceSpend = 0f;
 
 
     /**

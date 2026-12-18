@@ -286,8 +286,24 @@ public class ShippedBindingsTests
         Assert.Equal("attack", table.ActionOf(Control.GamepadButton("RightBumper")));
         Assert.Equal("<attack>", InputController.LogicalOfMouseButton(table, "0"));
         // Unbound mouse buttons keep their old names; nothing hard-wires "<fire>" any more.
-        Assert.Equal("rmb", InputController.LogicalOfMouseButton(table, "1"));
+        Assert.Equal("mmb", InputController.LogicalOfMouseButton(table, "2"));
         Assert.Null(InputController.LogicalOfMouseButton(null, "0"));
+    }
+
+
+    /**
+     * KAR-602 (combat C3, owner E3): block is the right mouse button. The left trigger stays
+     * `brake` - a control belongs to one action - and WalkController reads it on foot as a held
+     * button (HeldTrigger, GuardTests).
+     */
+    [Fact]
+    public void BlockIsTheRightMouseButtonAndTheLeftTriggerStaysBrake()
+    {
+        var table = _load(out _);
+        Assert.NotNull(table);
+        Assert.Equal("block", table!.ActionOf(Control.MouseButton(1)));
+        Assert.Equal("<block>", InputController.LogicalOfMouseButton(table, "1"));
+        Assert.Equal("brake", table.ActionOf(Control.GamepadTrigger(0)));
     }
 
 

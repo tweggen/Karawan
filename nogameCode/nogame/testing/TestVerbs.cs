@@ -171,6 +171,19 @@ public static class TestVerbs
     public const float DodgeLeadSeconds = 0.15f;
     /** How long "strike" waits for a wind-up (seconds). */
     public const float DodgeWaitSeconds = 10f;
+    /**
+     * KAR-602 (combat C3): the player blocks, as a player does - presses or releases the block
+     * control (&lt;block&gt;, the right mouse button). Code "on" refills stamina, presses and holds
+     * it, and reports BlockIs "on" once the guard is up; "off" releases it and reports "off".
+     * "parry" waits for the next tale.confront.windup, presses so that the block starts
+     * ParryLeadSeconds before that strike's hit test - inside the parry window - releases it
+     * ParryHoldSeconds later and reports "parry".
+     */
+    public const string Block = "test.player.block";
+    public const string BlockIs = "test.player.blockIs";
+    /** A timed parry's block starts this long before the strike's hit test (the window is 0.2 s). */
+    public const float ParryLeadSeconds = 0.15f;
+    public const float ParryHoldSeconds = 0.25f;
     /** test.tale.approach picks an NPC standing within this of the walking floor (metres). */
     public const float LevelTolerance = 0.3f;
     /** The fear a test pins: a fresh drifter or hustler's (0.10-0.20). */

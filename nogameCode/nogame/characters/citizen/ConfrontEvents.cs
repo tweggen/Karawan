@@ -18,6 +18,14 @@ public static class ConfrontEvents
     public const string Hit = "tale.confront.hit";
     /** KAR-601 (combat C2): code: the attacker's npc id - its strike missed because the player dodged. */
     public const string Dodged = "tale.confront.dodged";
+    /** KAR-602 (combat C3): code: the attacker's npc id - the player's guard took its strike. */
+    public const string Blocked = "tale.confront.blocked";
+    /** KAR-602: code: the attacker's npc id - the player parried its strike; it staggers. */
+    public const string Parried = "tale.confront.parried";
+    /** KAR-602: code: the attacker's npc id - the player blocked with no stamina; the strike landed. */
+    public const string GuardBroken = "tale.confront.guardBroken";
+    /** KAR-602: code: "&lt;npc id&gt;:&lt;punch no&gt;" - a landed punch in a parry's stagger, double damage. */
+    public const string Riposte = "tale.confront.riposte";
     /** Code: "&lt;npc id&gt;:&lt;reason&gt;" - knockout, down, fled, distance, ship, crash, timeout, blocked, purged. */
     public const string Ended = "tale.confront.ended";
     /** KAR-588: code: "&lt;npc id&gt;:&lt;encounter id&gt;:&lt;join policy&gt;" - an NPC joined the running encounter as a backup (gang, police). */

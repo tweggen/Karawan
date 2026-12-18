@@ -44,9 +44,12 @@ public static class FightHealthRules
     }
 
 
-    /** The fight health left after one landed punch of the player's; never below 0. */
-    public static float AfterPunch(float health, FightStyle style) =>
-        System.Math.Max(0f, health - (style ?? FightStyles.Brawl).PunchDamage);
+    /**
+     * The fight health left after one landed punch of the player's; never below 0. KAR-602: a
+     * riposte passes <paramref name="factor"/> ConfrontationRules.RiposteFactor.
+     */
+    public static float AfterPunch(float health, FightStyle style, float factor = 1f) =>
+        System.Math.Max(0f, health - (style ?? FightStyles.Brawl).PunchDamage * System.Math.Max(0f, factor));
 
 
     /** At 0 the NPC goes down (§3.3). */
