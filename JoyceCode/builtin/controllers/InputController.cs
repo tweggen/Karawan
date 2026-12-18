@@ -782,6 +782,7 @@ public class InputController : engine.AController, engine.IInputPart
                 {
                     if (_isGamepadRightStickPressed)
                     {
+                        _rightStickClick.Moved(pos.Length());
                         float zoomWay = -pos.Y;
                         I.Get<EventQueue>().Push(new engine.news.Event(Event.INPUT_MOUSE_WHEEL, "(zoom)")
                         {
@@ -854,6 +855,14 @@ public class InputController : engine.AController, engine.IInputPart
     
     
     private bool _isGamepadRightStickPressed = false;
+
+    /**
+     * KAR-603 (combat C4, owner E4): a right-stick click without moving it is the `lockon` action;
+     * pressing and moving it still zooms. Pushed as an action, as touch buttons push theirs (the
+     * CLAUDE.md input rule).
+     */
+    private readonly StickClick _rightStickClick = new();
+    public const string LockOnAction = "lockon";
     
     public void _onGamepadButtonPressed(Event ev)
     {
@@ -863,6 +872,7 @@ public class InputController : engine.AController, engine.IInputPart
         {
             case "RightStick":
                 _isGamepadRightStickPressed = true;
+                lock (_lo) _rightStickClick.Press();
                 break;
             default:
                 break;
@@ -878,6 +888,13 @@ public class InputController : engine.AController, engine.IInputPart
         {
             case "RightStick":
                 _isGamepadRightStickPressed = false;
+                bool click;
+                lock (_lo) click = _rightStickClick.Release();
+                if (click)
+                {
+                    I.Get<EventQueue>().Push(new engine.news.Event(Event.INPUT_ACTION_PRESSED, LockOnAction));
+                    I.Get<EventQueue>().Push(new engine.news.Event(Event.INPUT_ACTION_RELEASED, LockOnAction));
+                }
                 break;
             default:
                 break;

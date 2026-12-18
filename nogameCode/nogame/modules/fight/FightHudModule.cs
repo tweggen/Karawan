@@ -23,6 +23,8 @@ namespace nogame.modules.fight;
  *   - KAR-592 (D10): the player's stamina as a thin gauge under the health bar - while the health
  *     bar shows, and whenever stamina is not full (running, punching), so a sprint shows it too.
  *
+ *   - KAR-603 (C4): the NPC the player is locked on to has its name in gold.
+ *
  * Refreshed at most 10 times a second on the logical thread. The labels are NpcLabels', as the TALE
  * overlay's and the request markers' are.
  */
@@ -31,6 +33,8 @@ public class FightHudModule : AModule
     public const string LabelEntityName = "nogame.fight.hudLabel";
 
     private const uint NameColor = 0xffffffff;
+    /** KAR-603: the name of the NPC the player is locked on to. */
+    private const uint LockedNameColor = 0xffffcc33;
     private const uint NpcGaugeColor = 0xccdd3322;      // red, ARGB as the OSD's other colours
     private const uint PlayerGaugeColor = 0xcc44aa22;   // the health number's green
     private const uint StaminaGaugeColor = 0xccddbb22;  // yellow
@@ -38,6 +42,9 @@ public class FightHudModule : AModule
     private const uint BarBackground = 0x88000000;
     private static readonly Vector2 BarSize = new(120f, 20f);
     private const uint BarFontSize = 14;
+
+    /** KAR-603: the NPC whose bar is marked as the lock's target; negative when none. */
+    public int MarkedNpcId { get; private set; } = -1;
 
     /** The running module, for the test verbs (test.fight.hud); null when none runs. */
     public static FightHudModule Current { get; private set; }
@@ -128,8 +135,12 @@ public class FightHudModule : AModule
         }
         if (gone != null) foreach (var npcId in gone) _shown.Remove(npcId);
 
+        // KAR-603 (combat C4): the lock's target is marked - its name in gold.
+        int locked = PlayerLockOn.TargetId;
+        MarkedNpcId = locked >= 0 && _shown.ContainsKey(locked) ? locked : -1;
         var wanted = new Dictionary<int, (Entity, string, uint)>();
-        foreach (var (npcId, shown) in _shown) wanted[npcId] = (shown.ENpc, shown.Name, NameColor);
+        foreach (var (npcId, shown) in _shown)
+            wanted[npcId] = (shown.ENpc, shown.Name, npcId == MarkedNpcId ? LockedNameColor : NameColor);
         _labels.Sync(_engine, wanted);
         foreach (var (npcId, shown) in _shown)
             _labels.SetGauge(npcId, FightHudRules.GaugeOf(shown.Value, shown.Max), NpcGaugeColor);
