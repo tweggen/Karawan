@@ -14,6 +14,17 @@ namespace engine.tale;
  * afraid than angry. Whether it hits back is its FightStyle (KAR-585: its group's type, else its
  * role's nature, RoleDefinition.OnAssault), bounded by a fear ceiling the police style ignores.
  */
+/** KAR-600 (combat C1): the phases of an NPC's strike. */
+public enum StrikeStep
+{
+    /** Drawing the fist back: the tell. A punch that lands now breaks it off. */
+    WindUp,
+    /** The arm comes forward; the hit is tested StrikeContactSeconds in. */
+    Strike,
+    Done
+}
+
+
 public static class ConfrontationRules
 {
     /** Above this fear an NPC does not start or keep up a fight; it flees. */
@@ -46,13 +57,30 @@ public static class ConfrontationRules
     /** Damage per strike on the player's 1000 (owner D4: ten strikes knock out). */
     public const int StrikeDamage = 100;
 
-    /** The punch clip starts where the player's does (frame 15) and reaches out this soon (seconds). */
+    /**
+     * The punch clip's arm comes forward from frame 15 (where the player's punch starts too); its
+     * frames 0-15 draw the fist back (measured on the baked clip: the right wrist travels one way
+     * up to frame 15 and turns there). KAR-600 (combat C1): they are the wind-up.
+     */
     public const ushort StrikeStartFrame = 15;
+
+    /** KAR-600: the strike winds up this long before the arm comes forward (seconds)... */
+    public const float WindUpSeconds = 0.5f;
+
+    /** ...drawing back for this long, holding the cocked fist for the rest of it. */
+    public const float WindUpDrawSeconds = 0.4f;
+
+    /** The strike is tested this long after the arm comes forward (seconds). */
     public const float StrikeContactSeconds = 0.1f;
 
-    /** A strike lasts this long; the next one comes this long after its start (seconds). */
-    public const float StrikeSeconds = 0.5f;
-    public const float StrikeInterval = 1.2f;
+    /** The arm comes back this long after the hit test (seconds). */
+    public const float RecoverySeconds = 0.4f;
+
+    /** A strike lasts this long from its wind-up (seconds)... */
+    public const float StrikeSeconds = WindUpSeconds + StrikeContactSeconds + RecoverySeconds;
+
+    /** ...and the next one comes this long after its start (seconds; 1.2 before KAR-600). */
+    public const float StrikeInterval = 1.8f;
 
     /** B-c (KAR-546): a punch that lands stops the attacker this long and pushes it back this far. */
     public const float StaggerSeconds = 0.4f;
@@ -83,6 +111,36 @@ public static class ConfrontationRules
         float cos = System.Numerics.Vector3.Dot(to / d, System.Numerics.Vector3.Normalize(fwd));
         return cos >= MathF.Cos(StrikeHalfAngleDegrees * MathF.PI / 180f);
     }
+
+    /** KAR-600: where a strike is, <paramref name="t"/> seconds after its wind-up started. */
+    public static StrikeStep StepAt(float t) =>
+        t < WindUpSeconds ? StrikeStep.WindUp
+        : t < StrikeSeconds ? StrikeStep.Strike
+        : StrikeStep.Done;
+
+
+    /** KAR-600: is the hit tested at <paramref name="t"/>, from the wind-up's start? */
+    public static bool IsContactDue(float t) => t >= WindUpSeconds + StrikeContactSeconds;
+
+
+    /**
+     * KAR-600: the punch clip's frame during the wind-up: its draw-back (0 to StrikeStartFrame)
+     * spread over WindUpDrawSeconds, then held at the cocked fist.
+     */
+    public static ushort WindUpFrame(float t)
+    {
+        if (t <= 0f) return 0;
+        if (t >= WindUpDrawSeconds) return StrikeStartFrame;
+        return (ushort)MathF.Round(StrikeStartFrame * t / WindUpDrawSeconds);
+    }
+
+
+    /**
+     * KAR-600: the attacker keeps turning to the player while it draws back, and commits once the
+     * fist is cocked - so stepping aside in the last moment of the wind-up makes it miss.
+     */
+    public static bool TracksPlayer(float t) => t < WindUpDrawSeconds;
+
 
     /** 18 km/h - below the running player's 22 km/h: who runs gets away. */
     public const float ApproachSpeed = 18f / 3.6f;

@@ -565,6 +565,10 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
 
 ### 3.2 As built: B-b (KAR-545, 2026-12-06)
 
+> **Since KAR-600 (combat C1, 2026-12-18)** the strike first winds up for 0.5 s (the punch clip's
+> frames 0-15, then the cocked fist; `tale.confront.windup`), is tested 0.1 s after the arm comes
+> forward, and strikes come 1.8 s apart. See `TALE-FIGHT-STAGE-C.md` §2.1.
+
 - **The strike:** within 1.3 m the attacker plays `Punch_RightHand` once from frame 15 (where the
   player's punch starts), tests the hit 0.1 s in (`ConfrontationRules.StrikeLands`: 1.6 m, ±60°),
   and returns to idle after 0.5 s; the next strike comes 1.2 s after the last one started. A hit

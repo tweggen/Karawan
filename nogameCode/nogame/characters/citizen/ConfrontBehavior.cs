@@ -18,6 +18,7 @@ public class ConfrontBehavior : AFightBehavior
     /* B-b (KAR-545): the strike. */
     private float _strikeT = -1f;    // time into the current strike, < 0 when not striking
     private bool _strikeChecked;
+    private bool _released;          // KAR-600: the wind-up is over, the arm came forward
 
 
     public ConfrontBehavior(FightStrategy fight, int npcId, CharacterModelDescription cmd)
@@ -47,7 +48,7 @@ public class ConfrontBehavior : AFightBehavior
     {
         if (_strikeT >= 0f)
         {
-            _strike(entity, gameState, player, dt);
+            _strike(entity, gameState, player, toPlayer, distance, dt);
             return;
         }
         if (distance > 1e-3f) Face(toPlayer);
@@ -81,50 +82,81 @@ public class ConfrontBehavior : AFightBehavior
 
 
     /*
-     * The strike (plan §2.3): the punch clip, once, from the frame the player's punch starts at;
-     * a logical hit test at the contact moment; then back to idle (a one-shot holds its last
-     * frame by itself). No NPC hand: the hit is a test of distance and angle.
+     * The strike (plan §2.3; KAR-600, combat C1): a wind-up, then the punch, then back to idle.
+     * - Wind-up: the punch clip's draw-back (frames 0-15) scrubbed over WindUpDrawSeconds, then the
+     *   cocked fist held - the tell the player reads. It turns to the player while drawing back and
+     *   commits once cocked. A punch that lands now breaks it off (OnStruck).
+     * - Strike: the clip from frame 15 at its own pace; a logical hit test StrikeContactSeconds in.
+     *   No NPC hand: the hit is a test of distance and angle.
+     * - Then idle (a one-shot holds its last frame by itself) until StrikeSeconds.
      */
     private void _startStrike(in Entity entity)
     {
         _strikeT = 0f;
         _strikeChecked = false;
+        _released = false;
         _state.SinceStrike = 0f;
         _state.NextStrikeIn = ConfrontationRules.StrikeInterval;
-        ConfrontEvents.Push(ConfrontEvents.Strike, _npcId.ToString());
-        if (entity.Has<engine.joyce.components.GPUAnimationState>() && entity.Has<engine.joyce.components.FromModel>())
+        ConfrontEvents.Push(ConfrontEvents.WindUp, _npcId.ToString());
+        var animationState = _animationState(entity, out var model);
+        if (animationState != null && animationState.SetAnimation(model, _cmd.PunchRightAnim, 0, isOneShot: true))
         {
-            var model = entity.Get<engine.joyce.components.FromModel>().Model;
-            entity.Get<engine.joyce.components.GPUAnimationState>().AnimationState?.SetAnimation(
-                model, _cmd.PunchRightAnim, ConfrontationRules.StrikeStartFrame, isOneShot: true);
+            animationState.Hold(0);
         }
         _clip = _cmd.PunchRightAnim;
     }
 
 
-    private void _strike(in Entity entity, nogame.GameState gameState, in Vector3 player, float dt)
+    private static engine.joyce.AnimationState _animationState(in Entity entity, out engine.joyce.Model model)
+    {
+        model = null;
+        if (!entity.Has<engine.joyce.components.GPUAnimationState>() || !entity.Has<engine.joyce.components.FromModel>()) return null;
+        model = entity.Get<engine.joyce.components.FromModel>().Model;
+        return entity.Get<engine.joyce.components.GPUAnimationState>().AnimationState;
+    }
+
+
+    private void _strike(in Entity entity, nogame.GameState gameState, in Vector3 player, in Vector3 toPlayer,
+        float distance, float dt)
     {
         _strikeT += dt;
-        if (!_strikeChecked && _strikeT >= ConfrontationRules.StrikeContactSeconds)
+        switch (ConfrontationRules.StepAt(_strikeT))
         {
-            _strikeChecked = true;
-            var forward = Vector3.Transform(-Vector3.UnitZ, _state.Orientation);
-            if (gameState.PlayerEntity == 1 && ConfrontationRules.StrikeLands(_state.Position, forward, player))
-            {
-                gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
-                nogame.modules.fight.KnockoutModule.NoteHit(_punchHit());
-                ConfrontEvents.Push(ConfrontEvents.PlayerHit, ConfrontationRules.StrikeDamage.ToString());
-                nogame.modules.fight.KnockoutModule.Flash($"-{ConfrontationRules.StrikeDamage}");
-            }
+            case StrikeStep.WindUp:
+                if (ConfrontationRules.TracksPlayer(_strikeT) && distance > 1e-3f) Face(toPlayer);
+                _animationState(entity, out _)?.Hold(ConfrontationRules.WindUpFrame(_strikeT));
+                break;
+
+            case StrikeStep.Strike:
+                if (!_released)
+                {
+                    _released = true;
+                    ConfrontEvents.Push(ConfrontEvents.Strike, _npcId.ToString());
+                    var animationState = _animationState(entity, out var model);
+                    animationState?.SetAnimation(model, _cmd.PunchRightAnim, ConfrontationRules.StrikeStartFrame, isOneShot: true);
+                }
+                if (!_strikeChecked && ConfrontationRules.IsContactDue(_strikeT))
+                {
+                    _strikeChecked = true;
+                    var forward = Vector3.Transform(-Vector3.UnitZ, _state.Orientation);
+                    if (gameState.PlayerEntity == 1 && ConfrontationRules.StrikeLands(_state.Position, forward, player))
+                    {
+                        gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
+                        nogame.modules.fight.KnockoutModule.NoteHit(_punchHit());
+                        ConfrontEvents.Push(ConfrontEvents.PlayerHit, ConfrontationRules.StrikeDamage.ToString());
+                        nogame.modules.fight.KnockoutModule.Flash($"-{ConfrontationRules.StrikeDamage}");
+                    }
+                }
+                break;
+
+            case StrikeStep.Done:
+                _releaseToken();
+                _strikeT = -1f;
+                _clip = null;          // back to idle on the next frame
+                _driver.Reset();
+                break;
         }
         Place(entity);
-        if (_strikeT >= ConfrontationRules.StrikeSeconds)
-        {
-            _releaseToken();
-            _strikeT = -1f;
-            _clip = null;          // back to idle on the next frame
-            _driver.Reset();
-        }
     }
 
 

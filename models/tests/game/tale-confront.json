@@ -70,11 +70,25 @@
     },
     {
       "expect": {
+        "type": "tale.confront.windup"
+      },
+      "timeout": 10,
+      "comment": "KAR-600 (combat C1): it draws back first - the tell"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.strike"
+      },
+      "timeout": 2,
+      "comment": "the arm comes forward 0.5 s after the wind-up started"
+    },
+    {
+      "expect": {
         "type": "player.hit",
         "code": "100"
       },
-      "timeout": 10,
-      "comment": "the first strike lands"
+      "timeout": 2,
+      "comment": "the first strike lands, only after the wind-up"
     },
     {
       "expect": {

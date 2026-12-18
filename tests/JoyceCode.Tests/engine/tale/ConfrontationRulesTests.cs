@@ -186,4 +186,54 @@ public class ConfrontationRulesTests
         Assert.InRange(ConfrontationRules.HealthAfterKnockout, 1, 999);
         Assert.Equal(20, (int)System.MathF.Floor(100 * ConfrontationRules.MuggingShare)); // owner D1: 20 %
     }
+
+    /*
+     * KAR-600 (combat C1): a strike winds up visibly before it lands - the punch clip's draw-back,
+     * then the cocked fist - so the player can read it. The hit is tested only after the wind-up.
+     */
+    [Fact]
+    public void AStrike_WindsUp_ThenStrikes_ThenIsDone()
+    {
+        Assert.Equal(StrikeStep.WindUp, ConfrontationRules.StepAt(0f));
+        Assert.Equal(StrikeStep.WindUp, ConfrontationRules.StepAt(0.49f));
+        Assert.Equal(StrikeStep.Strike, ConfrontationRules.StepAt(0.5f));
+        Assert.Equal(StrikeStep.Strike, ConfrontationRules.StepAt(0.99f));
+        Assert.Equal(StrikeStep.Done, ConfrontationRules.StepAt(1.0f));
+        Assert.Equal(0.5f, ConfrontationRules.WindUpSeconds);   // plan E1
+        Assert.Equal(1.8f, ConfrontationRules.StrikeInterval);
+    }
+
+
+    [Fact]
+    public void TheHit_IsTestedOnlyAfterTheWindUp()
+    {
+        Assert.False(ConfrontationRules.IsContactDue(ConfrontationRules.WindUpSeconds));
+        Assert.True(ConfrontationRules.IsContactDue(ConfrontationRules.WindUpSeconds + ConfrontationRules.StrikeContactSeconds));
+        Assert.Equal(StrikeStep.Strike, ConfrontationRules.StepAt(ConfrontationRules.WindUpSeconds + ConfrontationRules.StrikeContactSeconds));
+    }
+
+
+    [Fact]
+    public void TheWindUp_DrawsTheFistBack_ThenHoldsItCocked()
+    {
+        Assert.Equal(0, ConfrontationRules.WindUpFrame(0f));
+        ushort last = 0;
+        for (float t = 0f; t <= ConfrontationRules.WindUpSeconds; t += 1f / 60f)
+        {
+            ushort frame = ConfrontationRules.WindUpFrame(t);
+            Assert.True(frame >= last, $"the draw-back never goes forward again (t {t:F3})");
+            last = frame;
+        }
+        Assert.Equal(ConfrontationRules.StrikeStartFrame, ConfrontationRules.WindUpFrame(ConfrontationRules.WindUpDrawSeconds));
+        Assert.Equal(ConfrontationRules.StrikeStartFrame, ConfrontationRules.WindUpFrame(ConfrontationRules.WindUpSeconds));
+    }
+
+
+    [Fact]
+    public void TheAttacker_CommitsOnceTheFistIsCocked()
+    {
+        Assert.True(ConfrontationRules.TracksPlayer(0.1f));
+        Assert.False(ConfrontationRules.TracksPlayer(ConfrontationRules.WindUpDrawSeconds));
+        Assert.True(ConfrontationRules.WindUpDrawSeconds < ConfrontationRules.WindUpSeconds);
+    }
 }
