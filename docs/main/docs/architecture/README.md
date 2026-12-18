@@ -22,6 +22,10 @@ Joyce engine foundation: ECS, scene management, modules
 ### 🧵 **Threading** — [THREADING.md](THREADING.md)
 Thread roles (logical/platform/worker pool), capped scheduler, managed-blocker protocol
 
+### 🕺 **Character animation** — [ANIMATION.md](ANIMATION.md)
+How the FBX importer reads a clip (axes, pivots, timing and wrap-around, rest-frame removal) and
+how the bake turns it into per-bone matrices and CPU frames
+
 ## Decisions
 
 ### 🔌 **Platform backend** — [PLATFORM_BACKEND.md](PLATFORM_BACKEND.md)

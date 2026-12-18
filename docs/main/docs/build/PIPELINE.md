@@ -220,6 +220,8 @@ deserialises that and never sees an fbx. Consequences worth knowing:
   suite and by nothing that ships. It is NOT in `Joyce`, because every runtime
   target references `Joyce` and would pick Assimp up transitively — which is what
   used to happen.
+- **How a clip is read** (axes, pivots, timing and wrap-around, rest-frame removal, the bake's
+  matrices and CPU frames): `docs/main/docs/architecture/ANIMATION.md`.
 - **`ModelCache.FbxLoader`** is the seam. Chushi assigns it at startup; in the
   game it is null and asking for an unbaked fbx raises rather than silently
   working.

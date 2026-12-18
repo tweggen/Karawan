@@ -131,10 +131,17 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
     decide the facing instead.
   - A block with less than 25 stamina left still holds and drops stamina to 0; the next one breaks
     (the rule for punches and dodges). No drink starts from behind the guard.
-  - **The guard frame is not chosen by looking yet.** It is frame 14 of `Punch_LeftHand`, the end
-    of its draw-back, as frame 15 is the right punch's cocked fist. A probe of the clip's bone
-    positions gave implausible numbers (`Bone2Model` and the baked matrices did not compose into
-    the wrist's place), so the frame is the stopgap until someone looks at it in the game.
+  - **The guard frame was chosen by looking (KAR-608).** It is frame 5 of `Punch_RightHand`, not
+    `Punch_LeftHand` as planned. Rendered frames (`tools/render-clip-sheet.py`, Blender headless)
+    show the right punch opening with a boxing guard: both fists up before the chin, steady over
+    frames 0-12. The left punch's opening is lopsided: one fist at the chin, the other hand open by
+    the chest. KAR-602 first held the left punch at frame 14, picked from its motion.
+    ![Guard candidates](img/KAR-608-guard-candidates.png)
+  - **Found while rendering, for C1 and C6:** the right punch's frames 0-12 are that steady guard,
+    not a draw-back. The arm starts forward around 15 and is fully out around 21-24. So C1's
+    wind-up (frames 0-15 scrubbed over 0.4 s) reads as "raises the fists and holds them", not as a
+    fist drawn back. It is still a tell, but C6 should judge clips with a real wind-up. The render
+    script is the tool for that.
   - `tale.confront.blocked`, `parried`, `guardBroken` and `riposte` (code `<npc>:<punch>`). A
     strike that lands, or breaks the guard, asks the player to flinch through
     `PlayerGuard.RequestFlinch`.
