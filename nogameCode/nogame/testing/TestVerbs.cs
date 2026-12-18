@@ -157,6 +157,20 @@ public static class TestVerbs
     public const string Punch = "test.player.punch";
     public const string Punched = "test.player.punched";
     public const int PunchTries = 3;
+    /**
+     * KAR-601 (combat C2): the player dodges - taps the run control (&lt;run&gt;, pressed and
+     * released DodgeTapSeconds later), as a player does. Code "strike": waits for the next
+     * tale.confront.windup and taps so the dodge starts DodgeLeadSeconds before that strike's hit
+     * test - inside the dodge's invulnerable moment. Refills stamina first. Reports Dodged with the
+     * metres the dash moved the player ("refused" when no dodge started).
+     */
+    public const string Dodge = "test.player.dodge";
+    public const string Dodged = "test.player.dodged";
+    public const float DodgeTapSeconds = 0.1f;
+    /** A timed dodge starts this long before the strike's hit test (the invulnerable moment is 0.3 s). */
+    public const float DodgeLeadSeconds = 0.15f;
+    /** How long "strike" waits for a wind-up (seconds). */
+    public const float DodgeWaitSeconds = 10f;
     /** test.tale.approach picks an NPC standing within this of the walking floor (metres). */
     public const float LevelTolerance = 0.3f;
     /** The fear a test pins: a fresh drifter or hustler's (0.10-0.20). */

@@ -5,7 +5,7 @@
 > [SOULSLIKE-COMBAT.md](../../../roadmap/proposed/SOULSLIKE-COMBAT.md) §2.5, §2.6, §3, §6.
 > **Status:** proposed, owner asked to lay it out and start (2026-12-18); epic KAR-599. Reviewed
 > 2026-12-18 (Fable, YELLOW: controls, the hit-test seam, the test timing and the script list),
-> all findings folded in · **Written:** 2026-12-18 ·
+> all findings folded in. **Built:** C1 (KAR-600, #317), C2 (KAR-601) · **Written:** 2026-12-18 ·
 > Line references are from `origin/master` at `76b8ad83`.
 
 ## 0. Why
@@ -90,6 +90,12 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
   0.25 s, and a release before that dodges.
 - **Direction under lock-on:** the dash goes where the walk steers, so once C4 makes steering
   relative to the target, the dodge follows without a rule of its own.
+- **As built (KAR-601):** the hold timer is in, as planned - run starts after 0.25 s held
+  (`RunTap`); not yet judged by playing it. A strike that misses a player in the middle of a dash
+  counts as dodged too (out of reach), not only one inside the invulnerable 0.3 s. A steered dash
+  faces where it goes; a dash straight back keeps the player's facing. A dodge cuts a punch's
+  recovery short. Refused while drinking, in the air or knocked out. `tale-confront` dodges one
+  strike, timed against its wind-up (`test.player.dodge strike`), and checks the dash went 2-3.2 m.
 
 ### 2.3 Block and parry (C3)
 

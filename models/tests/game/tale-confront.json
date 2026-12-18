@@ -1,6 +1,6 @@
 {
   "name": "tale-confront",
-  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1) and strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back five times and it goes down (KAR-587: fight health, no more fleeing for fear); (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
+  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1), the player dodges one strike (KAR-601) and it strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back five times and it goes down (KAR-587: fight health, no more fleeing for fear); (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
   "globalTimeout": 300,
   "steps": [
     {
@@ -89,6 +89,28 @@
       },
       "timeout": 2,
       "comment": "the first strike lands, only after the wind-up"
+    },
+    {
+      "inject": {
+        "type": "test.player.dodge",
+        "code": "strike"
+      },
+      "comment": "KAR-601 (combat C2): taps run against the next wind-up, so the dodge covers that strike's hit test"
+    },
+    {
+      "expect": {
+        "type": "tale.confront.dodged"
+      },
+      "timeout": 6,
+      "comment": "the strike misses - dodged"
+    },
+    {
+      "expect": {
+        "type": "test.player.dodged",
+        "codeMatches": "^(2\\.[0-9]|3\\.[0-2])$"
+      },
+      "timeout": 3,
+      "comment": "reported once the dash ended, after the strike it dodged; the metres dashed: 3 m, at least 2 if something stopped it"
     },
     {
       "expect": {

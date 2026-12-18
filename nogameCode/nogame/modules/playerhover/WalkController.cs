@@ -71,7 +71,8 @@ public class WalkController : AController, IInputPart
         Running,
         Jumping,
         PunchingRight,
-        PunchingLeft
+        PunchingLeft,
+        Dodging
     }
     
     
@@ -148,7 +149,17 @@ public class WalkController : AController, IInputPart
     public CharacterModelDescription CharacterModelDescription { get; set; }
 
     private bool _jumpTriggered = false;
-    private bool _isRunPressed = false;
+
+    /*
+     * KAR-601 (combat C2, owner E2): the run control runs when held and dodges when tapped. The
+     * dash keeps the direction it started in; PlayerGuard tells an NPC strike about it.
+     */
+    private readonly nogame.modules.fight.RunTap _runTap = new();
+    private readonly nogame.modules.fight.Dodge _dodge = new();
+    private bool _isDodgeTriggered = false;
+    private Vector3 _vuDodge = Vector3.Zero;
+    private bool _dodgeTurns = false;
+    private int _dodgeNumber;
     private bool _isFireTriggered = false;
 
     /** KAR-586: the binding action that punches on foot (nogame.bindings.json: left mouse button, RB). */
@@ -343,10 +354,62 @@ public class WalkController : AController, IInputPart
         #endif
 
         /*
+         * KAR-601 (combat C2): a tap of run dodges - a dash in the direction the player steers, or
+         * straight back when not steering. Not while drinking, in the air or knocked out, and not
+         * again until it ends; it costs stamina and is refused at 0, like a punch.
+         */
+        var stamina = nogame.modules.fight.PlayerStaminaModule.Current?.Budget;
+        var flasks = nogame.modules.fight.FlaskModule.Current;
+        _runTap.Tick(dt);
+        _dodge.Tick(dt);
+        if (_isDodgeTriggered)
+        {
+            _isDodgeTriggered = false;
+            if (flasks is { IsDrinking: true } || _jumpState != JumpState.Grounded
+                || nogame.modules.fight.KnockoutModule.IsKnockedOut)
+            {
+                Trace(_dcStamina, $"WalkController: dodge refused - drinking, airborne or knocked out.");
+            }
+            else if (!_dodge.TryStart(stamina))
+            {
+                Trace(_dcStamina, $"WalkController: dodge refused - {(_dodge.IsDodging ? "already dodging" : "out of stamina")}.");
+            }
+            else
+            {
+                Vector3 vSteer = -vWalkDirection.Z * vuFront + vWalkDirection.X * vuRight;
+                vSteer.Y = 0f;
+                _dodgeTurns = haveVelocity && vSteer.LengthSquared() > 1e-6f;
+                if (_dodgeTurns)
+                {
+                    _vuDodge = Vector3.Normalize(vSteer);
+                }
+                else
+                {
+                    var vFacing = Vector3.Transform(-Vector3.UnitZ, qOrgTargetOrientation) with { Y = 0f };
+                    _vuDodge = vFacing.LengthSquared() > 1e-6f ? -Vector3.Normalize(vFacing) : Vector3.UnitZ;
+                }
+                if (_attackState == AttackState.Attacking)
+                {
+                    _attackState = AttackState.Peaceful;
+                    _setHandArmed(false);
+                }
+                I.Get<EventQueue>().Push(new Event(nogame.characters.citizen.ConfrontEvents.PlayerDodge,
+                    (++_dodgeNumber).ToString()));
+            }
+        }
+        bool isDashStart = _dodge.IsDodging && _dodge.Elapsed == 0f;
+        if (_dodge.IsDodging)
+        {
+            // No punch, drink or jump until the dodge ends (plan §2.2).
+            _isFireTriggered = false;
+            _isDrinkTriggered = false;
+            _jumpTriggered = false;
+        }
+
+        /*
          * KAR-593 (owner D9): the drink action starts a drink - FlaskModule decides whether it may.
          * While drinking the player stands still and throws no punch, until there is a drink clip.
          */
-        var flasks = nogame.modules.fight.FlaskModule.Current;
         if (_isDrinkTriggered)
         {
             _isDrinkTriggered = false;
@@ -380,8 +443,8 @@ public class WalkController : AController, IInputPart
         /*
          * KAR-592 (owner D10): running spends stamina; out of it, the player walks.
          */
-        var stamina = nogame.modules.fight.PlayerStaminaModule.Current?.Budget;
-        bool isRunning = haveVelocity && _isRunPressed && (stamina == null || stamina.TryRun(dt));
+        bool isRunning = !_dodge.IsDodging && haveVelocity && _runTap.IsRunning
+                         && (stamina == null || stamina.TryRun(dt));
 
         CharacterAnimState walkAnimState;
         if (haveVelocity)
@@ -424,6 +487,20 @@ public class WalkController : AController, IInputPart
             newAnimState = walkAnimState;
         }
 
+        /*
+         * KAR-601: the dash replaces the walk - DashSpeed along the direction it started in, through
+         * the same floor and collision rules below. A dash the player steered faces where it goes;
+         * a dash straight back keeps facing the way the player did.
+         */
+        if (_dodge.IsDodging)
+        {
+            vNewTargetVelocity = _vuDodge * nogame.modules.fight.Dodge.DashSpeed;
+            qWalkFront = _dodgeTurns
+                ? engine.geom.Camera.CreateQuaternionFromPlaneFront(_vuDodge)
+                : qOrgTargetOrientation;
+            newAnimState = CharacterAnimState.Dodging;
+        }
+
         vNewTargetPos = vOrgTargetPos + vNewTargetVelocity * 1f / 60f;
         
         if (_jumpTriggered)
@@ -445,6 +522,12 @@ public class WalkController : AController, IInputPart
 
         int forceFrameZero = -1;
         bool isOneShot = false;
+        if (isDashStart)
+        {
+            // Stopgap look (plan §2.2): the running jump, from its start, over the dash.
+            isOneShot = true;
+            forceFrameZero = 0;
+        }
         switch (_jumpState)
         {
             case JumpState.Grounded:
@@ -530,6 +613,10 @@ public class WalkController : AController, IInputPart
                         break;
                     case CharacterAnimState.Jumping:
                         strAnimation = CharacterModelDescription.JumpAnimName;
+                        break;
+                    case CharacterAnimState.Dodging:
+                        strAnimation = CharacterModelDescription.DodgeAnimName
+                                       ?? CharacterModelDescription.JumpAnimName;
                         break;
                     case CharacterAnimState.PunchingLeft:
                         strAnimation = CharacterModelDescription.PunchLeftAnim;
@@ -922,6 +1009,7 @@ public class WalkController : AController, IInputPart
         var qFinalWalkFront = Quaternion.Slerp(qOrgTargetOrientation, qWalkFront, 0.2f);
         I.Get<TransformApi>().SetTransforms(_eTarget, true, CameraMask, qFinalWalkFront, vNewTargetPos);
         _eTarget.Set(new engine.joyce.components.Motion(vNewTargetVelocity));
+        nogame.modules.fight.PlayerGuard.Set(_dodge);
         
         {
             var gameState = M<AutoSave>().GameState;
@@ -964,7 +1052,7 @@ public class WalkController : AController, IInputPart
                         ev.IsHandled = true;
                         break;
                     case "<run>":
-                        _isRunPressed = true;
+                        _runTap.Press();
                         ev.IsHandled = true;
                         break;
                     case "<attack>":
@@ -1005,7 +1093,8 @@ public class WalkController : AController, IInputPart
                 switch (ev.Code)
                 {
                     case "<run>":
-                        _isRunPressed = false;
+                        // KAR-601: released before it ran, it was a tap - a dodge.
+                        if (_runTap.Release()) _isDodgeTriggered = true;
                         ev.IsHandled = true;
                         break;
                     case "<attack>":
@@ -1024,6 +1113,10 @@ public class WalkController : AController, IInputPart
     protected override void OnModuleDeactivate()
     {
         I.Get<InputEventPipeline>().RemoveInputPart(this);
+        _runTap.Reset();
+        _dodge.Reset();
+        _isDodgeTriggered = false;
+        nogame.modules.fight.PlayerGuard.Clear();
 
         _engine.Camera.RemoveOnChange(_onCameraEntityChanged);
     }
@@ -1037,6 +1130,10 @@ public class WalkController : AController, IInputPart
         _characterAnimState = CharacterAnimState.Unset;
         _attackState = AttackState.Peaceful;
         _setHandArmed(false);
+        _runTap.Reset();
+        _dodge.Reset();
+        _isDodgeTriggered = false;
+        nogame.modules.fight.PlayerGuard.Clear();
 
         _eCamera = _engine.Camera.Value;
         _engine.Camera.AddNowOnChange(_onCameraEntityChanged);

@@ -139,7 +139,21 @@ public class ConfrontBehavior : AFightBehavior
                 {
                     _strikeChecked = true;
                     var forward = Vector3.Transform(-Vector3.UnitZ, _state.Orientation);
-                    if (gameState.PlayerEntity == 1 && ConfrontationRules.StrikeLands(_state.Position, forward, player))
+                    /*
+                     * KAR-601 (combat C2): the strike asks the player's guard (plan §2.4b). A dodged
+                     * strike does not call NoteHit - that would break off a drink and record a
+                     * knockout cause.
+                     */
+                    var outcome = gameState.PlayerEntity != 1 ? StrikeResult.Missed
+                        : ConfrontationRules.StrikeOutcome(
+                            ConfrontationRules.StrikeLands(_state.Position, forward, player),
+                            nogame.modules.fight.PlayerGuard.IsInvulnerable,
+                            nogame.modules.fight.PlayerGuard.IsDodging);
+                    if (outcome == StrikeResult.Dodged)
+                    {
+                        ConfrontEvents.Push(ConfrontEvents.Dodged, _npcId.ToString());
+                    }
+                    else if (outcome == StrikeResult.Hit)
                     {
                         gameState.Health = Math.Max(0, gameState.Health - ConfrontationRules.StrikeDamage);
                         nogame.modules.fight.KnockoutModule.NoteHit(_punchHit());
