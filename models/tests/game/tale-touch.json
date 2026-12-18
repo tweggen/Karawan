@@ -1,0 +1,38 @@
+{
+  "name": "tale-touch",
+  "description": "KAR-604 (combat C5, plan §2.5): the touch controls on foot. With touch on, the player punches a hustler and it hits back: the lock goes on by itself, no press. The block button (pressed as a finger does, through its click factory) pushes the block action and a strike lands on the guard; the dodge button pushes the dodge action and the player dodges (headless, tests/run-game-script.sh)",
+  "globalTimeout": 200,
+  "steps": [
+    { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
+    { "inject": { "type": "test.touchControls", "code": "on" }, "comment": "before walk mode: entering it builds the on-foot buttons and turns on the automatic lock" },
+    { "expect": { "type": "test.touchControlsAre", "code": "on" }, "timeout": 5 },
+    { "inject": { "type": "test.player.mode", "code": "walk" } },
+    { "expect": { "type": "test.player.inMode", "code": "walk" }, "timeout": 30 },
+    { "inject": { "type": "test.world.traffic", "code": "off" }, "comment": "KAR-551: no NPC cars - any vehicle touching the fighter ends its fight (crash)" },
+    { "expect": { "type": "test.world.trafficStopped" }, "timeout": 10 },
+    { "sleep": 15000, "comment": "let TALE NPCs materialise around the start" },
+    { "inject": { "type": "test.player.health", "code": "1000" } },
+    { "expect": { "type": "test.player.healthIs", "code": "1000" }, "timeout": 5 },
+    { "inject": { "type": "test.tale.approach", "code": "role:hustler" }, "comment": "walk up to a hustler on a level spot, facing it" },
+    { "expect": { "type": "test.tale.approached" }, "timeout": 10 },
+    { "sleep": 300 },
+    { "inject": { "type": "test.player.punch" }, "comment": "faces it, punches until it lands" },
+    { "expect": { "type": "tale.confront.started" }, "timeout": 5, "comment": "it hits back" },
+
+    { "sleep": 300 },
+    { "inject": { "type": "test.player.lockOn", "code": "state" }, "comment": "1: nothing pressed - on touch the first attacker is locked by itself" },
+    { "expect": { "type": "test.player.lockedOn", "codeMatches": "^[0-9]+$" }, "timeout": 3 },
+
+    { "inject": { "type": "test.touchButton", "code": "but_block.png:down" }, "comment": "2: the block button pushes the block action - the right mouse button's" },
+    { "expect": { "type": "test.touchButtonIs", "code": "input.action.pressed:block" }, "timeout": 3 },
+    { "expect": { "type": "tale.confront.blocked" }, "timeout": 15, "comment": "the guard is up: the next strike is blocked" },
+    { "inject": { "type": "test.touchButton", "code": "but_block.png:up" } },
+    { "expect": { "type": "test.touchButtonIs", "code": "input.action.released:block" }, "timeout": 3 },
+
+    { "inject": { "type": "test.touchButton", "code": "but_dodge.png:down" }, "comment": "3: the dodge button pushes the dodge action; the press dodges" },
+    { "expect": { "type": "test.touchButtonIs", "code": "input.action.pressed:dodge" }, "timeout": 3 },
+    { "expect": { "type": "player.dodge" }, "timeout": 3 },
+    { "inject": { "type": "test.touchButton", "code": "but_dodge.png:up" } },
+    { "expect": { "type": "test.touchButtonIs", "code": "input.action.released:dodge" }, "timeout": 3 }
+  ]
+}

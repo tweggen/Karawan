@@ -207,6 +207,33 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
   `INPUT_ACTION_PRESSED` / `_RELEASED` with its action, never a fake key (the input rule).
 - Lock-on on touch is automatic: the first attacker of a fight is locked, and tapping another
   attacker switches to it. Five buttons do not fit.
+- **As built (KAR-604):**
+  - **Buttons** (`WalkTouchButton`): block left of attack, dodge below it. The icons are
+    `models/osd/but_block.png` and `but_dodge.png`, packed into the emissive atlas the Android
+    build already ships.
+    - Block pushes the `block` action, the one the right mouse button is bound to.
+    - Dodge pushes a new `dodge` action, and its press dodges. It is the touch twin of a tap on
+      run: one button cannot both run when held and dodge when tapped. Its action ids live in the
+      pure `nogame.modules.fight.CombatTouch`.
+  - **Automatic lock** (`LockOn.Auto`, on touch only): `WalkController` locks the earliest
+    participant within 15 m, in the order they appeared, which is the first attacker.
+    - When it goes down, the next one still fighting is locked.
+    - A backup joining straight ahead does not take the lock away.
+  - **Tap to switch:** `WalkTouchButton` also watches fingers (`TouchTap`).
+    - A tap is a finger lifted within 0.4 s, having moved no more than 0.03 of the screen.
+    - It sits below `ClickModule` in the input pipeline, so a finger on a button never reaches
+      it. It sits above `InputController` and only watches, so the sticks still get every finger.
+    - `WalkController` projects each participant's chest (1.2 m up) through the main camera
+      (`LockOn.ToScreen`, ClickableHandler's mapping) and locks the one nearest the tap. It must
+      be within 0.1 screen heights (`LockOn.PickOnScreen`).
+  - **Test verbs:**
+    - `test.touchControls on` turns the touch controls on. Inject it before walk mode.
+    - `test.touchButton <texture>:down|up` presses an on-screen button through its own click
+      factory, so the event is the button's.
+  - **Game script:** `tale-touch` (CI lane A) shows the lock goes on with no press. The block
+    button's guard takes a strike, and the dodge button dodges.
+  - **Not exercised end to end:** the tap that switches between two attackers. The game scripts
+    have no fingers, so `CombatTouchTests` covers the tap, the pick and the projection.
 
 ### 2.6 Real clips (C6, after an owner decision)
 

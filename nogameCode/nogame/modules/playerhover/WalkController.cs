@@ -171,7 +171,10 @@ public class WalkController : AController, IInputPart
     private bool _isBlockButtonHeld = false;
 
     /** KAR-602: the binding action that blocks on foot (nogame.bindings.json: right mouse button). */
-    public const string BlockAction = "block";
+    public const string BlockAction = nogame.modules.fight.CombatTouch.BlockAction;
+
+    /** KAR-604: the action the dodge touch button pushes - a dodge on its press, the touch twin of a tap on run. */
+    public const string DodgeAction = nogame.modules.fight.CombatTouch.DodgeAction;
 
     /*
      * KAR-603 (combat C4, owner E4): lock-on (the middle mouse button, or a right-stick click,
@@ -181,6 +184,12 @@ public class WalkController : AController, IInputPart
     private readonly nogame.modules.fight.LockOn _lockOn = new();
     private bool _isLockOnTriggered = false;
     private int _reportedLockTarget = -1;
+
+    /*
+     * KAR-604 (combat C5): on touch the lock is automatic - the first attacker is locked - and a tap
+     * on another participant switches to it (WalkTouchButton hands the tap over).
+     */
+    private bool _isTouchLockOn = false;
     public const string LockOnAction = builtin.controllers.InputController.LockOnAction;
 
     /** KAR-603: pushed when the lock changes; code: the locked NPC id, or "off". */
@@ -188,7 +197,7 @@ public class WalkController : AController, IInputPart
     private bool _isFireTriggered = false;
 
     /** KAR-586: the binding action that punches on foot (nogame.bindings.json: left mouse button, RB). */
-    public const string AttackAction = "attack";
+    public const string AttackAction = nogame.modules.fight.CombatTouch.AttackAction;
 
     /** KAR-593: the binding action that drinks a flask on foot (nogame.bindings.json: R, B). */
     public const string DrinkAction = "drink";
@@ -1155,12 +1164,23 @@ public class WalkController : AController, IInputPart
     /** KAR-603: one frame of the lock: a press, then the check. Returns the target's position while locked. */
     private Vector3? _updateLockOn(Vector3 vPlayer, Vector3 vuViewFront)
     {
-        if (!_isLockOnTriggered && !_lockOn.IsLocked)
+        if (!_isLockOnTriggered && !_lockOn.IsLocked && !_isTouchLockOn)
         {
             if (_reportedLockTarget >= 0) _releaseLockOn();
             return null;
         }
         var candidates = _lockCandidates();
+        if (_isTouchLockOn)
+        {
+            // KAR-604: a tap on a participant switches to it; with nothing locked, the first attacker is.
+            if (nogame.modules.fight.PlayerLockOn.TakeTap(out var v2Tap))
+            {
+                int tapped = _pickTapped(candidates, v2Tap);
+                if (tapped >= 0 && _lockOn.Select(tapped, candidates, vPlayer))
+                    Trace(_dcStamina, $"WalkController: tapped NPC {tapped} - locked on.");
+            }
+            _lockOn.Auto(candidates, vPlayer);
+        }
         if (_isLockOnTriggered)
         {
             _isLockOnTriggered = false;
@@ -1179,6 +1199,33 @@ public class WalkController : AController, IInputPart
         }
         return v3Target;
     }
+
+
+    /**
+     * KAR-604: the participant a tap at <paramref name="v2Tap"/> (0..1 across and down the screen)
+     * picks, through the main camera; -1 if none. Each is aimed at its chest, TapAimHeight up.
+     */
+    private int _pickTapped(List<nogame.modules.fight.LockCandidate> candidates, System.Numerics.Vector2 v2Tap)
+    {
+        if (candidates.Count == 0 || !_engine.Camera.TryGet(out var eCamera)
+            || !eCamera.Has<Camera3>() || !eCamera.Has<Transform3ToWorld>()) return -1;
+        var cCamera = eCamera.Get<Camera3>();
+        cCamera.GetViewSize(out var v2ViewSize);
+        if (!(v2ViewSize.X > 0f && v2ViewSize.Y > 0f)) return -1;
+        cCamera.GetProjectionMatrix(out var mProjection, v2ViewSize);
+        cCamera.GetViewMatrix(out var mView, eCamera.Get<Transform3ToWorld>().Matrix);
+        var points = new List<(int, System.Numerics.Vector2)>();
+        foreach (var c in candidates)
+        {
+            var at = nogame.modules.fight.LockOn.ToScreen(c.Position + Vector3.UnitY * TapAimHeight,
+                mView, mProjection, cCamera.UL, cCamera.LR);
+            if (at.HasValue) points.Add((c.NpcId, at.Value));
+        }
+        return nogame.modules.fight.LockOn.PickOnScreen(points, v2Tap, v2ViewSize.X / v2ViewSize.Y);
+    }
+
+    /** KAR-604: a tap aims at a participant this far above its position (metres) - its chest. */
+    private const float TapAimHeight = 1.2f;
 
 
     private void _releaseLockOn()
@@ -1254,6 +1301,12 @@ public class WalkController : AController, IInputPart
                     _isLockOnTriggered = true;
                     ev.IsHandled = true;
                 }
+                else if (ev.Code == DodgeAction)
+                {
+                    // KAR-604: the dodge button - nothing to hold, the press dodges.
+                    _isDodgeTriggered = true;
+                    ev.IsHandled = true;
+                }
                 break;
             case Event.INPUT_ACTION_RELEASED:
                 if (ev.Code == AttackAction)
@@ -1264,6 +1317,10 @@ public class WalkController : AController, IInputPart
                 else if (ev.Code == BlockAction)
                 {
                     _isBlockButtonHeld = false;
+                    ev.IsHandled = true;
+                }
+                else if (ev.Code == DodgeAction)
+                {
                     ev.IsHandled = true;
                 }
                 break;
@@ -1306,6 +1363,7 @@ public class WalkController : AController, IInputPart
         _isBlockButtonHeld = false;
         nogame.modules.fight.PlayerGuard.Clear();
         _releaseLockOn();
+        _isTouchLockOn = false;
 
         _engine.Camera.RemoveOnChange(_onCameraEntityChanged);
     }
@@ -1327,6 +1385,8 @@ public class WalkController : AController, IInputPart
         _isBlockButtonHeld = false;
         nogame.modules.fight.PlayerGuard.Clear();
         _releaseLockOn();
+        nogame.modules.fight.PlayerLockOn.TakeTap(out _);   // a tap from before this walk picks nothing
+        _isTouchLockOn = nogame.modules.fight.CombatTouch.IsTouch();
 
         _eCamera = _engine.Camera.Value;
         _engine.Camera.AddNowOnChange(_onCameraEntityChanged);

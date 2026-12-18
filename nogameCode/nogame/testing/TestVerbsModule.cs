@@ -78,6 +78,13 @@ public class TestVerbsModule : AModule
         _on(Punch, _onPunch);
         _on(Dodge, _onDodge);
         _on(Block, _onBlock);
+        _on(Touch, code =>
+        {
+            if (code != "on") { _fail($"{Touch}: code must be on, not '{code}'"); return; }
+            engine.GlobalSettings.Set("debug.option.forceTouchInterface", "true");
+            _push(TouchIs, "on");
+        });
+        _on(TouchButton, _onTouchButton);
         _on(LockOn, code =>
         {
             if (code == "state")
@@ -2181,6 +2188,44 @@ public class TestVerbsModule : AModule
             sm.Unsubscribe(nogame.characters.citizen.ConfrontEvents.WindUp, onWindUp);
             _fail($"{Block}: no strike wound up within {DodgeWaitSeconds} s");
         });
+    }
+
+
+    /*
+     * KAR-604: press or release an on-screen button as a finger does - through the button's own
+     * click factory, so the event is the one the button makes.
+     */
+    private void _onTouchButton(string code)
+    {
+        int colon = code?.LastIndexOf(':') ?? -1;
+        string tag = colon > 0 ? code[..colon] : "";
+        string how = colon > 0 ? code[(colon + 1)..] : "";
+        if (how != "down" && how != "up")
+        {
+            _fail($"{TouchButton}: code must be '<texture>:down' or ':up', not '{code}'");
+            return;
+        }
+        var button = _engine.GetEcsWorld().GetEntities()
+            .With<engine.behave.components.Clickable>()
+            .With<engine.joyce.components.EntityName>().AsEnumerable()
+            .FirstOrDefault(e => e.Get<engine.joyce.components.EntityName>().Name == tag);
+        if (!button.IsAlive)
+        {
+            _fail($"{TouchButton}: no on-screen button '{tag}' (touch on? {nogame.modules.fight.CombatTouch.IsTouch()})");
+            return;
+        }
+        var factory = button.Get<engine.behave.components.Clickable>().ClickEventFactory;
+        var finger = new engine.news.Event(how == "down"
+            ? engine.news.Event.INPUT_FINGER_PRESSED : engine.news.Event.INPUT_FINGER_RELEASED, "");
+        var cev = factory?.Invoke(button, finger, Vector2.Zero);
+        if (cev == null)
+        {
+            _fail($"{TouchButton}: the button '{tag}' makes no event");
+            return;
+        }
+        if (how == "down") nogame.modules.fight.PlayerStaminaModule.RefillForTests();   // KAR-592
+        I.Get<engine.news.EventQueue>().Push(cev);
+        _push(TouchButtonIs, $"{cev.Type}:{cev.Code}");
     }
 
 
