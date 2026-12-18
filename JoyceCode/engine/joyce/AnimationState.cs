@@ -1,3 +1,5 @@
+using System;
+
 
 
 namespace engine.joyce;
@@ -8,6 +10,12 @@ public class AnimationState
     public ushort ModelAnimationFrame;
 
     public const ushort IsOneShot = 1;
+
+    /**
+     * KAR-600: the clip does not advance by itself; whoever set it drives the frame (Hold).
+     * An NPC's strike winds up by scrubbing the punch clip's draw-back this way.
+     */
+    public const ushort IsHeld = 2;
     public ushort Flags;
 
     /**
@@ -57,10 +65,69 @@ public class AnimationState
             validatedFrame = (ushort)(ma.NFrames - 1);
         }
 
-        Flags = (ushort)(((uint)Flags & ~(uint)AnimationState.IsOneShot) | (isOneShot?(uint)AnimationState.IsOneShot:0));
+        // A newly selected clip plays: it is never held (KAR-600) until Hold says so.
+        Flags = (ushort)(((uint)Flags & ~(uint)(AnimationState.IsOneShot | AnimationState.IsHeld)) | (isOneShot?(uint)AnimationState.IsOneShot:0));
         ModelAnimation = ma;
         ModelAnimationFrame = validatedFrame;
         return true;
+    }
+
+
+    /**
+     * KAR-600: show <paramref name="frame"/> of the current clip and keep it there: the
+     * AnimationSystem stops advancing it until SetAnimation selects a clip again. Call it every
+     * frame to scrub a clip at a pace of your own. Does nothing without a clip.
+     */
+    public void Hold(ushort frame)
+    {
+        if (null == ModelAnimation) return;
+        uint nFrames = ModelAnimation.NFrames;
+        ModelAnimationFrame = nFrames > 0 && frame >= nFrames ? (ushort)(nFrames - 1) : frame;
+        Flags = (ushort)(Flags | IsHeld);
+    }
+
+
+    public bool IsHeldNow => (Flags & IsHeld) != 0;
+
+
+    /**
+     * One logical frame of playback, <paramref name="advance"/> frames at 60 per second: a looping
+     * clip wraps, a one-shot stops at its last frame, a held clip stays where Hold put it.
+     * The AnimationSystem's whole rule, here so it is testable without the engine.
+     */
+    public void Advance(ushort advance)
+    {
+        if (null == ModelAnimation) return;
+        ushort nframes = (ushort)ModelAnimation.NFrames;
+        if (0 == nframes) return;
+
+        ushort frameno = ModelAnimationFrame;
+        /*
+         * If the animation changed while the system held a reference, the frame counter
+         * might be out of sync: wrap it to be valid for the current clip.
+         */
+        if (frameno >= nframes)
+        {
+            frameno = (ushort)(frameno % nframes);
+            ModelAnimationFrame = frameno;
+        }
+
+        if ((Flags & IsHeld) != 0) return;
+
+        if ((Flags & IsOneShot) == 0)
+        {
+            frameno += advance;
+            while (frameno >= nframes)
+            {
+                frameno -= nframes;
+            }
+
+            ModelAnimationFrame = frameno;
+        }
+        else
+        {
+            ModelAnimationFrame = UInt16.Min((ushort)(nframes - 1), (ushort)(frameno + advance));
+        }
     }
 
 

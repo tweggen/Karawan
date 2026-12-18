@@ -10,7 +10,9 @@ public static class ConfrontEvents
 {
     /** Code: the attacker's npc id. */
     public const string Started = "tale.confront.started";
-    /** Code: the attacker's npc id, as it strikes (B-b). */
+    /** Code: the attacker's npc id, as it starts to wind up a strike: the tell (KAR-600, combat C1). */
+    public const string WindUp = "tale.confront.windup";
+    /** Code: the attacker's npc id, as its arm comes forward (B-b; since KAR-600 after the wind-up). */
     public const string Strike = "tale.confront.strike";
     /** Code: "&lt;npc id&gt;:&lt;punch no&gt;" - a punch of the player's that landed on the attacker (B-c). */
     public const string Hit = "tale.confront.hit";

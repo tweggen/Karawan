@@ -39,42 +39,8 @@ public class AnimationSystem : DefaultEcs.System.AEntitySetSystem<float>
             ref GPUAnimationState cGpuAnimationState = ref entity.Get<GPUAnimationState>();
             ref var animationState = ref cGpuAnimationState.AnimationState;
             if (null == animationState) continue;
-            ref var modelAnimation = ref animationState.ModelAnimation;
-            if (null == modelAnimation) continue;
-
-            ushort frameno = animationState.ModelAnimationFrame;
-            ushort nframes = (ushort) modelAnimation.NFrames;
-
-            // Safety check: If animation changed while we held the reference, frame counter
-            // might be out of sync. Wrap it to ensure it's valid for the current animation.
-            if (0 == nframes) continue;
-            if (frameno >= nframes)
-            {
-                frameno = (ushort)(frameno % nframes);
-                animationState.ModelAnimationFrame = frameno;
-            }
-
-            if ((animationState.Flags & AnimationState.IsOneShot) == 0)
-            {
-                frameno += advanceNow;
-                while (frameno >= nframes)
-                {
-                    frameno -= nframes;
-                }
-
-                animationState.ModelAnimationFrame = frameno;
-            }
-            else
-            {
-                ushort newframeno = (ushort)(frameno + advanceNow);
-                newframeno = UInt16.Min((ushort)(nframes - 1), newframeno);
-
-                if (newframeno != frameno)
-                {
-                    animationState.ModelAnimationFrame = newframeno;
-                }
-            }
-
+            // KAR-600: the rule (loop, one-shot, held) is AnimationState.Advance's.
+            animationState.Advance(advanceNow);
         }
 
     }
