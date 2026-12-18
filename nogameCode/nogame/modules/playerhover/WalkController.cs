@@ -530,7 +530,7 @@ public class WalkController : AController, IInputPart
             newAnimState = walkAnimState;
         }
 
-        // KAR-602: the guard pose (a stopgap: the left punch held at its cocked fist).
+        // KAR-602: the guard pose (a stopgap: the right punch held at its opening guard, KAR-608).
         if (isBlocking)
         {
             newAnimState = CharacterAnimState.Blocking;
@@ -668,7 +668,8 @@ public class WalkController : AController, IInputPart
                                        ?? CharacterModelDescription.JumpAnimName;
                         break;
                     case CharacterAnimState.Blocking:
-                        strAnimation = CharacterModelDescription.PunchLeftAnim;
+                        // KAR-608: the right punch's opening guard (BlockGuard.GuardFrame).
+                        strAnimation = CharacterModelDescription.PunchRightAnim;
                         forceFrameZero = nogame.modules.fight.BlockGuard.GuardFrame;
                         break;
                     case CharacterAnimState.PunchingLeft:

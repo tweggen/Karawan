@@ -19,11 +19,13 @@ namespace nogame.modules.fight;
 public sealed class BlockGuard
 {
     /**
-     * The stopgap guard pose (plan §2.3): the player's Punch_LeftHand held at this frame - the end of
-     * its draw-back, where the arm turns to come forward (as frame 15 is the right punch's cocked
-     * fist, KAR-600). Picked from the clip's motion, not yet by looking at it in the game.
+     * The stopgap guard pose (plan §2.3, KAR-608): the player's Punch_RightHand held at this frame.
+     * Chosen by looking at rendered frames (tools/render-clip-sheet.py): the right punch opens with
+     * a boxing guard, both fists up before the chin, steady over frames 0-12; 5 is its middle.
+     * Punch_LeftHand's opening (KAR-602 used its frame 14) is lopsided - one fist at the chin, the
+     * other hand open by the chest.
      */
-    public const ushort GuardFrame = 14;
+    public const ushort GuardFrame = 5;
 
     /** What a resumed block counts as: just past the parry window. */
     public const float ResumedFor = engine.tale.ConfrontationRules.ParryWindowSeconds + 0.05f;
