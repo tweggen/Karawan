@@ -377,10 +377,12 @@ public class Module : AModule, IInputPart
     private void _computeAABB()
     {
         DisplayMapParams dmp;
+        Modes mode;
 
         lock (_lo)
         {
             dmp = _visibleMapParams;
+            mode = _mode;
         }
 
         float scale = _scaleF(dmp);
@@ -404,6 +406,21 @@ public class Module : AModule, IInputPart
                 (dmp.Position.Y - 0.5f) * (MetaGen.MaxSize.Y)
             );
 
+            /*
+             * KAR-567 (owner, 2026-12-18): the minimap shows the player's surroundings, so in mini
+             * mode its detail is requested around the player - snapped to the fragment grid, so the
+             * range changes once per fragment, not every frame. It used to stay around the fullscreen
+             * map's centre (the world origin, where the start city lies): those fragments were never
+             * released, kept spawning traffic and NPCs, and the start city never depopulated.
+             */
+            if (mode == Modes.MapMini && _tryGetPlayerPosition(out var v3Player))
+            {
+                vCamPos = new Vector3(
+                    (MathF.Floor(v3Player.X / MetaGen.FragmentSize) + 0.5f) * MetaGen.FragmentSize,
+                    0f,
+                    (MathF.Floor(v3Player.Z / MetaGen.FragmentSize) + 0.5f) * MetaGen.FragmentSize);
+            }
+
             aabb.AA = new Vector3(vCamPos.X - halfX, -10000f, vCamPos.Z - halfY);
             aabb.BB = new Vector3(vCamPos.X + halfX, +10000f, vCamPos.Z + halfY);
         }
@@ -416,6 +433,20 @@ public class Module : AModule, IInputPart
                 _notifyAABB();
             }
         }
+    }
+
+
+    private bool _tryGetPlayerPosition(out Vector3 v3Player)
+    {
+        v3Player = default;
+        if (!_engine.Player.TryGet(out var ePlayer) || !ePlayer.Has<engine.physics.components.Body>()) return false;
+        lock (_engine.Simulation)
+        {
+            ref var prefPlayer = ref ePlayer.Get<engine.physics.components.Body>().Reference;
+            if (!prefPlayer.Exists) return false;
+            v3Player = prefPlayer.Pose.Position;
+        }
+        return true;
     }
 
 

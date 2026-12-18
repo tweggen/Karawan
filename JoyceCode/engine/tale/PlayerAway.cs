@@ -4,7 +4,7 @@ namespace engine.tale;
 
 
 /// <summary>
-/// TALE S6-a (KAR-566; docs/tale/plans/proposed/TALE-S6-CROSS-CLUSTER.md §3.1, §3.2; owner D1, D2,
+/// TALE S6-a (KAR-566; docs/tale/plans/done/TALE-S6-CROSS-CLUSTER.md §3.1, §3.2; owner D1, D2,
 /// D6, 2026-12-13): while the player is away from a city, its NPCs' opinion of the player fades
 /// toward the first-contact value. Good and bad alike; no entry is removed, so an NPC that once knew
 /// the player still knows the player. Applied once, when the player returns.

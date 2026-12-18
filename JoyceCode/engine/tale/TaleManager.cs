@@ -457,6 +457,21 @@ public class TaleManager
         _liveSocial[clusterIndex] = live;
         RefreshGroupAggregates(clusterIndex);
 
+        /*
+         * KAR-567 (S6-b): a city the player is away from decays when it comes back to life, before
+         * its society resumes. A city repopulates when its fragments come in reach - often before
+         * the player is inside its box, where the return is noticed (once a real second). Its first
+         * gossip tick then told the NPCs' closest ties the old opinion, fresh, and the hearsay kept
+         * the city Recognised after the decay (measured in tale-two-cities). The stamp restarts now,
+         * so a later return decays only what remains: the factors compose, 0.5^(a/h) · 0.5^(b/h).
+         */
+        if (gameNow is { } populatedAt && GetPlayerLeftAt(clusterIndex) is { } leftAt
+            && populatedAt - leftAt >= PlayerAway.AwayMin)
+        {
+            SetPlayerLeftAt(clusterIndex, populatedAt);
+            DecayPlayerTrust(clusterIndex, populatedAt - leftAt, populatedAt);
+        }
+
         _populatedClusters[clusterIndex] = 0;
 
         // S0 W9: what the player meets in this cluster.
@@ -1052,6 +1067,45 @@ public class TaleManager
 
 
     /// <summary>
+    /// TALE S6-b (KAR-567, test.tale.know with a count): declared test state - a new authored group of
+    /// the given members, moved out of their old groups. Group membership is otherwise decided at
+    /// runtime (rule c024cefd). Returns the group id, or -1.
+    /// </summary>
+    public int DeclareGroup(int clusterIndex, IReadOnlyList<int> members, string type)
+    {
+        if (members == null || members.Count == 0) return -1;
+        int id;
+        lock (_loSocial)
+        {
+            id = _declareGroup_nl(GetOrCreateSocialState(clusterIndex), clusterIndex, members, type);
+            Trace(_dc, $"S6-b: declared group {id} [{string.Join(",", members)}]");
+        }
+        RefreshGroupAggregates(clusterIndex);
+        return id;
+    }
+
+
+    private int _declareGroup_nl(ClusterSocialState social, int clusterIndex, IReadOnlyList<int> members, string type)
+    {
+        int id = social.NextGroupId++;
+        var group = new RuntimeGroup
+        {
+            GroupId = id, Type = type, Authored = true, MemberIds = new List<int>(),
+            Name = GroupNameProvider?.Invoke(clusterIndex, id, type) ?? $"group {id}"
+        };
+        social.Groups[id] = group;
+        foreach (int npcId in members)
+        {
+            if (!_schedules.TryGetValue(npcId, out var npc)) continue;
+            if (npc.GroupId >= 0 && social.Groups.TryGetValue(npc.GroupId, out var old)) old.MemberIds.Remove(npcId);
+            npc.GroupId = id;
+            group.MemberIds.Add(npcId);
+        }
+        return id;
+    }
+
+
+    /// <summary>
     /// TALE S5-e1b (KAR-563, test.tale.war): declared test state - two new authored groups of the given
     /// members (moved out of their old groups), at war (tension 1.0). Group membership is otherwise
     /// decided at runtime (rule c024cefd). Returns the two group ids, or (-1, -1).
@@ -1064,26 +1118,8 @@ public class TaleManager
         lock (_loSocial)
         {
             var social = GetOrCreateSocialState(clusterIndex);
-            int Make(IReadOnlyList<int> members)
-            {
-                int id = social.NextGroupId++;
-                var group = new RuntimeGroup
-                {
-                    GroupId = id, Type = type, Authored = true, MemberIds = new List<int>(),
-                    Name = GroupNameProvider?.Invoke(clusterIndex, id, type) ?? $"group {id}"
-                };
-                social.Groups[id] = group;
-                foreach (int npcId in members)
-                {
-                    if (!_schedules.TryGetValue(npcId, out var npc)) continue;
-                    if (npc.GroupId >= 0 && social.Groups.TryGetValue(npc.GroupId, out var old)) old.MemberIds.Remove(npcId);
-                    npc.GroupId = id;
-                    group.MemberIds.Add(npcId);
-                }
-                return id;
-            }
-            a = Make(membersA);
-            b = Make(membersB);
+            a = _declareGroup_nl(social, clusterIndex, membersA, type);
+            b = _declareGroup_nl(social, clusterIndex, membersB, type);
             social.Relations.Grow(a, b, 1f, 0f, gameNow);
             Trace(_dc, $"S5-e: declared war between group {a} [{string.Join(",", membersA)}] and {b} [{string.Join(",", membersB)}]");
         }
@@ -1438,7 +1474,7 @@ public class TaleManager
 
 
     /*
-     * TALE S6-a (KAR-566; docs/tale/plans/proposed/TALE-S6-CROSS-CLUSTER.md §3.1, §3.2): the away
+     * TALE S6-a (KAR-566; docs/tale/plans/done/TALE-S6-CROSS-CLUSTER.md §3.1, §3.2): the away
      * stamps live in each city's ClusterSocialState, which is saved; the leave and return rules
      * are PlayerAwayTracker's.
      */
@@ -1454,6 +1490,39 @@ public class TaleManager
 
 
     /// <summary>Stamp (or with null clear) the time the player left this city.</summary>
+    /// <summary>
+    /// TALE S6-b (KAR-567, test.tale.away): declared test state - everything the city's NPCs heard of
+    /// the player is <paramref name="by"/> older, in memory and in the city's snapshots (a depopulated
+    /// city keeps its regenerated NPCs' hearsay only there). Moving the away stamp alone leaves the
+    /// hearsay fresh, a city no real absence produces: hearsay halves every 3 game days on the clock.
+    /// Returns how many NPCs' hearsay aged.
+    /// </summary>
+    public int AgePlayerHearsay(int clusterIndex, TimeSpan by)
+    {
+        int n = 0;
+        lock (_loSocial)
+        {
+            foreach (var npc in _schedules.Values)
+            {
+                if (npc.ClusterIndex != clusterIndex || npc.Hearsay == null) continue;
+                npc.Hearsay = npc.Hearsay.Aged(by);
+                n++;
+            }
+            if (_socialStates.TryGetValue(clusterIndex, out var social))
+            {
+                foreach (var (id, snap) in social.Snapshots)
+                {
+                    if (snap.Hearsay == null) continue;
+                    snap.Hearsay = snap.Hearsay.Aged(by);
+                    if (!_schedules.TryGetValue(id, out var live) || live.ClusterIndex != clusterIndex) n++;
+                }
+            }
+        }
+        Interlocked.Increment(ref _playerTrustVersion);   // the standing readings measure again
+        return n;
+    }
+
+
     public void SetPlayerLeftAt(int clusterIndex, DateTime? at)
     {
         if (clusterIndex < 0) return;

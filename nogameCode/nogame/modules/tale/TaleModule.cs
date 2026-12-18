@@ -729,7 +729,7 @@ public class TaleModule : AModule
 
 
     /*
-     * TALE S6-a (KAR-566; docs/tale/plans/proposed/TALE-S6-CROSS-CLUSTER.md §3.1): the one reading of
+     * TALE S6-a (KAR-566; docs/tale/plans/done/TALE-S6-CROSS-CLUSTER.md §3.1): the one reading of
      * the player's city, once a real second. PlayerClusterIndex is -1 between cities; standing and
      * surfacing keep the last city (_standingClusterIndex). The reading drives the leave and return
      * rules (PlayerAwayTracker): leaving stamps the city, coming back after a while decays what its

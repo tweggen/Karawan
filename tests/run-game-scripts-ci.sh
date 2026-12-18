@@ -90,6 +90,9 @@ lane_b() {
     run tale-sides-fight       tests/game/tale-sides-fight.json
     # KAR-587: five punches put a fighter down; it gets up and resumes its routine.
     run tale-fight-down        tests/game/tale-fight-down.json
+    # KAR-567 (S6-b): standing is per city; a city the player left 14 days ago thinks less of them.
+    # Two cities generate, and the first must depopulate (its fragments go, then 60 s): own timeout.
+    SCRIPT_TIMEOUT=420 run tale-two-cities tests/game/tale-two-cities.json
     # KAR-591: rest at a polytope, lose a fight, wake there; the rest point survives a load.
     local rwr=$(mktemp -d)
     run rest-respawn           tests/game/rest-respawn.json "$rwr"
