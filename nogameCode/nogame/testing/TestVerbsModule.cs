@@ -78,6 +78,7 @@ public class TestVerbsModule : AModule
         _on(Punch, _onPunch);
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
+        _on(ToggleMap, _ => _onToggleMap());
         _on(InFrontOfCar, _ => _inFrontOfCar(0, 0));
         _on(SetCash, _onSetCash);
         _on(Feet, _ => _onFeet());
@@ -1784,6 +1785,14 @@ public class TestVerbsModule : AModule
 
     /** A car this fast or faster is put in front of: it is above CarHitsWalker.MinSpeed on arrival. */
     private const float CarHitsWalkerMinSpeedForTest = 2f * nogame.modules.playerhover.CarHitsWalker.MinSpeed;
+
+
+    /** KAR-598: the &lt;map&gt; key's event; Scene._toggleMap pushes the same. */
+    private void _onToggleMap()
+    {
+        _push("nogame.modules.map.toggleMap", null);
+        _push(MapToggled, "");
+    }
 
 
     private void _onTraffic(string code)

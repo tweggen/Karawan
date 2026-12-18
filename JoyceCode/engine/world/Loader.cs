@@ -222,6 +222,8 @@ namespace engine.world
          * - if a fragment is required by the current set of visible items, we keep it.
          * - if a fragment is younger than KeepFragmentMinTime seconds, we keep it.
          * - if a fragment has been loaded in just this iteration, we keep it.
+         * A fragment kept but no longer populated in 3D - KeepFragmentMinTime without a 3D
+         * request (FragmentPopulation) - loses its characters as if it was purged (KAR-598).
          */
         private void _purgeFragments()
         {
@@ -237,9 +239,11 @@ namespace engine.world
             DateTime now = DateTime.Now;
             
             /*
-             * Now create a list of fragments that may be deleted.
+             * Now create a list of fragments that may be deleted, and of fragments that stay
+             * loaded but are no longer populated in 3D (KAR-598).
              */
             var eraseList = new List<uint>();
+            var depopulateList = new List<Fragment>();
             lock (_lo)
             {
                 /*
@@ -252,56 +256,51 @@ namespace engine.world
                     var frag = kvp.Value;
 
                     /*
-                     * Is there a visibility request for this fragment?
+                     * Is there a visibility request for this fragment? Do not delete any
+                     * fragment too soon.
                      */
-                    if (_setVisib.TryGetValue(frag.Visibility, out var visib))
+                    bool isRequested = _setVisib.TryGetValue(frag.Visibility, out var visib);
+                    bool isYoung = (now - frag.LoadedAt).TotalSeconds < KeepFragmentMinTime;
+
+                    if (!isRequested && !isYoung && frag.LastIteration < _lastLoadedIteration)
                     {
-                        /*
-                         * We are supposed to be visible in some way.
-                         */
-
-                        /*
-                         * Remember the aabb inside of which we want to keep all
-                         * [character]entites.
-                         */
-                        if (0 != (frag.Visibility.How & FragmentVisibility.Visible3dAny))
-                        {
-                            aabb.Add(frag.AABB);
-                        }
-
-                        if (false)
-                        {
-                            /*
-                             * If visibility has been requested, do not remove it.
-                             */
-                            if ((frag.Visibility.How & FragmentVisibility.VisibleAny) == 0)
-                            {
-                                Error("visibility set without visibility request.");
-                            }
-                        }
-                    }
-                    else
-                    {
-                        /*
-                         * We are not required to be visible any more.
-                         */
-
-                        /*
-                         * Do not delete any fragment to soon.
-                         */
-                        if ((now - frag.LoadedAt).TotalSeconds < KeepFragmentMinTime)
-                        {
-                            continue;
-                        }
-
                         /*
                          * Well, not required, not loaded to soon, so purge it.
                          */
-                        if (frag.LastIteration < _lastLoadedIteration)
-                        {
-                            if (_traceLoad) Trace(_dc,$"Purging fragment {frag.Visibility}");
-                            eraseList.Add(kvp.Key);
-                        }
+                        if (_traceLoad) Trace(_dc,$"Purging fragment {frag.Visibility}");
+                        eraseList.Add(kvp.Key);
+                        continue;
+                    }
+
+                    /*
+                     * KAR-598: what the fragment counts as populated for is what it is requested
+                     * as now, not everything it was ever loaded as - the map requests 2D detail
+                     * over fragments the player has left. One that stops being populated in 3D
+                     * loses its characters as if it was purged, though it stays loaded.
+                     */
+                    byte requestedHow = isRequested ? visib.How : (byte)0;
+                    if (0 != (requestedHow & FragmentVisibility.Visible3dAny))
+                    {
+                        frag.LastRequested3dAt = now;
+                    }
+                    byte populatedHow = FragmentPopulation.PopulatedHow(
+                        frag.Visibility.How, requestedHow, _requested3dRecently(frag, now));
+                    if (FragmentPopulation.Lost3d(frag.PopulatedHow, populatedHow))
+                    {
+                        if (_traceLoad) Trace(_dc,$"Fragment {frag.Visibility} no longer populated in 3D.");
+                        depopulateList.Add(frag);
+                    }
+                    frag.PopulatedHow = populatedHow;
+
+                    /*
+                     * Remember the aabb inside of which we want to keep all
+                     * [character]entites: every fragment that stays loaded in 3D. Not only the
+                     * populated ones - the wiper would take the characters its fragment operators
+                     * made (cubes, trams), which no operator makes again.
+                     */
+                    if (0 != (frag.Visibility.How & FragmentVisibility.Visible3dAny))
+                    {
+                        aabb.Add(frag.AABB);
                     }
                 }
             }
@@ -325,26 +324,55 @@ namespace engine.world
                  */
                 _releaseFragmentList(eraseList);
             }
+
+            /*
+             * A fragment no longer populated in 3D loses the characters spawned for it, and the
+             * spawn operators forget it as they forget an unloaded one: TALE dematerialises its
+             * NPCs and stops counting it as resident, so its city can depopulate. Requested in 3D
+             * again, it is polled and populated anew.
+             */
+            foreach (var frag in depopulateList)
+            {
+                I.Get<engine.behave.SpawnController>().DepopulateFragment(frag.IdxFragment, frag.NumericalId);
+            }
         }
 
 
         /**
-         * Return a list of fragments that currently might be populated by characters.
+         * KAR-598: the grace period of a fragment's 3D population - as long as the loader keeps
+         * a fragment at least, so a gap in the 3D request (the viewer handing over from the
+         * walker to the ship) does not depopulate the player's own surroundings.
+         */
+        private bool _requested3dRecently(Fragment frag, DateTime now)
+            => (now - frag.LastRequested3dAt).TotalSeconds < KeepFragmentMinTime;
+
+
+        /**
+         * Return a list of fragments that currently might be populated by characters: loaded as
+         * <paramref name="visibKind"/> and requested so now (FragmentPopulation, KAR-598).
          */
         public ImmutableList<Index3> GetPopulatedFragments(byte visibKind)
         {
             List<Index3> listPopulatedFragments = new();
             lock (_lo)
             {
+                DateTime now = DateTime.Now;
                 foreach (var kvp in _mapFrags)
                 {
-                    ref var visib = ref kvp.Value.Visibility;
-                    if (0 == (visib.How & visibKind))
+                    /*
+                     * KAR-598: requested as that kind now, not merely loaded as it once.
+                     */
+                    var frag = kvp.Value;
+                    byte requestedHow = _setVisib.TryGetValue(frag.Visibility, out var visib) ? visib.How : (byte)0;
+                    bool recently3d = 0 != (requestedHow & FragmentVisibility.Visible3dAny)
+                                      || _requested3dRecently(frag, now);
+                    byte populatedHow = FragmentPopulation.PopulatedHow(
+                        frag.Visibility.How, requestedHow, recently3d);
+                    if (0 == (populatedHow & visibKind))
                     {
                         continue;
                     }
-                    Index3 idxFragment = kvp.Value.Visibility.Pos();
-                    listPopulatedFragments.Add(idxFragment);
+                    listPopulatedFragments.Add(frag.Visibility.Pos());
                 }
             }
 

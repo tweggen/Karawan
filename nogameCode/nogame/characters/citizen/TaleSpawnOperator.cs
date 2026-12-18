@@ -381,6 +381,7 @@ public class TaleSpawnOperator : ISpawnOperator
     {
         bool canReadEntities = DefaultEcs.Entity.OkThread == null
                                || DefaultEcs.Entity.OkThread == System.Threading.Thread.CurrentThread;
+        List<DefaultEcs.Entity> doomed = new();
         lock (_lo)
         {
             foreach (var (npcId, entity) in _ownership.RemoveOwnedBy(idxFragment))
@@ -391,12 +392,24 @@ public class TaleSpawnOperator : ISpawnOperator
                     && entity.Has<engine.joyce.components.Transform3ToWorld>())
                 {
                     worldPos = entity.Get<engine.joyce.components.Transform3ToWorld>().Matrix.Translation;
+                    doomed.Add(entity);
                 }
                 Trace(_dc, $"Fragment {idxFragment} purged; dematerialising NPC {npcId} at {worldPos}.");
                 _taleManager.OnNpcDematerialized(npcId, worldPos);
             }
 
             _mapFragmentStatus.Remove(idxFragment);
+        }
+
+        /*
+         * KAR-598: the entity goes with its record. An unloaded fragment dooms it anyway (it owns
+         * it, and dooming twice is a no-op); a fragment that stays loaded but is no longer
+         * populated in 3D does not, and a live entity of a dematerialised NPC would stand beside
+         * the one materialised for it on the way back.
+         */
+        if (doomed.Count > 0)
+        {
+            _engine.AddDoomedEntities(doomed);
         }
 
         _taleManager.Residency.FragmentPurged(idxFragment, DateTime.UtcNow);
