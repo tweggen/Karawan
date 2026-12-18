@@ -469,6 +469,10 @@ this plan decides or changes is repeated here.
 
 ### 9.4 Stage C, readable combat
 
+> **Planned (2026-12-18)** in [TALE-FIGHT-STAGE-C.md](TALE-FIGHT-STAGE-C.md): wind-up, dodge,
+> block and parry, lock-on and touch, all with stopgap animations from clips that exist; real clips
+> come after an owner decision.
+
 Readable combat means:
 - the NPC's strike gets a visible wind-up of 0.4-0.6 s instead of 0.1 s;
 - a dodge with invulnerability;
