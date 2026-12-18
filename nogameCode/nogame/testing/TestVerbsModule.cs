@@ -99,7 +99,7 @@ public class TestVerbsModule : AModule
         _on(Side, _onSide);
         _on(Leak, _onLeak);
         _on(Away, _onAway);
-        _on(Cluster, _ => _onCluster());
+        _on(Cluster, _onCluster);
         _on(Trust, _onTrust);
         Subscribe(MainPlayModule.EventTypeIsPersonActivated, _ => _settle("walk"));
         Subscribe(MainPlayModule.EventTypeIsHoverActivated, _ => _settle("drive"));
@@ -164,13 +164,48 @@ public class TestVerbsModule : AModule
 
     private void _onTeleport(string code)
     {
-        var v = ParseVector(code) ?? _nearNpc(code);
+        var v = ParseVector(code) ?? (code?.Trim() == NextCitySelector ? _nextCity() : _nearNpc(code));
         if (v == null)
         {
             _fail($"{Teleport}: '{code}' is neither x,y,z nor a selector of a known NPC");
             return;
         }
-        if (!_putPlayerAt(v.Value, out var reason)) _fail($"{Teleport}: {reason}");
+        int cluster = I.Get<engine.world.ClusterList>().GetClusterAt(v.Value)?.Index ?? -1;
+        Trace(_dcVerbs, $"{Teleport} {code}: to {v.Value}, cluster {cluster}");
+        if (!_putPlayerAt(v.Value, out var reason))
+        {
+            _fail($"{Teleport}: {reason}");
+            return;
+        }
+        _arrivedAt(v.Value, cluster, 0f);
+    }
+
+
+    /** KAR-567: report the teleport once the player is there (the beam is a queued action). */
+    private void _arrivedAt(Vector3 target, int cluster, float waited)
+    {
+        var now = _playerPosition();
+        bool there = now is { } p && Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(target.X, target.Z)) <= TeleportArrivedMetres;
+        if (!there)
+        {
+            if (waited >= TeleportWaitSeconds)
+            {
+                _fail($"{Teleport}: the player is at {now}, not at {target}, after {waited:F0} s");
+                return;
+            }
+            _after(0.25f, () => _arrivedAt(target, cluster, waited + 0.25f));
+            return;
+        }
+        Trace(_dcVerbs, $"{Teleport}: there after {waited:F2} s, cluster {cluster}");
+        _push(Teleported, cluster.ToString());
+    }
+
+
+    /** Where the player's entity is now (the ship's body or the walker's transform). */
+    private Vector3? _playerPosition()
+    {
+        if (!_engine.Player.TryGet(out var ePlayer) || !ePlayer.IsAlive || !ePlayer.Has<Transform3ToWorld>()) return null;
+        return ePlayer.Get<Transform3ToWorld>().Matrix.Translation;
     }
 
 
@@ -190,6 +225,21 @@ public class TestVerbsModule : AModule
         var at = tm.GetWorldPosition(id, TaleNarrationBindings.GameNow());
         var city = I.Get<engine.world.ClusterList>().GetCluster(npc.ClusterIndex);
         return TowardCentre(at, city?.Pos ?? at, 40f);
+    }
+
+
+    /** KAR-567 (S6-b): above the centre of the nearest city other than the player's. */
+    private Vector3? _nextCity()
+    {
+        var clusters = I.Get<engine.world.ClusterList>();
+        Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+        int current = clusters.GetClusterAt(player)?.Index ?? -1;
+        var list = clusters.GetClusterList();
+        int next = NearestOtherCity(list.Select(c => (c.Index, c.Pos)), player, current);
+        var city = list.FirstOrDefault(c => c.Index == next);
+        if (city == null) return null;
+        Trace(_dcVerbs, $"{Teleport} {NextCitySelector}: from cluster {current} to {next} ({city.Name}) at {city.Pos}");
+        return new Vector3(city.Pos.X, city.Pos.Y + CityArrivalHeight, city.Pos.Z);
     }
 
 
@@ -1127,6 +1177,28 @@ public class TestVerbsModule : AModule
         {
             var gameNow = TaleNarrationBindings.GameNow();
             var group = tm.GetGroup(p.Npc.ClusterIndex, p.Npc.GroupId);
+            if (group == null || group.MemberIds.Count < 2)
+            {
+                /*
+                 * KAR-567 (S6-b): "on one group" - Connected needs two members who know the player.
+                 * Whether the NPC has a group differs between runs (rule c024cefd), so without one of
+                 * two it forms one with its nearest NPC: declared test state.
+                 */
+                var at0 = tm.GetWorldPosition(p.Id, gameNow);
+                var mate = tm.GetNpcsInCluster(p.Npc.ClusterIndex)
+                    .Where(n => n.NpcId != p.Id)
+                    .OrderBy(n => Vector3.DistanceSquared(tm.GetWorldPosition(n.NpcId, gameNow), at0))
+                    .ThenBy(n => n.NpcId)
+                    .FirstOrDefault();
+                if (mate == null)
+                {
+                    _fail($"{Know}: NPC {p.Id} has no group and no other NPC in cluster {p.Npc.ClusterIndex} to form one");
+                    return;
+                }
+                int gid = tm.DeclareGroup(p.Npc.ClusterIndex, new[] { p.Id, mate.NpcId }, "social");
+                Warning($"TestVerbsModule: {Know} - NPC {p.Id} and NPC {mate.NpcId} form group {gid} (test state).");
+                group = tm.GetGroup(p.Npc.ClusterIndex, gid);
+            }
             if (group != null)
             {
                 foreach (int id in group.MemberIds.OrderBy(id => id))
@@ -1205,6 +1277,9 @@ public class TestVerbsModule : AModule
         }
         var moved = at - TimeSpan.FromDays(days);
         tm.SetPlayerLeftAt(cluster, moved);
+        // KAR-567: what the city heard of the player before the leave is as old as the leave.
+        int aged = tm.AgePlayerHearsay(cluster, TimeSpan.FromDays(days));
+        Trace(_dcVerbs, $"{Away}: the hearsay of {aged} NPCs of cluster {cluster} is {days} game days older");
         double awayDays = (TaleNarrationBindings.GameNow() - moved).TotalDays;
         Trace(_dcVerbs, $"{Away}: cluster {cluster} left at {moved}, {awayDays:F1} game days ago");
         _push(AwayIs, FormattableString.Invariant($"{cluster} {awayDays:F1}"));
@@ -1212,14 +1287,57 @@ public class TestVerbsModule : AModule
 
 
     /** KAR-566 (S6-a): test.tale.cluster - the player's city and its measured standing level. */
-    private void _onCluster()
+    private void _onCluster(string code)
+    {
+        if (!TryParseCluster(code, out bool left, out bool? wantPopulated))
+        {
+            _fail($"{Cluster}: '{code}' is not \"[here|left] [populated|depopulated]\"");
+            return;
+        }
+        _clusterWhen(left, wantPopulated, 0f);
+    }
+
+
+    /** How many NPCs of the city have only heard of the player, firmly enough to count toward Recognised (S2). */
+    private static int _heardCount(TaleManager tm, int cluster)
+    {
+        var now = TaleNarrationBindings.GameNow();
+        var t = tm.StandingThresholds;
+        return tm.GetNpcsInCluster(cluster).Count(n => !PlayerTrust.Knows(n) && n.Hearsay is { } h
+            && h.WeightAt(now) >= t.RecognisedHeardWeight && Math.Abs(h.Regard) >= t.RecognisedHeardRegard);
+    }
+
+
+    /** KAR-567: report the city (here, or the one left last), once it is in the wanted state. */
+    private void _clusterWhen(bool left, bool? wantPopulated, float waited)
     {
         var tm = I.TryGet<TaleManager>();
-        Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
-        int cluster = I.Get<engine.world.ClusterList>().GetClusterAt(player)?.Index ?? -1;
-        StandingLevel? level = null;
-        if (tm != null && cluster >= 0 && tm.IsClusterPopulated(cluster))
-            level = tm.GetPlayerStanding(cluster, TaleNarrationBindings.GameNow()).Level;
+        int cluster;
+        if (left)
+        {
+            cluster = tm?.GetPlayerLeftCities().OrderByDescending(c => c.LeftAt).Select(c => c.ClusterIndex)
+                .DefaultIfEmpty(-1).First() ?? -1;
+        }
+        else
+        {
+            Vector3 player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? Vector3.Zero;
+            cluster = I.Get<engine.world.ClusterList>().GetClusterAt(player)?.Index ?? -1;
+        }
+        bool populated = tm != null && cluster >= 0 && tm.IsClusterPopulated(cluster);
+        int resident = tm != null && cluster >= 0 ? tm.Residency.ResidentCount(cluster) : 0;
+        if (wantPopulated is { } want && populated != want && waited < ClusterWaitSeconds)
+        {
+            // What keeps it populated (or not): its resident fragments - depopulate needs none for 60 s.
+            if ((int)waited % 10 == 0)
+                Trace(_dcVerbs, $"{Cluster} ({(left ? "left" : "here")}): cluster {cluster} populated {populated}, {resident} resident fragments, waiting {waited:F0} s");
+            _after(1f, () => _clusterWhen(left, wantPopulated, waited + 1f));
+            return;
+        }
+        var reading = populated ? tm.GetPlayerStanding(cluster, TaleNarrationBindings.GameNow()) : (StandingReading?)null;
+        StandingLevel? level = reading?.Level;
+        // What the level is read from: known (enter/stay, trust or hearsay), groups (enter/stay), favours, rivals.
+        Trace(_dcVerbs, $"{Cluster} ({(left ? "left" : "here")}): {ClusterCode(cluster, level)}, {resident} resident fragments, "
+            + $"after {waited:F0} s{(reading is { } r ? $", {r.Inputs}, {_heardCount(tm, cluster)} heard of the player" : "")}");
         _push(ClusterIs, ClusterCode(cluster, level));
     }
 

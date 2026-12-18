@@ -360,7 +360,8 @@ opportunity can be traced to TALE state.
 
 ## S6 — Beyond one cluster
 
-> Stage plan: [TALE-S6-CROSS-CLUSTER.md](TALE-S6-CROSS-CLUSTER.md) (KAR-445, review GREEN 2026-12-13).
+> Stage plan: [TALE-S6-CROSS-CLUSTER.md](../done/TALE-S6-CROSS-CLUSTER.md) (KAR-445, review GREEN 2026-12-13;
+> built: S6-a KAR-566, S6-b KAR-567, done 2026-12-18).
 > Surveyed there: per-city standing and groups that remember the player already hold by
 > construction; S6 adds the decay on return and the tests that prove all three.
 

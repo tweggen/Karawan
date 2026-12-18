@@ -480,7 +480,7 @@ the remembered levels are transient, so after a load only the enter conditions a
 and a conversation publishes its NPC's cluster when it starts, as `props.player.standing`
 (name) and `props.player.standing_rank` (0–3), only on a transition.
 
-**Away from a city** (S6-a, KAR-566; plan `../plans/proposed/TALE-S6-CROSS-CLUSTER.md`). A new
+**Away from a city** (S6-a, KAR-566, and S6-b, KAR-567; plan `../plans/done/TALE-S6-CROSS-CLUSTER.md`). A new
 city knows nothing of the player: trust, hearsay and favours live on its NPCs, and the bake writes
 trust only between one city's NPCs. While the player is away, what a city's NPCs think of the player
 fades, once, when the player comes back.
@@ -502,6 +502,12 @@ fades, once, when the player comes back.
   - The NPC's snapshot, the saved second copy, is rewritten.
   - No entry is removed, so a fully decayed city reads `anonymous` while its NPCs still know the
     player.
+- **A city decays when it comes back to life** (S6-b). A stamped city that repopulates at least
+  `AwayMin` after the stamp decays at the end of `PopulateClusterWith`, before its society resumes,
+  and its stamp restarts then. A city repopulates when its fragments come in reach, often before the
+  player is inside its box; its first gossip tick used to tell the NPCs' ties the old opinion, fresh,
+  and the hearsay kept the city Recognised after the decay. The factors compose
+  (`0.5^(a/7) · 0.5^(b/7)`), so the return decays only what remains.
 - Favours and facts do not fade (D3). The old city stays frozen (D4).
 - `ApplyPlayerTrust` **with** a time re-stamps the NPC's city if it carries a stamp: dealing with a
   city restarts its away clock.
@@ -510,11 +516,22 @@ fades, once, when the player comes back.
 - The TALE pane shows "Away from" (left cities, days away, the would-be factor, how many know the
   player) and the last return.
 - Verbs:
-  - `test.tale.away <days> [cluster]` (→ `test.tale.awayIs`) moves a stamp back;
-  - `test.tale.cluster` (→ `test.tale.clusterIs "<index> <level> true"` or `"<index> - false"`);
+  - `test.tale.away <days> [cluster]` (→ `test.tale.awayIs`) moves a stamp back, and (S6-b) ages
+    the city's hearsay of the player by as many days, in memory and in its snapshots
+    (`TaleManager.AgePlayerHearsay`): moved alone, the stamp left the hearsay fresh, a city no real
+    absence produces;
+  - `test.tale.cluster [here|left] [populated|depopulated]` (→ `test.tale.clusterIs "<index> <level>
+    true"` or `"<index> - false"`): `left` names the city left last; with a state it waits, polling
+    once a second for up to 180 s;
   - `test.tale.trust <selector>` (→ `test.tale.trustIs "<npc>:<trust|->"`);
-  - `test.tale.know <selector> <trust> [count]` (the group, then the city's nearest);
-  - `test.player.teleport <selector>` (40 m from the NPC toward its city's centre).
+  - `test.tale.know <selector> <trust> [count]` (the group, then the city's nearest; S6-b: with a
+    count of 2 or more, an NPC in no group of two first forms one with its nearest NPC,
+    `TaleManager.DeclareGroup`, declared state);
+  - `test.player.teleport <selector>` (40 m from the NPC toward its city's centre), or `city:next`
+    (20 m above the nearest other city's centre); it reports `test.player.teleported "<cluster>"`
+    once the player is there - the beam is a queued action and can land seconds later.
+- The game script `tale-two-cities` (S6-b) proves the stage in the headless game: Connected in A,
+  Anonymous in B, A depopulates, 14 days away, back near a known NPC at 0.25, A reads Anonymous.
 
 **Taxi fares** (S1-g, KAR-459). A finished taxi run adds `30 + metres/10` to
 `GameState.Cash` (`nogame.quests.Taxi.TaxiFare`), the money `tale.pay` spends; the distance

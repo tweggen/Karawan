@@ -1,0 +1,233 @@
+{
+  "name": "tale-two-cities",
+  "description": "KAR-567 (TALE S6-b, docs/tale/plans/done/TALE-S6-CROSS-CLUSTER.md §4): standing is per city - Connected in A, Anonymous in B; after 14 game days away A's NPCs still know the player but think less of them (0.55 -> 0.25), and A reads Anonymous again",
+  "globalTimeout": 600,
+  "steps": [
+    {
+      "expect": {
+        "type": "nogame.scenes.root.Scene.kickoff"
+      },
+      "timeout": 60
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.world.traffic",
+        "code": "off"
+      },
+      "comment": "no car runs into the walker (as tale-ask)"
+    },
+    {
+      "expect": {
+        "type": "test.world.trafficStopped"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the start"
+    },
+    {
+      "inject": {
+        "type": "test.tale.know",
+        "code": "any: 0.55 3"
+      },
+      "comment": "city A: the nearest NPC, a second member of its group (formed with its nearest NPC if it has none - declared state) and one more know the player at 0.55, as after one help each"
+    },
+    {
+      "expect": {
+        "type": "test.tale.knows"
+      },
+      "timeout": 10
+    },
+    {
+      "sleep": 1500,
+      "comment": "the standing tick reads it"
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "here"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ connected true$"
+      },
+      "timeout": 10,
+      "comment": "measured, not overridden: three known (Recognised) and a group of two who know the player (Connected)"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "drive"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "drive"
+      },
+      "timeout": 30
+    },
+    {
+      "inject": {
+        "type": "test.player.teleport",
+        "code": "city:next"
+      },
+      "comment": "to city B. The intercity trip is not under test (the teleport exception to KAR-538); the walk to the NPC below stays"
+    },
+    {
+      "expect": {
+        "type": "test.player.teleported",
+        "codeMatches": "^[0-9]+$"
+      },
+      "timeout": 70,
+      "comment": "there: inside a city's box"
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "here populated"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ anonymous true$"
+      },
+      "timeout": 200,
+      "comment": "a new city knows nothing of the player"
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "left depopulated"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ - false$"
+      },
+      "timeout": 200,
+      "comment": "A is gone: its fragments unloaded, then the 60 s grace. Its known NPCs stay in memory"
+    },
+    {
+      "inject": {
+        "type": "test.tale.away",
+        "code": "14"
+      },
+      "comment": "declared state: A was left 14 game days ago"
+    },
+    {
+      "expect": {
+        "type": "test.tale.awayIs"
+      },
+      "timeout": 10
+    },
+    {
+      "inject": {
+        "type": "test.player.teleport",
+        "code": "known"
+      },
+      "comment": "back to A, 40 m from the known NPC where its schedule is now"
+    },
+    {
+      "expect": {
+        "type": "test.player.teleported",
+        "codeMatches": "^[0-9]+$"
+      },
+      "timeout": 70
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "here populated"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ (anonymous|recognised|connected) true$"
+      },
+      "timeout": 200,
+      "comment": "A again (the level is read below, once its NPCs are out)"
+    },
+    {
+      "inject": {
+        "type": "test.player.mode",
+        "code": "walk"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.player.inMode",
+        "code": "walk"
+      },
+      "timeout": 30
+    },
+    {
+      "sleep": 15000,
+      "comment": "let TALE NPCs materialise around the return"
+    },
+    {
+      "inject": {
+        "type": "test.tale.trust",
+        "code": "known"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.trustIs",
+        "codeMatches": ":0\\.2[45]$"
+      },
+      "timeout": 10,
+      "comment": "it still knows the player, at 0.25: 0.15 + 0.40 x 0.5^(14/7) (half-life 7 game days, D1)"
+    },
+    {
+      "inject": {
+        "type": "test.tale.cluster",
+        "code": "here"
+      }
+    },
+    {
+      "expect": {
+        "type": "test.tale.clusterIs",
+        "codeMatches": "^[0-9]+ anonymous true$"
+      },
+      "timeout": 10,
+      "comment": "below Recognised's stay bound (0.26) and Connected's (0.10): the level fell through the hysteresis"
+    },
+    {
+      "inject": {
+        "type": "test.player.walkNear",
+        "code": "known 3"
+      },
+      "comment": "the player walks in to it (KAR-538): it is still there. Not a talk - after a trip it may be indoors at its schedule's place, where no NPC talks (plan §11)"
+    },
+    {
+      "expect": {
+        "type": "test.player.walkedNear"
+      },
+      "timeout": 15
+    },
+    {
+      "action": "quit",
+      "result": "pass"
+    }
+  ]
+}

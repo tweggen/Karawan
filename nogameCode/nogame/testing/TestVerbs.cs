@@ -15,8 +15,17 @@ namespace nogame.testing;
  */
 public static class TestVerbs
 {
-    /** "x,y,z", or (KAR-566, S6) a selector: the ship 40 m from that NPC, toward its city's centre. */
+    /**
+     * "x,y,z", or (KAR-566, S6) a selector: the ship 40 m from that NPC, toward its city's centre; or
+     * (KAR-567) "city:next": above the centre of the nearest other city. KAR-567: reports Teleported
+     * "&lt;cluster or -1&gt;" once the player is there - the beam is queued on the logical thread, behind
+     * whatever a city's NPCs queue there, so it can land seconds later - or fails after TeleportWaitSeconds.
+     */
     public const string Teleport = "test.player.teleport";
+    public const string Teleported = "test.player.teleported";
+    public const float TeleportWaitSeconds = 60f;
+    /** How near (horizontal metres) the player must be to the target to count as arrived. */
+    public const float TeleportArrivedMetres = 30f;
     public const string Mode = "test.player.mode";
     /*
      * Not "test.player.mode.done": SubscriptionManager delivers an event to every subscriber of a
@@ -202,6 +211,8 @@ public static class TestVerbs
      * KAR-566 (S6-a): "&lt;selector&gt; &lt;trust&gt; &lt;count&gt;" makes that many NPCs know the player: the
      * selected one, its group's other members, then the nearest NPCs of its city - so the result does
      * not depend on group sizes (rule c024cefd). One Knows per NPC; "known" names the selected one.
+     * KAR-567 (S6-b): with a count of 2 or more, an NPC in no group of two first forms one with its
+     * nearest NPC (declared test state), so the known NPCs always include two members of one group.
      */
     public const string Know = "test.tale.know";
     public const string Knows = "test.tale.knows";
@@ -269,7 +280,9 @@ public static class TestVerbs
     /**
      * KAR-566 (TALE S6-a, plan §3.6): "&lt;days&gt; [cluster]" - the away stamp of that city (default: the
      * city the player left last) moves back by that many game days. Declared test state; the game
-     * clock stays. Reports AwayIs "&lt;cluster&gt; &lt;days away&gt;".
+     * clock stays. Reports AwayIs "&lt;cluster&gt; &lt;days away&gt;". KAR-567: the city's hearsay of the
+     * player ages by as many days (TaleManager.AgePlayerHearsay) - else it stays fresh, and the NPCs
+     * who only heard of the player keep the city Recognised as no real absence would.
      */
     public const string Away = "test.tale.away";
     public const string AwayIs = "test.tale.awayIs";
@@ -277,9 +290,15 @@ public static class TestVerbs
      * KAR-566: the player's city and its measured standing level. Reports ClusterIs
      * "&lt;index&gt; &lt;level&gt; true", or "&lt;index&gt; - false" while the city is not populated (-1 between
      * cities). Match it with codeMatches.
+     * KAR-567 (S6-b): "[here|left] [populated|depopulated]" - "left" names the city the player left
+     * last instead of the one under the player; with a state, the verb waits (polling once a second,
+     * up to ClusterWaitSeconds) until the city is in it, then reports - on a timeout, as it is.
      */
     public const string Cluster = "test.tale.cluster";
     public const string ClusterIs = "test.tale.clusterIs";
+    /** KAR-567: how long test.tale.cluster waits for a city to (de)populate: its fragments go, then a 60 s grace. */
+    public const float ClusterWaitSeconds = 180f;
+
     /** KAR-566: "&lt;selector&gt;" - reads an NPC's trust in the player. Reports TrustIs "&lt;npc&gt;:&lt;trust&gt;" or "&lt;npc&gt;:-". */
     public const string Trust = "test.tale.trust";
     public const string TrustIs = "test.tale.trustIs";
@@ -308,6 +327,56 @@ public static class TestVerbs
         if (!float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out days) || days < 0f) return false;
         if (parts.Length == 2 && (!int.TryParse(parts[1], out cluster) || cluster < 0)) return false;
         return true;
+    }
+
+    /**
+     * test.tale.cluster's code: "[here|left] [populated|depopulated]" in any order. <paramref name="left"/>
+     * names the city left last; <paramref name="wantPopulated"/> is null without a state. False when malformed.
+     */
+    public static bool TryParseCluster(string code, out bool left, out bool? wantPopulated)
+    {
+        left = false;
+        wantPopulated = null;
+        foreach (var part in (code ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            switch (part)
+            {
+                case "here": left = false; break;
+                case "left": left = true; break;
+                case "populated": wantPopulated = true; break;
+                case "depopulated": wantPopulated = false; break;
+                default: return false;
+            }
+        }
+        return true;
+    }
+
+    /** KAR-567 (S6-b): test.player.teleport's selector for the nearest city other than the player's. */
+    public const string NextCitySelector = "city:next";
+
+    /** KAR-567: how high above a city's centre (its Pos, on its ground) the ship arrives there. */
+    public const float CityArrivalHeight = 20f;
+
+    /**
+     * The nearest city to <paramref name="player"/> other than <paramref name="current"/> (-1: none), by its
+     * centre; -1 when there is none.
+     */
+    public static int NearestOtherCity(System.Collections.Generic.IEnumerable<(int Index, Vector3 Centre)> cities,
+        Vector3 player, int current)
+    {
+        int best = -1;
+        float bestD = float.MaxValue;
+        foreach (var (index, centre) in cities)
+        {
+            if (index == current) continue;
+            float d = Vector2.DistanceSquared(new Vector2(centre.X, centre.Z), new Vector2(player.X, player.Z));
+            if (d < bestD || (d == bestD && index < best))
+            {
+                best = index;
+                bestD = d;
+            }
+        }
+        return best;
     }
 
     /** The code ClusterIs carries. */

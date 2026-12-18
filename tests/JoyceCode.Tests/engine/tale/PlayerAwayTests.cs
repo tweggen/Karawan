@@ -12,7 +12,7 @@ using Xunit;
 namespace JoyceCode.Tests.engine.tale;
 
 /**
- * TALE S6-a (KAR-566; docs/tale/plans/proposed/TALE-S6-CROSS-CLUSTER.md §3.1-§3.7; owner D1-D6,
+ * TALE S6-a (KAR-566; docs/tale/plans/done/TALE-S6-CROSS-CLUSTER.md §3.1-§3.7; owner D1-D6,
  * 2026-12-13): while the player is away from a city, what its NPCs think of the player fades toward
  * first contact, once, on the return. The leave and return rules (PlayerAwayTracker), the decay
  * (PlayerAway, TaleManager.DecayPlayerTrust), the saved stamp and the verbs' pure parts.
@@ -291,6 +291,143 @@ public class PlayerAwayTests
     }
 
 
+    // --- S6-b: two cities (KAR-567, plan §4) -----------------------------------------------------
+
+    /** City A with one group: members 0 and 1 (the plan's "two members of one group"). */
+    private static void PopulateWithGroup(TaleManager tm, int city)
+        => tm.PopulateClusterWith(city, MakeModel(), T0, Generator(city), fresh =>
+        {
+            var members = fresh.Where(n => n.NpcIndex is 0 or 1).ToList();
+            foreach (var m in members)
+            {
+                m.GroupId = 1;
+                foreach (var other in members) if (other != m) m.Trust[other.NpcId] = 0.7f;
+            }
+            return new List<ScenarioApplicator.AppliedGroup>
+            {
+                new() { GroupRank = 1, RealMemberIds = members.Select(n => n.NpcId).ToList() }
+            };
+        });
+
+
+    [Fact]
+    public void TwoCities_StandingIsPerCity_TheGroupRemembers_AndAReturnAfter14DaysFades()
+    {
+        var tm = MakeManager();
+        PopulateWithGroup(tm, CityA);
+        Populate(tm, CityB);
+
+        // Two members of A's group and three others helped (0.55): Connected in A, Anonymous in B.
+        for (int i = 0; i < 5; i++) Know(tm, CityA, i, 0.55f);
+        int groupId = tm.GetSchedule(Id(CityA, 0)).GroupId;
+        Assert.True(groupId >= 0);
+        Assert.Equal(groupId, tm.GetSchedule(Id(CityA, 1)).GroupId);
+        var standingBefore = tm.GetGroupStanding(CityA, groupId);
+        Assert.Equal(2, standingBefore.Known);
+        Assert.True(standingBefore.Standing >= tm.StandingThresholds.ConnectedStanding);
+
+        var a = tm.GetPlayerStanding(CityA, T0);
+        Assert.Equal(StandingLevel.Connected, a.Level);
+        Assert.True(a.Inputs.KnownEnter >= 3);                                     // Recognised by itself too
+        Assert.Equal(StandingLevel.Anonymous, tm.GetPlayerStanding(CityB, T0).Level);
+
+        // The player leaves: A depopulates and comes back. The members are the same objects, the
+        // group keeps its id, and its standing is unchanged.
+        var member0 = tm.GetSchedule(Id(CityA, 0));
+        tm.DepopulateCluster(CityA);
+        Assert.False(tm.IsClusterPopulated(CityA));
+        PopulateWithGroup(tm, CityA);
+        Assert.True(tm.IsClusterPopulated(CityA));
+        Assert.Same(member0, tm.GetSchedule(Id(CityA, 0)));
+        for (int i = 0; i < 5; i++) Assert.Equal(0.55f, PlayerTrust.Get(tm.GetSchedule(Id(CityA, i))), 3);
+        Assert.Equal(groupId, tm.GetSchedule(Id(CityA, 0)).GroupId);
+        Assert.Equal(groupId, tm.GetSchedule(Id(CityA, 1)).GroupId);
+        Assert.Contains(groupId, (IEnumerable<int>)tm.GetSocialState(CityA).Groups.Keys);
+        Assert.Equal(standingBefore, tm.GetGroupStanding(CityA, groupId));
+        Assert.Equal(StandingLevel.Connected, tm.GetPlayerStanding(CityA, T0).Level);
+
+        // Ten days away leave 0.299: below Recognised's entry (0.30), above its stay (0.26) - the
+        // levels hold by hysteresis (review R2-2) ...
+        tm.DecayPlayerTrust(CityA, TimeSpan.FromDays(10), T0.AddDays(10));
+        Assert.Equal(0.299f, PlayerTrust.Get(member0), 3);
+        Assert.Equal(StandingLevel.Connected, tm.GetPlayerStanding(CityA, T0.AddDays(10)).Level);
+
+        // ... four more (14 in all) leave 0.25: below both stay bounds, and the level falls.
+        tm.DecayPlayerTrust(CityA, TimeSpan.FromDays(4), T0.AddDays(14));
+        for (int i = 0; i < 5; i++) Assert.Equal(0.25f, PlayerTrust.Get(tm.GetSchedule(Id(CityA, i))), 3);
+        Assert.True(tm.GetGroupStanding(CityA, groupId).Standing < tm.StandingThresholds.ConnectedStayStanding);
+        Assert.Equal(StandingLevel.Anonymous, tm.GetPlayerStanding(CityA, T0.AddDays(14)).Level);
+        Assert.Equal(5, tm.CountKnownToPlayer(CityA));                               // still known
+        Assert.Equal(StandingLevel.Anonymous, tm.GetPlayerStanding(CityB, T0.AddDays(14)).Level);
+    }
+
+
+    [Fact]
+    public void ACityComingBackToLife_DecaysFirst_AndAReturnLaterDecaysOnlyTheRest()
+    {
+        // KAR-567: the city repopulates before the return is noticed; it decays at once, before its
+        // first gossip tick can spread the old opinion, and the stamp restarts then.
+        var tm = MakeManager();
+        Populate(tm, CityA);
+        var npc = Know(tm, CityA, 0, 0.55f);
+        tm.DepopulateCluster(CityA);
+        tm.SetPlayerLeftAt(CityA, T0);
+
+        var populatedAt = T0.AddDays(7);
+        tm.PopulateClusterWith(CityA, MakeModel(), populatedAt, Generator(CityA), _ => new List<ScenarioApplicator.AppliedGroup>());
+
+        Assert.Equal(0.35f, PlayerTrust.Get(npc), 3);                  // 0.15 + 0.40 x 0.5
+        Assert.Equal(populatedAt, tm.GetPlayerLeftAt(CityA));          // the clock restarts at the repopulate
+
+        // The return seven days later decays the rest: 14 days in all leave 0.25, as one decay would.
+        var away = T0.AddDays(14) - tm.GetPlayerLeftAt(CityA)!.Value;
+        tm.SetPlayerLeftAt(CityA, null);
+        tm.DecayPlayerTrust(CityA, away, T0.AddDays(14));
+        Assert.Equal(0.25f, PlayerTrust.Get(npc), 3);
+    }
+
+
+    [Fact]
+    public void ACityRepopulatedSoonAfterTheLeave_DoesNotDecay()
+    {
+        var tm = MakeManager();
+        Populate(tm, CityA);
+        var npc = Know(tm, CityA, 0, 0.55f);
+        tm.DepopulateCluster(CityA);
+        tm.SetPlayerLeftAt(CityA, T0);
+        tm.PopulateClusterWith(CityA, MakeModel(), T0.AddHours(1), Generator(CityA), _ => new List<ScenarioApplicator.AppliedGroup>());
+        Assert.Equal(0.55f, PlayerTrust.Get(npc), 3);                  // under AwayMin: a short trip
+        Assert.Equal(T0, tm.GetPlayerLeftAt(CityA));
+    }
+
+
+    [Fact]
+    public void AgeingHearsay_ReachesTheLiveNpcs_AndTheSnapshots()
+    {
+        // KAR-567: test.tale.away moves the stamp and, with it, what the city heard of the player -
+        // else hearsay from before the leave stays fresh and keeps the city Recognised.
+        var tm = MakeManager();
+        Populate(tm, CityA);
+        var heard = new PlayerHearsay(0.5f, 0.8f, new[] { "helped_me" }, T0, T0, 1);
+        tm.GetSchedule(Id(CityA, 0)).Hearsay = heard;                  // a regenerated NPC: only its snapshot keeps it
+        var known = Know(tm, CityA, 1, 0.55f);
+        known.Hearsay = heard;                                         // a known NPC: stays in memory
+        tm.DepopulateCluster(CityA);
+        Assert.Equal(heard, tm.GetSocialState(CityA).Snapshots[Id(CityA, 0)].Hearsay);
+
+        Assert.Equal(2, tm.AgePlayerHearsay(CityA, TimeSpan.FromDays(14)));
+
+        Assert.Equal(T0.AddDays(-14), known.Hearsay.UpdatedAt);
+        Assert.Equal(T0.AddDays(-14), known.Hearsay.HeardAt);
+        var snap = tm.GetSocialState(CityA).Snapshots[Id(CityA, 0)].Hearsay;
+        Assert.Equal(T0.AddDays(-14), snap.UpdatedAt);
+        Assert.Equal((0.5f, 0.8f, 1), (snap.Regard, snap.Weight, snap.Generation));
+        // 14 days at a 3-day half-life: below Recognised's firm-hearsay weight (0.2).
+        Assert.True(snap.WeightAt(T0) < tm.StandingThresholds.RecognisedHeardWeight);
+        Assert.Equal(0, tm.AgePlayerHearsay(CityB, TimeSpan.FromDays(14)));
+    }
+
+
     // --- saves -----------------------------------------------------------------------------------
 
     [Fact]
@@ -365,6 +502,27 @@ public class PlayerAwayTests
 
         Assert.Equal("4 recognised true", TestVerbs.ClusterCode(4, StandingLevel.Recognised));
         Assert.Equal("4 - false", TestVerbs.ClusterCode(4, null));
+    }
+
+
+    [Fact]
+    public void TheS6bVerbCodes_Parse()
+    {
+        // KAR-567: test.tale.cluster "[here|left] [populated|depopulated]".
+        Assert.True(TestVerbs.TryParseCluster("", out bool left, out bool? want));
+        Assert.Equal((false, (bool?)null), (left, want));
+        Assert.True(TestVerbs.TryParseCluster("left depopulated", out left, out want));
+        Assert.Equal((true, (bool?)false), (left, want));
+        Assert.True(TestVerbs.TryParseCluster("populated", out left, out want));
+        Assert.Equal((false, (bool?)true), (left, want));
+        Assert.False(TestVerbs.TryParseCluster("there", out _, out _));
+
+        // test.player.teleport city:next - the nearest city that is not the player's own.
+        var cities = new[] { (CityA, new Vector3(0, 0, 0)), (CityB, new Vector3(4000, 0, 0)), (7, new Vector3(0, 0, -6000)) };
+        Assert.Equal(CityB, TestVerbs.NearestOtherCity(cities, new Vector3(100, 0, 0), CityA));
+        Assert.Equal(CityA, TestVerbs.NearestOtherCity(cities, new Vector3(3900, 0, 0), CityB));
+        Assert.Equal(CityA, TestVerbs.NearestOtherCity(cities, new Vector3(1900, 0, 0), -1));   // between cities
+        Assert.Equal(-1, TestVerbs.NearestOtherCity(new[] { (CityA, Vector3.Zero) }, Vector3.Zero, CityA));
     }
 
 

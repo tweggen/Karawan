@@ -31,6 +31,12 @@
     { "sleep": 2000 },
     { "inject": { "type": "test.quest.arrive" }, "comment": "at the diner" },
     { "expect": { "type": "quest.request.phase", "code": "deliver" }, "timeout": 20 },
+    { "inject": { "type": "test.player.mode", "code": "drive" }, "comment": "KAR-567: the teleport to another city, proven before tale-two-cities uses it" },
+    { "expect": { "type": "test.player.inMode", "code": "drive" }, "timeout": 30 },
+    { "inject": { "type": "test.player.teleport", "code": "city:next" } },
+    { "expect": { "type": "test.player.teleported", "codeMatches": "^[0-9]+$" }, "timeout": 70, "comment": "inside a city's box, not between cities (-1)" },
+    { "inject": { "type": "test.tale.cluster", "code": "here populated" } },
+    { "expect": { "type": "test.tale.clusterIs", "codeMatches": "^[0-9]+ [a-z]+ true$" }, "timeout": 200, "comment": "and it populates" },
     { "action": "quit", "result": "pass" }
   ]
 }

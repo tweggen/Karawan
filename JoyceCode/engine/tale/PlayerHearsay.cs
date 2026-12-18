@@ -60,6 +60,11 @@ public sealed class PlayerHearsay
 
 
     /** Whether the record still counts at <paramref name="now"/> (its weight above the floor). */
+    /** KAR-567: the same hearsay, heard and updated <paramref name="by"/> earlier (test.tale.away). */
+    public PlayerHearsay Aged(TimeSpan by) =>
+        new(Regard, Weight, Facts, HeardAt - by, UpdatedAt - by, Generation);
+
+
     public bool IsPresentAt(DateTime now, GossipSettings settings = null)
     {
         settings ??= GossipSettings.Default;

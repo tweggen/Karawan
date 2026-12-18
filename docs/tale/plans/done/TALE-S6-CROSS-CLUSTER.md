@@ -1,11 +1,11 @@
 # TALE S6 — Beyond one cluster (stage plan)
 
-> Stage S6 of [TALE-EMERGENT-STORIES.md](TALE-EMERGENT-STORIES.md) (KAR-445). Depends on S1
+> Stage S6 of [TALE-EMERGENT-STORIES.md](../proposed/TALE-EMERGENT-STORIES.md) (KAR-445). Depends on S1
 > (standing; done), S0 (snapshots on depopulate; done) and S5 (done 2026-12-13; the ticket asks
 > to start once S5 is playable).
-> **Status:** draft; **review GREEN** (Fable, round 4, 2026-12-13; rounds 1-3 YELLOW, all findings
-> worked in, §10); owner decisions D1-D6 taken 2026-12-13 (§5); **S6-a built** 2026-12-13 (KAR-566,
-> as-built notes in §11) ·
+> **Status:** **done** 2026-12-18; **review GREEN** (Fable, round 4, 2026-12-13; rounds 1-3 YELLOW,
+> all findings worked in, §10); owner decisions D1-D6 taken 2026-12-13 (§5); **S6-a built** 2026-12-13
+> (KAR-566), **S6-b built** 2026-12-18 (KAR-567); as-built notes in §11 ·
 > **Written:** 2026-12-13 · Line references are from `origin/master` at `089dfc07`.
 
 The roadmap's S6 asks for three things (§S6, §9; NPC_STORIES "Geography as Pacing"):
@@ -464,3 +464,50 @@ Taken on 2026-12-13:
   (`PlayerAwayTests`). The figure is corrected in §3.2 and §5.
 - **No cross-cluster tie.** `ScenarioApplicator` maps ranks only onto the NPC list it is given, so
   the bake cannot write a tie to another city. The test pins that property.
+
+**S6-b (KAR-567, 2026-12-18):**
+- **The xUnit acceptance** (`PlayerAwayTests.TwoCities_…`) is as §4 says. It also asserts the
+  hysteresis: after 10 days away (0.299) the city stays Connected, after 14 (0.25) it falls to
+  Anonymous.
+- **The minimap kept the start city alive** (owner decision, 2026-12-18). The game script first
+  failed waiting for A to depopulate: 12 of A's fragments stayed resident for good. In mini mode the
+  map module requested its 2D detail around the fullscreen map's centre, which defaults to the world
+  origin, where the start city lies. The loader keeps a fragment while any viewer requests it, and a
+  fragment's visibility only gains bits, so the spawn controller and TALE kept counting those
+  fragments as 3D. Traffic and NPCs went on spawning there, and the start city never depopulated in
+  the shipped game.
+  - **Measured:** with the map's range cleared, A depopulated 62 s after the beam.
+  - **The fix:** in mini mode the range is centred on the player, snapped to the fragment grid
+    (`nogame/modules/map/Module._computeAABB`).
+  - **Not fixed, filed as KAR-598:** a 2D-only request still keeps a fragment once loaded in 3D
+    counted as 3D. The fullscreen map does this while it is open.
+- **A city decays when it comes back to life.** §7 said the order of the watch and populate did not
+  matter; it does.
+  - A city repopulates when its fragments come within reach, about a second before the once-a-second
+    tracker notices the return. In that second, its first gossip tick told the NPCs' closest ties
+    the pre-decay opinion as fresh hearsay, and A read Recognised (14 NPCs who had heard) instead
+    of Anonymous.
+  - Now a stamped city that repopulates at least `AwayMin` after its stamp decays at the end of
+    `PopulateClusterWith`, and its stamp restarts then.
+  - The factors compose, so the return decays only the rest, and a repopulate soon after a leave
+    decays nothing.
+- **`test.tale.away` ages the city's hearsay** by the same days (`TaleManager.AgePlayerHearsay`), in
+  memory and in the snapshots. Moving the stamp alone left the hearsay heard before the leave fresh,
+  so the city stayed Recognised through NPCs who had only heard of the player. No real absence
+  produces that state, because hearsay halves every 3 game days on the clock.
+- **`test.tale.know … <count ≥ 2>`** forms a group of the selected NPC and its nearest NPC when the
+  selected NPC is in no group of two (`TaleManager.DeclareGroup`, declared state, rule c024cefd).
+  Whether a nearby NPC has a group differs between runs.
+- **`test.tale.cluster [here|left] [populated|depopulated]`** waits for the state, polling once a
+  second for up to 180 s. Its trace names the resident fragments, the level's inputs and the
+  hearsay count, which is how both defects above were found.
+- **`test.player.teleport city:next`** beams the ship 20 m above the nearest other city's centre.
+  Every teleport now reports `test.player.teleported <cluster>` once the player is there. The beam is
+  a queued action: behind a new city's NPC spawns (about 118 queued actions), it landed after the
+  next verb had already read the old position.
+- **Step 7 is a walk, not a talk.** After the trip the known NPC was indoors at its schedule's place
+  (a social venue), where no NPC talks. `test.player.walkNear known` reaching its materialised
+  entity proves it is still there, and step 6 (`test.tale.trust known` = 0.25) proves it still knows
+  the player.
+- **Timing:** about 107 s locally; in CI it has `SCRIPT_TIMEOUT=420` in lane B.
+
