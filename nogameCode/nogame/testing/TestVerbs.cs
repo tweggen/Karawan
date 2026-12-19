@@ -112,6 +112,9 @@ public static class TestVerbs
      * KAR-548 (S4b T4): walk the player to NearGangDistance of a ready fighting-role member of a
      * criminal group whose racket is due, with no other gang member within NearGangIsolation of
      * it (so it is the one the driver sends); its fear pinned. Reports GangNear "&lt;npc&gt;".
+     * KAR-609: the member is held standing (HoldSeconds, test state like the "make"), so the
+     * straight walk checked at the pick is the one it walks up: walking on during the walk-in and
+     * the driver's scan, one started 5.9 m from the player and met a rising step the check never saw.
      */
     public const string NearGang = "test.tale.nearGang";
     public const string GangNear = "test.tale.gangNear";
