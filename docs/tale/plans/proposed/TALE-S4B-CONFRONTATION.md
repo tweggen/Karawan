@@ -451,6 +451,10 @@ is dispatched and again right before `Start`.
   feet more than 1 m above the walking floor). It breaks off as `blocked`, traced as "walk-up
   cannot start". The first step would otherwise sink it to the floor below, under a deck and out of
   sight (CI: 4.7 m; why such spots exist is KAR-578). `test.tale.nearGang` picks no such NPC;
+  and (KAR-609) holds the one it picks standing (test state), so the straight walk it checked is the
+  one the NPC walks up. A member walking on during the walk-in started 5.9 m from the player on
+  another line and met a 2.2 m rising step there. Once the player stands, it warns if that line is
+  no longer clear;
 - **breaks off** before talking if: the player boards the ship, is knocked out, is > 30 m away, a
   conversation or narration starts (the test above), or 30 s pass;
 - **during** the dialogue it keeps the NPC standing facing the player and ends it itself - the

@@ -1754,10 +1754,38 @@ public class TestVerbsModule : AModule
             return;
         }
         _pinFear(p.Npc);
+        // KAR-609: it stands where it was checked. Walking on, it started its walk-up elsewhere
+        // and met a rising step on a line the check never tried.
+        if (p.E.Has<engine.behave.components.Strategy>()
+            && p.E.Get<engine.behave.components.Strategy>().EntityStrategy is nogame.characters.citizen.TaleEntityStrategy held)
+            held.HoldForTest(HoldSeconds);
         var target = p.E.Get<Transform3ToWorld>().Matrix.Translation;
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? target;
         var away = _approachDirection(target, player, NearGangDistance, p.E);
-        _walkTo(target + away * NearGangDistance, target, () => _push(GangNear, p.Id.ToString()));
+        _walkTo(target + away * NearGangDistance, target, () =>
+        {
+            _traceWalkUpLine(NearGang, p.Id, p.E);
+            _push(GangNear, p.Id.ToString());
+        });
+    }
+
+
+    /**
+     * KAR-609: once the player stands, is the NPC's straight walk to the player still clear - the
+     * line its walk-up will take? A warning when not, so a walk-up that ends "blocked" names why.
+     */
+    private static void _traceWalkUpLine(string verb, int id, Entity npc)
+    {
+        var gameState = TaleNarrationBindings.TryGetGameState();
+        if (gameState == null || !npc.IsAlive || !npc.Has<Transform3ToWorld>()) return;
+        var at = npc.Get<Transform3ToWorld>().Matrix.Translation;
+        Vector3 player = gameState.PlayerPosition;
+        string why = PlayerApproach.LedgeOnTheWay(at, player, npc);
+        float d = ((player - at) with { Y = 0f }).Length();
+        if (why != null)
+            Warning($"TestVerbsModule: {verb}: NPC {id} at {at}, {d:F1} m from the player, has no straight walk up: {why}.");
+        else
+            Trace(_dcVerbs, $"{verb}: NPC {id} at {at}, {d:F1} m from the player, walks straight up.");
     }
 
 
