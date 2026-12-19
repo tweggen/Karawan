@@ -55,6 +55,7 @@ public class GenerateTreesOperator : engine.world.IFragmentOperator
         var quarterStore = _clusterDesc.QuarterStore();
 
         List<InstanceDesc> listInstanceDesc = new();
+        List<TreePlacement.Tree> trees = new();
 
         bool mergeTrees = true;
 
@@ -86,90 +87,28 @@ public class GenerateTreesOperator : engine.world.IFragmentOperator
                     continue;
                 }
 
-                // TXWTODO: The 2.15 is copied from GenerateClusterQuartersOperator
-                var inFragmentY = quarter.GroundHeightAt(
-                    new Vector2(estate.GetCenter().X, estate.GetCenter().Z)) + 2.15f;
-
                 /*
                  * Ready to add a tree if there is no house.
                  */
-                var buildings = estate.GetBuildings();
-                if (buildings.Count > 0)
+                if (estate.GetBuildings().Count > 0)
                 {
                     continue;
                 }
 
                 /*
-                 * But don't use every estate, just some.
+                 * KAR-612: TreePlacement plants them, each on the drawn block floor.
                  */
-                if (ctx.Rnd.GetFloat() <= 0.7f)
+                trees.Clear();
+                if (TreePlacement.Plant(quarter, estate, ctx.Rnd, trees))
                 {
-                    continue;
+                    quarter.Attributes |= Quarter.QuarterAttributes.Forest;
                 }
 
-                /*
-                 * OK, let's generate a number of trees at random positions within this estate.
-                 * 
-                 * There's a couple of different techniques: 
-                 * - one in the center
-                 * - some grid of trees
-                 * - random placement
-                 * - along the edges.
-                 * 
-                 * Base the decision on the quarter's size.
-                 */
-                var poly = estate.GetIntPoly();
-                if (0 == poly.Count)
+                foreach (var tree in trees)
                 {
-                    continue;
-                }
-
-                var area = estate.GetArea();
-                float areaPerTree = 1.6f;
-                if (area < areaPerTree)
-                {
-                    /*
-                     * If the area of the estate is less than 4m2, we just plant a 
-                     * single tree.
-                     */
-                    var treePos = center with { Y = inFragmentY };
+                    var treePos = tree.Position with { X = tree.Position.X + cx, Z = tree.Position.Z + cz };
                     listInstanceDesc.Add(_treeInstanceGenerator.CreateInstance(
-                        worldFragment, treePos, ctx.Rnd.Get16()));
-                }
-                else if (area >= (2f * areaPerTree))
-                {
-                    /*
-                     * Just one other algo: random.
-                     * We guess that one tree takes up 1x1m, i.e. 1m2
-                     */
-
-                    var nTrees = (int)((area + 1f) / areaPerTree);
-                    if (nTrees > 80) nTrees = 80;
-                    var nPlanted = 0;
-                    var iterations = 0;
-                    var extent = estate.GetMaxExtent();
-                    var min = estate.getMin();
-                    while (nPlanted < nTrees && iterations < 4 * nTrees)
-                    {
-                        iterations++;
-                        var treePos = new Vector3(
-                            min.X + ctx.Rnd.GetFloat() * extent.X,
-                            inFragmentY,
-                            min.Z + ctx.Rnd.GetFloat() * extent.Z
-                        );
-                        // TXWTODO: Check, if it is inside.
-                        if (!estate.IsInside(treePos)) continue;
-                        treePos.X += cx;
-                        treePos.Z += cz;
-                        listInstanceDesc.Add(_treeInstanceGenerator.CreateInstance(
-                            worldFragment, treePos, ctx.Rnd.Get16()));
-                        nPlanted++;
-                    }
-
-                    if (nPlanted > 0)
-                    {
-                        quarter.Attributes |= Quarter.QuarterAttributes.Forest;
-                    }
+                        worldFragment, treePos, tree.Look));
                 }
             }
 
