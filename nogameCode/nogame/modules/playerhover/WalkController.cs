@@ -517,10 +517,10 @@ public class WalkController : AController, IInputPart
 
 
         /*
-         * KAR-592 (owner D10): running spends stamina; out of it, the player walks.
+         * KAR-610 (owner): running costs no stamina - unlike the souls convention (KAR-592 had it
+         * spend 10/s).
          */
-        bool isRunning = !_dodge.IsDodging && !isBlocking && haveVelocity && _runTap.IsRunning
-                         && (stamina == null || stamina.TryRun(dt));
+        bool isRunning = !_dodge.IsDodging && !isBlocking && haveVelocity && _runTap.IsRunning;
 
         CharacterAnimState walkAnimState;
         if (haveVelocity)

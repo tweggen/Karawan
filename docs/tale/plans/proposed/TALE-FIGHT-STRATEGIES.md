@@ -341,6 +341,8 @@ the tactics). Stage C's decisions come when it is planned.
   - *Recommended:* yes, in stage B, after the rest points: 100 points, regenerating 30/s after
     0.6 s without spending.
     - A punch costs 15 and running 10/s. Block and dodge come with stage C.
+    - *Changed (KAR-610, owner, 2026-12-19):* running costs nothing. The owner does not like
+      sprint stamina in soulslikes and wants this game to differ.
   - The test verbs refill stamina, so the game scripts never depend on it.
 
 ## 6. Work packages → tickets
@@ -451,6 +453,8 @@ this plan decides or changes is repeated here.
 > - A punch is refused only at 0: with 5 left it is thrown and stamina drops to 0.
 > - Running down to 0 leaves the player winded: they walk until stamina is back to 20
 >   (`RunResumeAt`). Without that the walk would stutter, a frame of running per regenerated frame.
+>   **Removed by KAR-610 (owner):** running costs no stamina, so there is no winded state and no
+>   `RunCostPerSecond`/`RunResumeAt`. Stamina regenerates while the player runs.
 > - The gauge is a thin yellow bar under the player's health bar. It shows while the health bar shows
 >   and whenever stamina is not full, so a sprint outside a fight shows it too.
 > - `test.player.punch` and every walking verb (`_walkTo`) refill stamina first.

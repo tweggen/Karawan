@@ -131,20 +131,6 @@ public class DodgeTests
 
 
     [Fact]
-    public void BeingWindedDoesNotRefuseADodge()
-    {
-        var s = new StaminaBudget();
-        while (s.TryRun(1f)) { }
-        Assert.True(s.IsWinded);
-        s.Tick(StaminaBudget.RegenDelay + 0.3f);   // 9 back: some stamina, still winded
-        Assert.True(s.IsWinded);
-        Assert.True(s.Value > 0f);
-        var d = new Dodge();
-        Assert.True(d.TryStart(s));
-    }
-
-
-    [Fact]
     public void WithoutAStaminaBudgetADodgeIsNeverRefused()
     {
         var d = new Dodge();
