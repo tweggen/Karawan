@@ -70,6 +70,7 @@
     <Compile Include="..\..\nogameCode\nogame\modules\fight\FightHudRules.cs" Link="nogame\FightHudRules.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\RestPoints.cs" Link="nogame\RestPoints.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\StaminaBudget.cs" Link="nogame\StaminaBudget.cs" />
+    <Compile Include="..\..\nogameCode\nogame\cities\TreePlacement.cs" Link="nogame\TreePlacement.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\Dodge.cs" Link="nogame\Dodge.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\Guard.cs" Link="nogame\Guard.cs" />
     <Compile Include="..\..\nogameCode\nogame\modules\fight\LockOn.cs" Link="nogame\LockOn.cs" />

@@ -237,6 +237,30 @@ public static class BuildingFooting
 
 
     /**
+     * KAR-612: the height of the drawn block floor at a plan position INSIDE the block - its
+     * interior, where PavementHeightAt (the boundary ring's height) is not the surface.
+     *
+     * Read off the floor's own cap (generation.BlockFloor), the triangles the floor is drawn
+     * with, plus the same two constants the pavement carries. For a point the cap does not
+     * cover, or a block with no cap, the boundary ring's height (PavementHeightAt).
+     *
+     * For anything standing on the block's ground between its buildings: the trees did not,
+     * and stood on the block's fitted pad at the estate's centre - floating or sunk by the
+     * difference.
+     */
+    public static float FloorHeightAt(Quarter quarter, in Vector2 v2Cluster)
+    {
+        var floor = BlockFloor.Of(quarter);
+        if (null != floor && floor.TryHeightAt(v2Cluster, out float ground))
+        {
+            return _pavementOf(ground);
+        }
+
+        return PavementHeightAt(quarter, v2Cluster);
+    }
+
+
+    /**
      * The pavement height at a plan position, if that position is ON this block.
      *
      * For a caller that HAS a block but is not sure the point is on it - a walker's travel
