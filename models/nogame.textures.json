@@ -58,6 +58,8 @@
       "but_right": { "emissive-trans": { "uri": "../models/osd/but_right.png" } },
       "but_settings": { "emissive-trans": { "uri": "../models/osd/but_settings.png" } },
       "but_getinout": { "emissive-trans": { "uri": "../models/osd/but_getinout.png" } },
+      "but_block": { "emissive-trans": { "uri": "../models/osd/but_block.png" } },
+      "but_dodge": { "emissive-trans": { "uri": "../models/osd/but_dodge.png" } },
       
       "color-atlas-gradient": { "albedo":  {
         "uri":  "../models/models/people/polyperfect/color-atlas-gradient.png",

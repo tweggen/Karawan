@@ -63,6 +63,8 @@ lane_a() {
     run tale-police            tests/game/tale-police.json
     # KAR-588: a second officer within 40 m joins the fight (police backup).
     run tale-police-backup     tests/game/tale-police-backup.json
+    # KAR-604 (combat C5): on touch the lock goes on by itself; the block and dodge buttons act.
+    run tale-touch             tests/game/tale-touch.json
     # KAR-582: the follow camera sits about 13 m behind the hover and 6 m behind the walker.
     run camera-distance        tests/game/camera-distance.json
     # KAR-598: the fullscreen map open over the city the player left does not keep it populated.

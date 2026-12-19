@@ -193,6 +193,19 @@ public static class TestVerbs
     public const string LockedOn = "test.player.lockedOn";
     public const float LockOnFacingDegrees = 25f;
     public const float LockOnWaitSeconds = 2f;
+    /**
+     * KAR-604 (combat C5): the touch controls. Code "on" turns them on as a touch device has them
+     * (debug.option.forceTouchInterface) and reports TouchIs "on" - inject it before entering walk
+     * mode, which builds the on-foot buttons and turns on the automatic lock. The headless game has
+     * no fingers, so TouchButton presses a button as a finger does: code "&lt;texture&gt;:down" or
+     * ":up" (e.g. "but_block.png:down") calls that on-screen button's click factory - the button
+     * WalkTouchButton built - pushes the event it makes and reports TouchButtonIs with that event's
+     * "type:code". Refills stamina on a press (no script depends on stamina).
+     */
+    public const string Touch = "test.touchControls";
+    public const string TouchIs = "test.touchControlsAre";
+    public const string TouchButton = "test.touchButton";
+    public const string TouchButtonIs = "test.touchButtonIs";
     public const string Block = "test.player.block";
     public const string BlockIs = "test.player.blockIs";
     /** A timed parry's block starts this long before the strike's hit test (the window is 0.2 s). */
