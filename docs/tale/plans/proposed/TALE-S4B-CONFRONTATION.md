@@ -437,7 +437,8 @@ is `TaleNarrationBindings.Session == null && NarrationManager.IsIdle()`, checked
 is dispatched and again right before `Start`.
 
 **The `walkup` part** (a sixth TALE strategy part, `WalkUpStrategyPart` + `WalkUpBehavior`; events
-`tale.walkup.started <npc>`, `tale.walkup.talking <npc>`, `tale.walkup.ended <npc>:<reason>` -
+`tale.walkup.started <npc>:<kind>`, `tale.walkup.talking <npc>:<kind>` (kind `racket` or `ask`, KAR-607),
+`tale.walkup.ended <npc>:<reason>` -
 "approach" is taken by the test verb where the *player* walks up):
 - notices (0.5 s), walks at walking pace on the walking floor with `ConfrontBehavior`'s floor and
   line-of-sight code (shared), stops at 1.5 m, faces the player, starts the conversation;

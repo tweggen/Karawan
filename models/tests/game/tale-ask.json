@@ -94,14 +94,16 @@
     },
     {
       "expect": {
-        "type": "tale.walkup.started"
+        "type": "tale.walkup.started",
+        "codeMatches": ":ask$"
       },
       "timeout": 20,
       "comment": "surfaced within a second, then the driver sends it: it walks up with its request"
     },
     {
       "expect": {
-        "type": "tale.walkup.talking"
+        "type": "tale.walkup.talking",
+        "codeMatches": ":ask$"
       },
       "timeout": 40,
       "comment": "it is there and opens its own script - longer than WalkUpBehavior's own 30 s"

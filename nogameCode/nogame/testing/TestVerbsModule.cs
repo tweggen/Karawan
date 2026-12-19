@@ -97,6 +97,16 @@ public class TestVerbsModule : AModule
         });
         _on(Provoke, _onProvoke);
         _on(Traffic, _onTraffic);
+        _on(Rackets, code =>
+        {
+            if (code != "off")
+            {
+                _fail($"{Rackets}: '{code}' - only 'off' is known");
+                return;
+            }
+            I.Get<TaleManager>().Racket.Suspended = true;
+            _push(RacketsAre, "off");
+        });
         _on(ToggleMap, _ => _onToggleMap());
         _on(InFrontOfCar, _ => _inFrontOfCar(0, 0));
         _on(SetCash, _onSetCash);
