@@ -942,7 +942,14 @@ public class TaleModule : AModule
         var (index, chosen) = ApproachChooser.Choose(candidates);
         if (index < 0)
         {
-            _driverState($"nobody to send ({candidates.Count} candidates within {RacketRules.OfferRange} m, cash {gameState.Cash})");
+            /*
+             * KAR-606: and say when no request can be asked because the last walk-up (a racket's
+             * offer counts too) used the 2 game hours' one - a tale-sides flake hid behind this line.
+             */
+            string rate = _taleManager.WalkUps.RateAllows(gameNow)
+                ? ""
+                : $", no walk-up before {_taleManager.WalkUps.NextAllowed:HH:mm} (one per {WalkUpRateBook.GapGameHours} game hours)";
+            _driverState($"nobody to send ({candidates.Count} candidates within {RacketRules.OfferRange} m, cash {gameState.Cash}{rate})");
             return;
         }
         _driverState(null);

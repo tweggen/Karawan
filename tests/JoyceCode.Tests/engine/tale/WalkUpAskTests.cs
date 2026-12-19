@@ -56,6 +56,7 @@ public class WalkUpAskTests
     {
         var book = new WalkUpRateBook();
         Assert.True(book.RateAllows(Noon));
+        Assert.Null(book.NextAllowed);
         Assert.False(book.AskedToday(7, Noon));
 
         book.Stamp(7, Noon);
@@ -65,9 +66,10 @@ public class WalkUpAskTests
         Assert.False(book.AskedToday(7, Noon.AddHours(12)));   // the next game day
         Assert.False(book.AskedToday(8, Noon));
 
-        // The racket's walk-up counts for the rate, for no NPC's day.
+        // The racket's walk-up counts for the rate, for no NPC's day (KAR-606: the driver says until when).
         book.Stamp(-1, Noon.AddHours(3));
         Assert.False(book.RateAllows(Noon.AddHours(4)));
+        Assert.Equal(Noon.AddHours(5), book.NextAllowed);
         // A clock that went back (a load) allows one.
         Assert.True(book.RateAllows(Noon.AddHours(1)));
 
