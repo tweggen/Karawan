@@ -64,7 +64,8 @@ block, drink, hit reaction (stagger). See §6.
 ### 2.1 Stamina (player)
 - A transient value (not saved), e.g. 100, regenerating ~30/s after 0.6 s without spending.
 - Costs: punch 15, dodge 25, run 10/s, block absorbs a hit for 20. At 0 the action is refused
-  (run falls back to walk).
+  (run falls back to walk). *Changed (KAR-610, owner):* running costs nothing. This game
+  deliberately differs from the souls convention here.
 - **Touches:** `WalkController` (run at 22 km/h, `_isFireTriggered`, a new dodge), a small
   `PlayerStamina` service or module, HUD.
 - **Tests:** `test.player.punch` and the fight scripts (`tale-confront` part 2 expects exactly two

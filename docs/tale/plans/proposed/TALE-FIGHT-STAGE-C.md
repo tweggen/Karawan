@@ -42,7 +42,8 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
   strafe-right clip. NPC packs carry idle, run, walk, the right punch and a death; the player's
   `full` pack adds the jumps and the left punch (`models/nogame.animations.json`).
 - **Stamina** (`nogameCode/nogame/modules/fight/StaminaBudget.cs`, KAR-592): 100, regenerating
-  30/s after 0.6 s without spending; a punch costs 15, running 10/s; refused only at 0.
+  30/s after 0.6 s without spending; a punch costs 15; refused only at 0. Running costs nothing
+  (KAR-610, owner; KAR-592 had it spend 10/s).
 - **Controls** (`models/nogame.bindings.json`): attack is LMB / RB, run Left Shift / LB, jump
   Space / A, drink R / B, interact E / Y, change (get in and out) F / X. The right stick, pressed,
   zooms. RMB and MMB are free. The triggers are bound to `brake` and `accelerate` (axes, with a
@@ -81,7 +82,8 @@ Without the wind-up, dodge and parry are pointless, so it comes first.
     steering;
   - **invulnerable for the first 0.3 s:** an NPC strike whose hit test falls in it misses, and
     `tale.confront.dodged` is pushed;
-  - costs 20 stamina; refused at 0, like a punch (being winded does not refuse it);
+  - costs 20 stamina; refused at 0, like a punch (being winded did not refuse it; KAR-610
+    removed the winded state together with the run cost);
   - no punch, drink or second dodge until it ends. It never runs off a ledge (the walk's own
     collision and floor rules apply to the dash).
 - **Stopgap look:** the `Running_Jump` clip (already in the player's pack) over the dash.

@@ -1,3 +1,4 @@
+using System.Linq;
 using nogame.modules.fight;
 using Xunit;
 
@@ -6,7 +7,8 @@ namespace JoyceCode.Tests.engine.tale;
 
 /**
  * KAR-592 (docs/tale/plans/proposed/TALE-FIGHT-STRATEGIES.md §9.3, owner D10): the player's stamina -
- * 100 points, regenerating 30/s after 0.6 s without spending; a punch costs 15, running 10/s.
+ * 100 points, regenerating 30/s after 0.6 s without spending; a punch costs 15. Running costs
+ * nothing (KAR-610).
  */
 public class StaminaBudgetTests
 {
@@ -27,8 +29,6 @@ public class StaminaBudgetTests
         Assert.Equal(30f, StaminaBudget.RegenPerSecond);
         Assert.Equal(0.6f, StaminaBudget.RegenDelay);
         Assert.Equal(15f, StaminaBudget.PunchCost);
-        Assert.Equal(10f, StaminaBudget.RunCostPerSecond);
-        Assert.False(b.IsWinded);
     }
 
 
@@ -55,11 +55,14 @@ public class StaminaBudgetTests
 
 
     [Fact]
-    public void Running_Costs10PerSecond()
+    public void Running_CostsNoStamina_TheBudgetHasNoRunningInIt()
     {
-        var b = new StaminaBudget();
-        for (int i = 0; i < 60; ++i) Assert.True(b.TryRun(1f / 60f));
-        Assert.Equal(90f, b.Value, 0.01f);
+        // KAR-610 (owner): running is free. The budget knows only what costs: no run member, no winded state.
+        var names = typeof(StaminaBudget).GetMembers()
+            .Select(m => m.Name)
+            .Where(n => n.Contains("Run") || n.Contains("Wind"))
+            .ToList();
+        Assert.Empty(names);
     }
 
 
@@ -102,59 +105,12 @@ public class StaminaBudgetTests
 
 
     [Fact]
-    public void RunningKeepsItFromRegenerating()
+    public void Refill_IsFull_AndRegeneratesAtOnce()
     {
         var b = new StaminaBudget();
-        for (int i = 0; i < 120; ++i)
-        {
-            b.TryRun(1f / 60f);
-            b.Tick(1f / 60f);
-        }
-        Assert.Equal(80f, b.Value, 0.01f);
-    }
-
-
-    [Fact]
-    public void OutOfStaminaWhileRunning_WalksUntilItIsBackToTheResumeMark()
-    {
-        var b = new StaminaBudget();
-        int frames = 0;
-        while (b.TryRun(1f / 60f)) { b.Tick(1f / 60f); ++frames; }
-        Assert.InRange(frames, 595, 605);   // 100 / 10 per second, about 10 s
-        Assert.Equal(0f, b.Value, Eps);
-        Assert.True(b.IsWinded);
-
-        // No stutter: one regenerated frame does not let it run again.
-        _tick(b, 0.6f + 1f / 60f);
-        Assert.True(b.Value > 0f);
-        Assert.False(b.TryRun(1f / 60f));
-
-        // Back at RunResumeAt it runs again.
-        _tick(b, StaminaBudget.RunResumeAt / StaminaBudget.RegenPerSecond);
-        Assert.False(b.IsWinded);
-        Assert.True(b.TryRun(1f / 60f));
-    }
-
-
-    [Fact]
-    public void Winded_StillPunches_WhileAnyStaminaIsLeft()
-    {
-        var b = new StaminaBudget();
-        while (b.TryRun(1f / 60f)) { }
-        _tick(b, 0.6f + 0.2f);              // about 6 regenerated, still winded
-        Assert.True(b.IsWinded);
-        Assert.True(b.TryPunch());
-    }
-
-
-    [Fact]
-    public void Refill_IsFull_NotWinded_AndRegeneratesAtOnce()
-    {
-        var b = new StaminaBudget();
-        while (b.TryRun(1f / 60f)) { }
+        while (b.TryPunch()) { }
         b.Refill();
         Assert.Equal(100f, b.Value);
-        Assert.False(b.IsWinded);
         Assert.True(b.TryPunch());
         b.Tick(0.7f);                       // the delay counts from the punch, not from the refill
         Assert.Equal(88f, b.Value, Eps);
@@ -169,8 +125,6 @@ public class StaminaBudgetTests
         b.Tick(0f);
         b.Tick(-1f);
         b.Tick(float.NaN);
-        Assert.Equal(85f, b.Value, Eps);
-        Assert.True(b.TryRun(-1f));         // a negative step spends nothing
         Assert.Equal(85f, b.Value, Eps);
     }
 }
