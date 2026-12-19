@@ -43,6 +43,13 @@ public sealed class WalkUpRateBook
     }
 
 
+    /// <summary>KAR-606: when the next unsolicited walk-up is allowed after the last one; null before any.</summary>
+    public DateTime? NextAllowed
+    {
+        get { lock (_lo) return _last?.AddHours(GapGameHours); }
+    }
+
+
     /// <summary>Did <paramref name="npcId"/> walk up with a request on this game day?</summary>
     public bool AskedToday(int npcId, DateTime gameNow)
     {
