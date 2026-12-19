@@ -105,14 +105,22 @@ public class FragmentOperator : IFragmentOperator
 
             foreach (var quarter in listForestQuarters)
             {
+                /*
+                 * KAR-613: on the block's drawn floor, not on the terrain - which now stays
+                 * below the city's ground, so a character standing on it stood buried under
+                 * the floor (and still close enough to take the player's "E" from a rest).
+                 */
+                var centre = quarter.GetCenterPoint3();
+                var plan = new System.Numerics.Vector2(centre.X, centre.Z);
+                float floorY = engine.streets.generation.BlockFloor.Of(quarter)?.TryHeightAt(plan, out float ground) == true
+                    ? ground + MetaGen.ClusterStreetHeight + MetaGen.QuarterSidewalkOffset
+                    : engine.streets.generation.BuildingFooting.PavementHeightAt(quarter, plan);
                 PositionDescription pod = new()
                 {
                     Fragment = worldFragment,
                     ClusterDesc = _clusterDesc,
                     Quarter = quarter,
-                    Position = I.Get<MetaGen>().Loader.GetWalkingPosAt(
-                        _clusterDesc,
-                        _clusterDesc.Pos + quarter.GetCenterPoint3()),
+                    Position = (_clusterDesc.Pos + centre) with { Y = floorY },
                 };
                 // Trace($"Putting npc in {_clusterDesc.IdString} in {quarter.GetCenterPoint()}");
                 await _placeNPC(ctx, pod); 
