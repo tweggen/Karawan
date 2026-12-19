@@ -303,7 +303,8 @@ public class TaleEntityStrategy : AOneOfStrategy
         }
         if (ev.Code == OfferCode)
         {
-            _mayWalkUp(new RacketOfferPurpose());
+            // KAR-607: an offer sent a frame before the racket was suspended.
+            if (!_taleManager.Racket.Suspended) _mayWalkUp(new RacketOfferPurpose());
             return;
         }
         if (ev.Code == AskCode)
@@ -404,7 +405,7 @@ public class TaleEntityStrategy : AOneOfStrategy
     private void _mayEnforce()
     {
         var npc = _taleManager.GetSchedule(_npcId);
-        if (npc == null || npc.GroupId < 0) return;
+        if (npc == null || npc.GroupId < 0 || _taleManager.Racket.Suspended) return;
         var now = nogame.modules.tale.TaleNarrationBindings.GameNow();
         if (_taleManager.Racket.EnforcedToday(npc.ClusterIndex, npc.GroupId, now)) return;
         var status = _taleManager.GetGroupRacket(npc.ClusterIndex, npc.GroupId, now);

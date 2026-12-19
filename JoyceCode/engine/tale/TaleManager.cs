@@ -1424,7 +1424,8 @@ public class TaleManager
             var key = (npc.ClusterIndex, npc.GroupId);
             if (racketCache == null || !racketCache.TryGetValue(key, out status))
             {
-                status = GetGroup(npc.ClusterIndex, npc.GroupId)?.Type == "criminal"
+                // KAR-607: a suspended racket is as no criminal group - neither offer nor enforcement.
+                status = !Racket.Suspended && GetGroup(npc.ClusterIndex, npc.GroupId)?.Type == "criminal"
                     ? GetGroupRacket(npc.ClusterIndex, npc.GroupId, gameNow)
                     : null;
                 if (racketCache != null) racketCache[key] = status;

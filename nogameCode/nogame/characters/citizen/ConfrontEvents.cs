@@ -64,7 +64,9 @@ public static class ConfrontEvents
 
 
     /* KAR-548: the walk-up (plan §2.9) and the racket's payment. */
+    /** "&lt;npc&gt;:&lt;kind&gt;" (WalkUpCode): kind is "racket" or "ask" (KAR-607). */
     public const string WalkUpStarted = "tale.walkup.started";
+    /** "&lt;npc&gt;:&lt;kind&gt;", as WalkUpStarted. */
     public const string WalkUpTalking = "tale.walkup.talking";
     public const string WalkUpEnded = "tale.walkup.ended";
     /** "&lt;npc&gt;:&lt;amount&gt;:&lt;cashAfter&gt;" when the player pays protection. */
@@ -78,6 +80,13 @@ public static class ConfrontEvents
     public const string ReasonBusy = "busy";
     public const string ReasonWalkedOff = "walked_off";
     public const string ReasonHit = "hit";
+
+
+    /**
+     * KAR-607: the code of tale.walkup.started and _talking - the NPC and why it walks up, so a
+     * script waiting for one kind cannot be satisfied by another NPC's walk-up of another kind.
+     */
+    public static string WalkUpCode(int npcId, string kind) => $"{npcId}:{kind ?? "none"}";
 
 
     public static void Push(string type, string code)

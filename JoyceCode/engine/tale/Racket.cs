@@ -82,6 +82,13 @@ public sealed class RacketBook
     public int WalkingUp { get; set; } = -1;
 
 
+    /**
+     * KAR-607: no racket at all - no offer, no enforcement - while set. Declared test state
+     * (test.tale.rackets off) for a script whose walk-up must be someone else's; the game never sets it.
+     */
+    public bool Suspended { get; set; }
+
+
     public bool ApproachedToday(int cluster, int group, DateTime gameNow) => _today(_approached, cluster, group, gameNow);
     public bool EnforcedToday(int cluster, int group, DateTime gameNow) => _today(_enforced, cluster, group, gameNow);
     public void StampApproach(int cluster, int group, DateTime gameNow) { lock (_lo) _approached[(cluster, group)] = gameNow; }

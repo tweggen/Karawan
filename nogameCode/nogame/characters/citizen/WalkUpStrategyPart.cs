@@ -17,6 +17,8 @@ namespace nogame.characters.citizen;
 public interface IWalkUpPurpose
 {
     string Script { get; }
+    /** KAR-607: why it walks up, in tale.walkup.started / talking ("&lt;npc&gt;:&lt;kind&gt;"), so a script can tell a racket's walk-up from an ask's. */
+    string Kind { get; }
     void OnStarted(NpcSchedule npc);
     void OnTalking(NpcSchedule npc);
     void OnEnded(NpcSchedule npc, string reason);
@@ -31,7 +33,9 @@ public interface IWalkUpPurpose
 public sealed class RacketOfferPurpose : IWalkUpPurpose
 {
     public const string ScriptName = "tale.racket";
+    public const string KindName = "racket";
     public string Script => ScriptName;
+    public string Kind => KindName;
 
     public void OnStarted(NpcSchedule npc)
     {
@@ -57,7 +61,9 @@ public sealed class RacketOfferPurpose : IWalkUpPurpose
  */
 public sealed class RequestOfferPurpose : IWalkUpPurpose
 {
+    public const string KindName = "ask";
     public string Script => null;
+    public string Kind => KindName;
 
     public void OnStarted(NpcSchedule npc)
     {
@@ -128,7 +134,7 @@ public class WalkUpStrategyPart : AEntityStrategyPart
         if (script == null) { BreakOff(ConfrontEvents.ReasonBusy); return; }
         Talking = true;
         _conversation = TaleConversationStarter.Begin(_engine, NpcId, script, _onConversationEnded);
-        ConfrontEvents.Push(ConfrontEvents.WalkUpTalking, NpcId.ToString());
+        ConfrontEvents.Push(ConfrontEvents.WalkUpTalking, ConfrontEvents.WalkUpCode(NpcId, Purpose?.Kind));
         Purpose?.OnTalking(TaleManager.GetSchedule(NpcId));
     }
 
@@ -153,7 +159,7 @@ public class WalkUpStrategyPart : AEntityStrategyPart
             // same distance would never let it see (see ConfrontStrategyPart).
             MaxDistance = short.MaxValue
         });
-        ConfrontEvents.Push(ConfrontEvents.WalkUpStarted, NpcId.ToString());
+        ConfrontEvents.Push(ConfrontEvents.WalkUpStarted, ConfrontEvents.WalkUpCode(NpcId, Purpose?.Kind));
     }
 
 

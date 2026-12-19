@@ -578,4 +578,34 @@ public class TakingSidesTests
         Assert.True(found < targets.IndexOf("offer_side_pay"));
         Assert.Contains("{props.npc.group_rival_name}", nodes["sided_against"]!.ToJsonString());
     }
+
+
+    /**
+     * KAR-607: with cash, a member of a criminal group would walk up with its racket before the
+     * asker; a suspended racket (test.tale.rackets off) sends neither offer nor enforcement, and the
+     * ask still comes.
+     */
+    [Fact]
+    public void ASuspendedRacket_SendsNoOfferAndLeavesTheAsk()
+    {
+        var tm = Setup();
+        var asker = tm.GetSchedule(Id(0));
+        Assert.Equal(ApproachCode.Offer, tm.ApproachCodeOf(asker, T0, canPay: true));
+
+        tm.Racket.Suspended = true;
+        Assert.Equal(ApproachCode.None, tm.ApproachCodeOf(asker, T0, canPay: true));
+        // A refused racket is not enforced either.
+        asker.Properties[RacketRules.FactRefusedDay] = RacketRules.DayOf(T0);
+        Assert.Equal(ApproachCode.None, tm.ApproachCodeOf(asker, T0, canPay: true));
+        Assert.Equal("side_pay", tm.FindPlayerOffer(asker.NpcId, T0)?.Type);
+    }
+
+
+    [Fact]
+    public void AWalkUpsCodeNamesTheNpcAndWhyItComes()
+    {
+        Assert.Equal("125:ask", global::nogame.characters.citizen.ConfrontEvents.WalkUpCode(125, "ask"));
+        Assert.Equal("269:racket", global::nogame.characters.citizen.ConfrontEvents.WalkUpCode(269, "racket"));
+        Assert.Equal("7:none", global::nogame.characters.citizen.ConfrontEvents.WalkUpCode(7, null));
+    }
 }

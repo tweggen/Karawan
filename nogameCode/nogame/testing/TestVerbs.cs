@@ -136,6 +136,13 @@ public static class TestVerbs
     public const int InFrontOfCarTries = 5;
 
 
+    /**
+     * KAR-607: "off" - no gang walks up to offer protection or comes to enforce it for the rest of the
+     * run (RacketBook.Suspended): declared test state (rule c024cefd) for a script whose walk-up must
+     * be another NPC's - a racket near the start otherwise walks up first. Reports RacketsAre "off".
+     */
+    public const string Rackets = "test.tale.rackets";
+    public const string RacketsAre = "test.tale.racketsAre";
     public const string Traffic = "test.world.traffic";
     public const string TrafficStopped = "test.world.trafficStopped";
     /**

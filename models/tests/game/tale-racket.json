@@ -61,14 +61,16 @@
     },
     {
       "expect": {
-        "type": "tale.walkup.started"
+        "type": "tale.walkup.started",
+        "codeMatches": ":racket$"
       },
       "timeout": 30,
       "comment": "the driver sends it: it walks up"
     },
     {
       "expect": {
-        "type": "tale.walkup.talking"
+        "type": "tale.walkup.talking",
+        "codeMatches": ":racket$"
       },
       "timeout": 40,
       "comment": "it is there and starts the racket dialogue - longer than WalkUpBehavior's own 30 s, so a walk-up that gives up shows its reason in the log first"
@@ -214,14 +216,16 @@
     },
     {
       "expect": {
-        "type": "tale.walkup.started"
+        "type": "tale.walkup.started",
+        "codeMatches": ":racket$"
       },
       "timeout": 30,
       "comment": "the driver sends it: it walks up"
     },
     {
       "expect": {
-        "type": "tale.walkup.talking"
+        "type": "tale.walkup.talking",
+        "codeMatches": ":racket$"
       },
       "timeout": 40,
       "comment": "it is there and starts the racket dialogue - longer than WalkUpBehavior's own 30 s, so a walk-up that gives up shows its reason in the log first"
