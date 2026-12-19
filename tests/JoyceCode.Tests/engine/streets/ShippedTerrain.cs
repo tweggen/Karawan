@@ -220,6 +220,7 @@ internal static class ShippedTerrain
         private readonly Vector2 _v2Origin;
         private readonly object _lo = new();
         private readonly Dictionary<long, float[,]> _grids = new();
+        internal Func<float, float, float, float> Post;
 
 
         internal Conformed(global::engine.streets.StreetHeightField field, in Vector2 v2Origin)
@@ -257,6 +258,7 @@ internal static class ShippedTerrain
                         h = global::engine.streets.StreetHeightField.Blend(h, wanted, influence);
                     }
 
+                    if (null != Post) h = Post(x, z, h);
                     graded[ez, ex] = h;
                 }
             }
@@ -285,6 +287,14 @@ internal static class ShippedTerrain
      * The conformed ground of one city on the shipped terrain.
      */
     internal static Conformed ConformedOf(ClusterDesc clusterDesc, StrokeStore strokeStore)
+        => ConformedOf(clusterDesc, strokeStore, null);
+
+
+    /**
+     * The conformed ground with <paramref name="post"/> applied to every graded sample (x, z,
+     * height -> height), as a pass after ClusterConformElevationOperator.Grade would (KAR-613).
+     */
+    internal static Conformed ConformedOf(ClusterDesc clusterDesc, StrokeStore strokeStore, Func<float, float, float, float> post)
     {
         var source = clusterDesc.StreetHeightSource;
 
@@ -292,7 +302,7 @@ internal static class ShippedTerrain
             strokeStore.GetStrokes(), sp => source.GroundHeightAt(sp),
             global::engine.streets.StreetHeightField.DefaultRadius);
 
-        return new Conformed(field, new Vector2(clusterDesc.Pos.X, clusterDesc.Pos.Z));
+        return new Conformed(field, new Vector2(clusterDesc.Pos.X, clusterDesc.Pos.Z)) { Post = post };
     }
 
 
