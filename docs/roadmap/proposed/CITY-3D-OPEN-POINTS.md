@@ -1937,6 +1937,10 @@ left. Source locations were re-checked on 2026-08-30 against HEAD `40748066`.
 >   - A 6 m reach is a middle ground: 0.13 % / 2.1 %, 10 270 samples lowered.
 >   - The remaining fix is a retaining wall along deep cuttings, or the finer grid inside cities
 >     discussed below. Either is an owner decision.
+> - **What stood on the terrain** inside a city (and so went under the floor) was audited in
+>   KAR-614. The rest-point stand, the taxi passengers and guest, and the walking fallbacks now
+>   stand on the drawn floor or the junction's surface. The rest re-floor at runtime or lie
+>   outside cities.
 > - The text below is the history.
 
 **Measured** against the shipped `GroundOperator` diamond-square terrain (gradient

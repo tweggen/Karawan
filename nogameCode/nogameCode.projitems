@@ -72,6 +72,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\ShopPlacement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\GenerateTreesOperator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\TreePlacement.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\PolytopePlacement.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\HouseDescription.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\HouseInstanceGenerator.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)nogame\cities\RestBehavior.cs" />

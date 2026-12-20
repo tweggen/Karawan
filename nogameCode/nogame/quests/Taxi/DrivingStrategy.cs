@@ -42,7 +42,15 @@ public class DrivingStrategy : AEntityStrategyPart
         try
         {
             var loader = I.Get<MetaGen>().Loader;
-            var v3Ground = loader.GetWalkingPosAt(DestinationPosition);
+            /*
+             * KAR-614: the guest stands on the built surface at the destination junction, as
+             * the marker does (OnEnter). GetWalkingPosAt is the terrain plus the pavement's
+             * offset, and since KAR-613 the terrain lies below the city.
+             */
+            var v3Ground = DestinationPosition with
+            {
+                Y = loader.GetCitySurfaceHeightAt(DestinationPosition)
+            };
 
             if (!loader.TryGetFragment(Fragment.PosToIndex3(v3Ground), out var worldFragment))
             {

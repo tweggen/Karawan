@@ -58,11 +58,25 @@ public class TaxiNpcSpawnerModule : AModule
         new(() => new GoalMarkerSpinBehavior());
 
 
+    /**
+     * KAR-614: where a waiting passenger's 1 m cube stands - on the city surface at the
+     * block's first corner junction (Loader.GetCitySurfaceHeightAt, exact at a junction),
+     * its centre half a metre up. It used to take the terrain + 2, which since KAR-613 lies
+     * below the junction, and before that stood above or below it by the cut or fill.
+     */
+    public const float PassengerHalfSize = 0.5f;
+
+    internal static Vector3 PassengerPositionOf(ClusterDesc clusterDesc, Quarter quarter)
+    {
+        Vector3 v3World = clusterDesc.Pos + quarter.GetDelims().First().StreetPoint.Pos3;
+        v3World.Y = I.Get<MetaGen>().Loader.GetCitySurfaceHeightAt(v3World) + PassengerHalfSize;
+        return v3World;
+    }
+
+
     private void _spawnSingleNpcLT(ClusterDesc clusterDesc, Quarter quarter, RandomSource rnd)
     {
-        Vector3 v3Local = quarter.GetDelims().First().StreetPoint.Pos3;
-        Vector3 v3World = clusterDesc.Pos + v3Local;
-        v3World.Y = clusterDesc.GroundHeightAt(v3World) + 2f;
+        Vector3 v3World = PassengerPositionOf(clusterDesc, quarter);
 
         var eNpcRoot = _engine.CreateEntity($"taxi.npc {clusterDesc.Name}");
 
@@ -200,9 +214,7 @@ public class TaxiNpcSpawnerModule : AModule
                     {
                         if (_isTaxiQuestActive)
                         {
-                            Vector3 v3Local = quarter.GetDelims().First().StreetPoint.Pos3;
-                            Vector3 v3World = clusterDesc.Pos + v3Local;
-                            v3World.Y = clusterDesc.GroundHeightAt(v3World) + 2f;
+                            Vector3 v3World = PassengerPositionOf(clusterDesc, quarter);
                             _hiddenRecords.Add(new NpcRecord
                             {
                                 ClusterDesc = clusterDesc,

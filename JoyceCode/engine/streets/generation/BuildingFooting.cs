@@ -261,6 +261,46 @@ public static class BuildingFooting
 
 
     /**
+     * KAR-614: the drawn floor height at a plan position, if the position is on ANY of these
+     * blocks - for a caller that has a city but not the block. Each block's cap (BlockFloor)
+     * decides; a position no cap covers - a road, open ground - answers false, and the
+     * caller falls back to its own surface (the road, or the terrain over open ground).
+     *
+     * Since KAR-613 the terrain inside a city lies below the block floors, so a caller that
+     * fell straight back to the terrain put its walker under the floor.
+     *
+     * A linear scan with an AABB prefilter: QuarterStore's octree is keyed at a fixed Y
+     * and misses blocks on a hill, and the callers are fallbacks, not per-frame queries.
+     */
+    public static bool TryFloorHeightAt(
+        IEnumerable<Quarter> quarters, in Vector2 v2Cluster, out float height)
+    {
+        height = 0f;
+        if (null == quarters) return false;
+
+        foreach (var quarter in quarters)
+        {
+            if (null == quarter || quarter.IsInvalid()) continue;
+            var aabb = quarter.AABB;
+            if (v2Cluster.X < aabb.AA.X || v2Cluster.X > aabb.BB.X
+                || v2Cluster.Y < aabb.AA.Z || v2Cluster.Y > aabb.BB.Z)
+            {
+                continue;
+            }
+
+            var floor = BlockFloor.Of(quarter);
+            if (null != floor && floor.TryHeightAt(v2Cluster, out float ground))
+            {
+                height = _pavementOf(ground);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /**
      * The pavement height at a plan position, if that position is ON this block.
      *
      * For a caller that HAS a block but is not sure the point is on it - a walker's travel
