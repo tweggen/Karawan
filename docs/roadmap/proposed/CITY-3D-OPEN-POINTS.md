@@ -1909,6 +1909,36 @@ left. Source locations were re-checked on 2026-08-30 against HEAD `40748066`.
 
 ## 2.1 Terrain still buries block interiors
 
+> ✅ **Mostly fixed by KAR-613 (2026-12-19)**, after an owner report of terrain over a kerb
+> with NPCs walking through it. The owner's rule: keep the terrain below the city's own ground
+> *without sacrificing the hills and valleys*. Re-measured first on the shipped city (seventy
+> "mydear" cities, grade separation on, 4 m grid, `TerrainUnderCityTests`). It is worse than
+> the numbers below, which predate grade separation: **31.3 % of block area and 14.3 % of the
+> kerb rim were under terrain**, by a median 3.6 m (p90 14.2 m, max 63.6 m). Terrain also
+> stood above **4.6 % of the ground carriageways** and **5.0 % of the verges** of roads with no
+> block (where their walking lanes run).
+>
+> - **The fix.** `streets.generation.TerrainCeiling` runs after the grading in
+>   `ClusterConformElevationOperator`:
+>   - *Block floors:* no sample stands above the floor's lowest point within one cell of it
+>     (`BlockFloor.TryBoundsOver` over that square, minus 5 cm). The terrain is drawn as two
+>     triangles per cell, so this keeps the whole mesh below every floor, not only the samples.
+>   - *Roads:* a sample on a carriageway or its 2 m verge stays below the road surface there.
+> - **After:**
+>   - blocks and kerb rim: **0 %** buried;
+>   - carriageways: **0.32 %**;
+>   - verges: **3.4 %**.
+> - **The hills.** Only **3 079 of 2.26 million samples on open ground** are lowered (median
+>   1.0 m, p90 3.4 m, max 16.4 m), all within one cell of a floor. Every other sample keeps its
+>   height.
+> - **Open: what is left on the roads.** Applying the full cell to roads too would clear them,
+>   but it pulls the hillside beside a road in a cutting down to road level a cell wide: 53 246
+>   open-ground samples, up to 40.5 m. That breaks the owner's rule, so it is not done.
+>   - A 6 m reach is a middle ground: 0.13 % / 2.1 %, 10 270 samples lowered.
+>   - The remaining fix is a retaining wall along deep cuttings, or the finer grid inside cities
+>     discussed below. Either is an owner decision.
+> - The text below is the history.
+
 **Measured** against the shipped `GroundOperator` diamond-square terrain (gradient
 **15.6–16.6 % over a 20 m cell** at the median, relief **57–60 m inside a 200 m window**):
 **18–25 % of block AREA is under terrain, median burial 2.3–2.6 m, p90 ~10 m** — but only

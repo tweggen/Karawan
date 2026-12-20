@@ -616,6 +616,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\SidewalkRing.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\PavementWalk.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\BlockFloor.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\TerrainCeiling.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\BuildingFooting.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\CitySurface.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)engine\streets\generation\RoadSurface.cs" />

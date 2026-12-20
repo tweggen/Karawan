@@ -1408,7 +1408,18 @@ public class TestVerbsModule : AModule
             _fail($"{WalkToRest}: no polytope has been placed yet");
             return;
         }
-        var toward = ((Vector3)player - rest.Stand) with { Y = 0f };
+        /*
+         * KAR-613: walk in with the ball AHEAD of the camera, as a player walks up to it. "E"
+         * goes to the best-scored prompt, and the score weights what is in front of the camera
+         * (ANearbyBehavior: x0.5 ahead, x2 behind). Approached from the player's side, the ball
+         * could end up behind the camera, and an NPC three metres ahead took the "E" - it had
+         * stood on terrain that rose over the block, metres higher, until the terrain was kept
+         * below the city.
+         */
+        var camForward = I.Get<engine.news.EmissionContext>().CameraForward with { Y = 0f };
+        var toward = camForward.LengthSquared() > 1e-4f
+            ? -Vector3.Normalize(camForward)
+            : ((Vector3)player - rest.Stand) with { Y = 0f };
         toward = toward.LengthSquared() > 1e-4f ? Vector3.Normalize(toward) : Vector3.UnitX;
         var stand = rest.Stand + toward * metres;
         var ePlayer = _engine.Player.Value;

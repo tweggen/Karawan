@@ -66,6 +66,7 @@ public class ClusterConformElevationOperator : IOperator
 
     private readonly object _lo = new();
     private StreetHeightField _field;
+    private streets.generation.TerrainCeiling _ceiling;
 
 
     /**
@@ -121,7 +122,7 @@ public class ClusterConformElevationOperator : IOperator
             return;
         }
 
-        Grade(field, new Vector2(_clusterDesc.Pos.X, _clusterDesc.Pos.Z), erSource, esTarget);
+        Grade(field, new Vector2(_clusterDesc.Pos.X, _clusterDesc.Pos.Z), erSource, esTarget, _ensureCeiling());
     }
 
 
@@ -132,12 +133,17 @@ public class ClusterConformElevationOperator : IOperator
      * @param v2Origin
      *     World position of the cluster's centre, since the field is in cluster relative
      *     coordinates and an elevation segment is not.
+     * @param ceiling
+     *     KAR-613: after grading, no sample stands above the city's drawn block floors
+     *     (streets.generation.TerrainCeiling, sound over the two-triangle mesh). Null leaves
+     *     the graded height as it is.
      */
     internal static void Grade(
         StreetHeightField field,
         in Vector2 v2Origin,
         ElevationSegment erSource,
-        ElevationSegment esTarget)
+        ElevationSegment esTarget,
+        streets.generation.TerrainCeiling ceiling = null)
     {
         /*
          * Sample spacing over the segment's own extent.
@@ -158,6 +164,10 @@ public class ClusterConformElevationOperator : IOperator
         float stepZ = esTarget.nVert > 1
             ? (esTarget.Rect2.B.Y - esTarget.Rect2.A.Y) / (esTarget.nVert - 1)
             : 0f;
+        /*
+         * KAR-613: a sample's triangles reach one cell from it, in X and in Z.
+         */
+        float reach = Single.Max(stepX, stepZ);
 
         for (int tez = 0; tez < esTarget.nVert; tez++)
         {
@@ -178,6 +188,16 @@ public class ClusterConformElevationOperator : IOperator
                         new Vector2(x, z) - v2Origin, out float wanted, out float influence))
                 {
                     epx.Height = StreetHeightField.Blend(epx.Height, wanted, influence);
+                }
+
+                /*
+                 * KAR-613 (owner): the terrain stays below the city's own ground. Only a
+                 * sample within one cell of a block floor can be lowered, and only to just
+                 * below it; the hills elsewhere keep the height they have.
+                 */
+                if (null != ceiling)
+                {
+                    epx.Height = Single.Min(epx.Height, ceiling.At(new Vector2(x, z), reach));
                 }
 
                 esTarget.Elevations[tez, tex] = epx;
@@ -241,6 +261,33 @@ public class ClusterConformElevationOperator : IOperator
         {
             _field ??= field;
             return _field;
+        }
+    }
+
+
+    /**
+     * KAR-613: the city's block floors, once per city. Built outside the lock for the reason
+     * _ensureField is: QuarterStore() may trigger the city's generation (quarters are traced
+     * in the same trigger as the streets, before any cluster operator, and read only the
+     * street heights - never this layer).
+     */
+    private streets.generation.TerrainCeiling _ensureCeiling()
+    {
+        lock (_lo)
+        {
+            if (null != _ceiling) return _ceiling;
+        }
+
+        var ceiling = new streets.generation.TerrainCeiling(
+            _clusterDesc.QuarterStore().GetQuarters(),
+            _clusterDesc.StrokeStore().GetStrokes(),
+            _clusterDesc.StreetHeightSource,
+            new Vector2(_clusterDesc.Pos.X, _clusterDesc.Pos.Z));
+
+        lock (_lo)
+        {
+            _ceiling ??= ceiling;
+            return _ceiling;
         }
     }
 
