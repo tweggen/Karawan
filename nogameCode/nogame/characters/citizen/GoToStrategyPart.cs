@@ -75,6 +75,17 @@ public class GoToStrategyPart : AEntityStrategyPart
             {
                 return onBlock;
             }
+
+            /*
+             * KAR-614: a destination on another block stands on that block's drawn floor.
+             * The terrain is under it since KAR-613.
+             */
+            if (engine.streets.generation.BuildingFooting.TryFloorHeightAt(
+                    cd.QuarterStore()?.GetQuarters(), new Vector2(v3Cluster.X, v3Cluster.Z),
+                    out float onAnyBlock))
+            {
+                return onAnyBlock;
+            }
         }
 
         return builtin.modules.satnav.desc.NavJunction.WalkingHeightOf(

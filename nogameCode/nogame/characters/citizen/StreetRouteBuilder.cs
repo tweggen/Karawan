@@ -49,6 +49,18 @@ public static class StreetRouteBuilder
             return 0f;
         }
 
+        /*
+         * KAR-614: off the lanes but on a block, the walker stands on the block's drawn
+         * floor; the terrain is under it since KAR-613.
+         */
+        if (engine.streets.generation.BuildingFooting.TryFloorHeightAt(
+                clusterDesc.QuarterStore()?.GetQuarters(),
+                new Vector2(v3Position.X - clusterDesc.Pos.X, v3Position.Z - clusterDesc.Pos.Z),
+                out float onBlock))
+        {
+            return onBlock;
+        }
+
         return builtin.modules.satnav.desc.NavJunction.WalkingHeightOf(
             clusterDesc.GroundHeightAt(v3Position));
     }

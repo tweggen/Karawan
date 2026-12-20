@@ -67,16 +67,15 @@ public class GeneratePolytopeOperator : IFragmentOperator
                     MaxDistance = 800f
                 }});
         /*
-         * Estates carry the block they belong to, so this stands on the block's pad
-         * rather than on the cluster average.
+         * KAR-614: on the drawn block floor at the estate's centre (PolytopePlacement), not
+         * on the block's fitted pad, which the floor is not.
          */
         var v3EstateCenter = estate.GetCenter();
-        float padY = null != estate.Quarter
-            ? estate.Quarter.GroundHeightAt(new Vector2(v3EstateCenter.X, v3EstateCenter.Z))
-            : _clusterDesc.AverageHeight;
+        float standY = PolytopePlacement.StandHeightOf(estate.Quarter, v3EstateCenter)
+                       ?? _clusterDesc.AverageHeight + 2.5f;
         var vPos =
             (_clusterDesc.Pos - worldFragment.Position +
-            v3EstateCenter) with { Y = padY + 2.5f };
+            v3EstateCenter) with { Y = standY };
         worldFragment.AddStaticInstance(
             0x00000001,
             "nogame.furniture.polytopeStand", modelStand.ModelNodeTree.RootNode.InstanceDesc,
