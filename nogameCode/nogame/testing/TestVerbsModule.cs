@@ -849,6 +849,7 @@ public class TestVerbsModule : AModule
         var player = TaleNarrationBindings.TryGetGameState()?.PlayerPosition ?? at;
         var away = _approachDirection(at, player, PunchReach, p.E);
         _approached = p.E;
+        _approachedNpcId = p.Id;
         _walkTo(at + away * PunchReach, at, () => _push(Approached, p.Id.ToString()));
     }
 
@@ -877,6 +878,7 @@ public class TestVerbsModule : AModule
         if (code != null && code.StartsWith("npc:")) int.TryParse(code[4..], out npcId);
         else if (_approached.IsAlive && _approached.Has<engine.tale.components.TaleNpcId>())
             npcId = _approached.Get<engine.tale.components.TaleNpcId>().NpcId;
+        else npcId = _approachedNpcId;   // KAR-611: killed - its body is gone, the HUD is asked about it all the same
         var hud = nogame.modules.fight.FightHudModule.Current;
         if (hud == null)
         {
@@ -1948,6 +1950,7 @@ public class TestVerbsModule : AModule
         // and report its start before this reports Provoked (a script waiting for Provoked
         // would drop the start).
         _approached = p.E;   // the one test.player.punch aims at
+        _approachedNpcId = p.Id;
         _walkTo(at + away * ProvokeDistance, at, () =>
         {
             tm.ApplyPlayerTrust(p.Npc, -1f, TaleNarrationBindings.GameNow());   // the one writer of Trust[-1]; clamps to 0
@@ -2037,6 +2040,8 @@ public class TestVerbsModule : AModule
 
 
     private Entity _approached;
+    /** KAR-611: the approached NPC's id - kept when its entity is gone (a killed NPC's body is removed). */
+    private int _approachedNpcId = -1;
 
     private static readonly Dc _dcVerbs = Dc.TaleEntity;
 

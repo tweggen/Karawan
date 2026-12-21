@@ -52,6 +52,7 @@ public class TaleSpawnOperator : ISpawnOperator
                            "TaleSpawnOperator requires a TaleManager; TaleModule likely failed to activate.");
         _taleManager.OnInterruptSet = _onInterruptSet;
         _taleManager.OnHold = DematerializeNpc;
+        _taleManager.OnRemoveDead = DematerializeNpc;   // KAR-611: a dead NPC's body, once it has lain
     }
 
 
@@ -79,7 +80,7 @@ public class TaleSpawnOperator : ISpawnOperator
                 var e = entity;
                 I.Get<HierarchyApi>().Delete(ref e);
             }
-            Trace(_dc, $"NPC {npcId} taken out of the world (held by the player) at {worldPos}.");
+            Trace(_dc, $"NPC {npcId} taken out of the world ({(_taleManager.IsDead(npcId) ? "dead" : "held by the player")}) at {worldPos}.");
         });
     }
 
@@ -600,7 +601,8 @@ public class TaleSpawnOperator : ISpawnOperator
                      * it has already removed its entities and would never take this
                      * one along. Drop it; the NPC respawns wherever it stands.
                      */
-                    if (!_loader.TryGetFragment(idxFragment, out _) || _taleManager.IsHeldByPlayer(npcId))
+                    if (!_loader.TryGetFragment(idxFragment, out _) || _taleManager.IsHeldByPlayer(npcId)
+                        || _taleManager.IsDead(npcId))
                     {
                         Trace(_dc, $"Fragment {idxFragment} went away while NPC {npcId} was in creation; dropping it.");
                         e.Disable();

@@ -249,11 +249,17 @@ public class FightStrategy : AOneOfStrategy
             Trace(_dc, $"NPC {NpcId}: {ended} ends ({EndReason}), {_tactic.Id} goes on with {move.Part}.");
             _prepare(move);
             TriggerStrategy(move.Part);
-            if (move.Part == FightParts.Down) ConfrontEvents.Push(ConfrontEvents.Down, NpcId.ToString());
+            if (move.Part == FightParts.Down)
+            {
+                ConfrontEvents.Push(ConfrontEvents.Down, NpcId.ToString());
+                // KAR-611 (owner): losing a fight kills - it falls and never gets up.
+                if (TaleManager.Kill(NpcId, ConfrontEvents.KilledInFight))
+                    ConfrontEvents.Push(ConfrontEvents.Killed, $"{NpcId}:{ConfrontEvents.KilledInFight}");
+            }
             return;
         }
 
-        if (ended == FightParts.Down) ConfrontEvents.Push(ConfrontEvents.Up, NpcId.ToString());
+        if (ended == FightParts.Down && !TaleManager.IsDead(NpcId)) ConfrontEvents.Push(ConfrontEvents.Up, NpcId.ToString());
         _parent.GiveUpStrategy(this);
     }
 

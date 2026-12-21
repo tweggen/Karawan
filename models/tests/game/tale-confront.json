@@ -1,6 +1,6 @@
 {
   "name": "tale-confront",
-  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1), the player dodges one strike (KAR-601) and it strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back five times and it goes down (KAR-587: fight health, no more fleeing for fear); (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
+  "description": "KAR-546/547 (S4b B-c, B-d): (1) the player punches a hustler, it hits back (T1), the player dodges one strike (KAR-601) and it strikes until the player, standing still, is knocked out; (2) a hustler holding a grudge (T2) walks up and strikes, the player hits back five times and it goes down (KAR-587: fight health, no more fleeing for fear) and dies (KAR-611); (3) another one walks up, the player boards the ship and it breaks off; (4) a fighter with a groupmate nearby walks up, the groupmate backs it up (T3), and both break off when the player boards the ship (headless, tests/run-game-script.sh)",
   "globalTimeout": 300,
   "steps": [
     {
@@ -254,11 +254,19 @@
     },
     {
       "expect": {
+        "type": "tale.npc.killed",
+        "codeMatches": ":fight$"
+      },
+      "timeout": 2,
+      "comment": "KAR-611 (owner): losing a fight kills"
+    },
+    {
+      "expect": {
         "type": "tale.confront.ended",
         "codeMatches": ":down$"
       },
       "timeout": 15,
-      "comment": "it gets up after 6 s and the fight ends lost_to_player (tale-fight-down shows the rest)"
+      "comment": "it lies for 6 s, its body is taken away and the fight ends lost_to_player (tale-fight-down shows the rest)"
     },
     {
       "sleep": 1000

@@ -184,6 +184,7 @@ Every new clip re-bakes the animation collections it joins (S4b B-b measured +7 
 
 ## 7. Not in this proposal
 
-- Weapons beyond fists and kicks; NPC death; fights between NPCs as a visible scene.
+- Weapons beyond fists and kicks; fights between NPCs as a visible scene. (NPC death came with
+  KAR-611: losing a fight or being run over kills.)
 - Difficulty settings, levelling, souls-like currency loss on death (the mugging already plays
   that role).

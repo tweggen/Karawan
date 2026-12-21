@@ -84,7 +84,9 @@ public class EntityStrategy : AOneOfStrategy
     
     
     /**
-     * If recover or flee gives up, we switch to recover.
+     * Flee gives up: walk on. Recover gives up: KAR-611 (owner) - a vehicle kills, so the citizen
+     * does not get up; its body has lain RecoverStrategy's time and is removed. Ambient citizens are
+     * anonymous: the spawner keeps the street populated with new ones.
      */
     public override void GiveUpStrategy(IStrategyPart strategy)
     {
@@ -92,9 +94,15 @@ public class EntityStrategy : AOneOfStrategy
         {
             Warning("We should not receive a give up walk");
         }
-        else if (
-            strategy == Strategies["recover"]
-            || strategy == Strategies["flee"])
+        else if (strategy == Strategies["recover"])
+        {
+            if (_entity.IsAlive)
+            {
+                Trace("citizen killed by a vehicle; its body is removed.");
+                I.Get<Engine>().AddDoomedEntity(_entity);
+            }
+        }
+        else if (strategy == Strategies["flee"])
         {
             _lastPositionDescription = _walkNavigator.Position;
             TriggerStrategy("walk");

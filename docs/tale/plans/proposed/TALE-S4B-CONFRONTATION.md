@@ -742,7 +742,8 @@ stamps and `WalkingUp`, the starter's override path, the driver priority (a pure
 
 - NPC weapons beyond fists, kicks, an NPC hand collider (`NpcMelee` stays unused).
 - Authority (police) breaking up fights or arresting the player.
-- NPC health and death from the player's punches (fear decides, as today).
+- NPC health and death from the player's punches (fear decides, as today). Both came later:
+  fight health in KAR-587, and death in KAR-611 (losing a fight or being run over kills).
 - Fights between NPCs as a visible scene (the DES resolves them abstractly).
 - A player-facing standing display (roadmap §7).
 

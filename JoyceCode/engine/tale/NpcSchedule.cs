@@ -98,6 +98,13 @@ public class NpcSchedule
      */
     public bool HeldByPlayer;
 
+    /**
+     * KAR-611: the NPC was killed (run over, or lost a fight). It is out of the world for good:
+     * never materialised again, takes part in no tick, encounter or gossip, and belongs to no
+     * group. Saved (TaleManager.Kill marks it deviated).
+     */
+    public bool IsDead;
+
     /// <summary>
     /// TALE S0 W3: the player has touched this NPC — it is flagged, holds a
     /// trust value toward the player (Trust[-1]) or remembers a player_fact.*.

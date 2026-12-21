@@ -135,7 +135,7 @@ and the NPC's fear is at most the ceiling *or* the style ignores fear for starti
 | Part | Class | What it does | Gives up to |
 |---|---|---|---|
 | `engage` | `EngageStrategyPart` + `ConfrontBehavior` (renamed `EngageBehavior`) | notice, close in, strike, stagger: today's behaviour, numbers from the style. The fear break-off (`:165`) applies only if `FleesOnFear`. | `down` at 0 fight health; the parent with the end reason for distance, ship, timeout, blocked, or the player knocked out |
-| `down` | `KnockedDownStrategyPart` + `KnockedDownBehavior` | falls, lies for `DownSeconds` (6 s), gets up. Reuses the recover animation (`RecoverStrategy`) | the parent with the reason `down` |
+| `down` | `KnockedDownStrategyPart` + `KnockedDownBehavior` | falls, lies for `DownSeconds` (6 s), gets up. Reuses the recover animation (`RecoverStrategy`). **Since KAR-611 it dies instead:** after the 6 s its body is removed | the parent with the reason `down` |
 
 - The parent, `TaleEntityStrategy`, then resumes the routine the NPC was in, as it does after
   `flee` today.
@@ -282,6 +282,7 @@ whenever the current one gives up, and at a fixed re-think interval (0.5 s).
   - Police officers and gang members (any member of a criminal group), as well as drifters and
     hustlers, fight to the end.
   - Five landed punches knock the NPC down. It gets up after a few seconds and walks off.
+    (Since KAR-611 it is killed: it lies for a few seconds and its body vanishes for good.)
   - A bar over its head shows how close that is.
   - Nobody outside the police wears its uniform.
 - **Unchanged:**
@@ -372,7 +373,9 @@ rest. Stage B starts after W2.
 - Different styles, join policies beyond gang and police backup, and tactics beyond Brawl. The
   hooks are there (§3.3-§3.5), and one of each is used for now.
 - NPC weapons, NPCs fighting each other, health regeneration outside rests and flasks.
-- NPC death. A fight ends in a knock-down, never a killing.
+- ~~NPC death. A fight ends in a knock-down, never a killing.~~ Overturned by the owner in KAR-611
+  (2026-12-21): losing a fight kills. The NPC falls, lies for `DownSeconds`, and its body is taken
+  out of the world for good (`TaleManager.Kill`); being run over kills too.
 - The fear-driven flight of non-fighting roles. It stays as it is.
 
 ## 8. Risks

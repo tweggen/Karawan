@@ -32,7 +32,13 @@ public static class ConfrontEvents
     public const string Joined = "tale.confront.joined";
     /** KAR-587: code: the npc id, as its fight health reaches 0 and it falls (FightStrategy's `down`). */
     public const string Down = "tale.confront.down";
-    /** KAR-587: code: the npc id, as it gets up again after DownSeconds. */
+    /** KAR-611: code: "&lt;npc id&gt;:&lt;cause&gt;" (run_over, fight) - the NPC is killed; it never gets up. */
+    public const string Killed = "tale.npc.killed";
+    /** KAR-611: code: the npc id - a dead NPC's body has lain long enough and is taken out of the world. */
+    public const string Removed = "tale.npc.removed";
+    public const string KilledByRunOver = "run_over";
+    public const string KilledInFight = "fight";
+    /** KAR-587: code: the npc id, as it gets up again after DownSeconds. Since KAR-611 every down kills, so it is not pushed. */
     public const string Up = "tale.confront.up";
     /** KAR-587: code: "&lt;npc id&gt;:&lt;interaction&gt;" - the outcome reported for the fight (lost_to_player, beat_player, ...). */
     public const string Outcome = "tale.confront.outcome";
@@ -52,7 +58,7 @@ public static class ConfrontEvents
 
     public const string ReasonFled = "fled";
     public const string ReasonKnockout = "knockout";
-    /** KAR-587: the attacker's fight health reached 0 - it went down and got up again (lost_to_player). */
+    /** KAR-587: the attacker's fight health reached 0 - it went down (lost_to_player); since KAR-611 it is dead. */
     public const string ReasonDown = "down";
     public const string ReasonDistance = "distance";
     public const string ReasonShip = "ship";
