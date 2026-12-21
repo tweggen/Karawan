@@ -148,6 +148,22 @@ public class TaleManager
        is registered yet (a quest restored from a save holds before TALE registers). */
     private readonly ConcurrentDictionary<int, byte> _heldByPlayer = new();
 
+    /* KAR-611: the NPCs killed in this game, by id - independent of whether the schedule is
+       registered yet, as _heldByPlayer. */
+    private readonly ConcurrentDictionary<int, byte> _dead = new();
+
+    /** KAR-611: not in the world - held by the player, or dead. */
+    private bool _outOfWorld(int npcId) => _heldByPlayer.ContainsKey(npcId) || _dead.ContainsKey(npcId);
+
+    /**
+     * KAR-611: a dead NPC's body has lain long enough; the game takes its entity out of the world
+     * (the spawn operator dematerialises it on the logical thread). Called with the NPC id.
+     */
+    public Action<int> OnRemoveDead;
+
+    /** KAR-611: observers of a kill (test scripts see it as an event): the NPC id and the cause. */
+    public event Action<int, string> NpcKilled;
+
 
     /** Off: _advanceNpc runs no live social rules (routine selection only), for baseline measurements. */
     internal bool LiveSocialRules = true;
@@ -509,7 +525,7 @@ public class TaleManager
             _tier2NpcIds.TryRemove(kvp.Key, out _);
 
             _checkPlayerFlag(schedule);
-            if (schedule.IsKnownToPlayer || _heldByPlayer.ContainsKey(kvp.Key))
+            if (schedule.IsKnownToPlayer || _outOfWorld(kvp.Key))
             {
                 // Flagged NPCs normally are in the mask already; make sure.
                 MarkPlayerContact(schedule);
@@ -602,13 +618,59 @@ public class TaleManager
     public IReadOnlyList<int> GetNpcIdsInCluster(int clusterIndex)
     {
         var ids = _clusterNpcIds.TryGetValue(clusterIndex, out var all) ? all : Array.Empty<int>();
-        if (_heldByPlayer.IsEmpty) return ids;
-        // KAR-525: a held NPC takes part in nothing - no tick, no encounter, no gossip.
-        return ids.Where(id => !_heldByPlayer.ContainsKey(id)).ToArray();
+        if (_heldByPlayer.IsEmpty && _dead.IsEmpty) return ids;
+        // KAR-525: a held NPC takes part in nothing - no tick, no encounter, no gossip. KAR-611: nor a dead one.
+        return ids.Where(id => !_outOfWorld(id)).ToArray();
     }
 
 
     public bool IsHeldByPlayer(int npcId) => _heldByPlayer.ContainsKey(npcId);
+
+    /** KAR-611: was this NPC killed? */
+    public bool IsDead(int npcId) => _dead.ContainsKey(npcId);
+
+
+    /// <summary>
+    /// KAR-611: the NPC is killed - run over, or it lost a fight (owner: both kill). It is dead for
+    /// good: never materialised again (GetNpcsInFragment), out of every tick, encounter and gossip
+    /// (GetNpcIdsInCluster), out of its group, and saved (marked deviated, so the cluster never
+    /// regenerates it from the seed). Its entity, if it has one, lies dead until the game calls
+    /// RemoveDeadFromWorld. The id is recorded even when no schedule is registered yet. False when it
+    /// was dead already.
+    /// </summary>
+    public bool Kill(int npcId, string cause)
+    {
+        if (!_dead.TryAdd(npcId, 0)) return false;
+        if (_schedules.TryGetValue(npcId, out var npc))
+        {
+            npc.IsDead = true;
+            npc.IsInTransit = false;
+            MarkPlayerContact(npc);
+            lock (_loSocial)
+            {
+                if (npc.GroupId >= 0 && _socialStates.TryGetValue(npc.ClusterIndex, out var social)
+                    && social.Groups.TryGetValue(npc.GroupId, out var group))
+                {
+                    group.MemberIds.Remove(npcId);
+                }
+                npc.GroupId = -1;
+            }
+        }
+        Trace(_dc, $"NPC {npcId} is killed ({cause}).");
+        NpcKilled?.Invoke(npcId, cause);
+        return true;
+    }
+
+
+    /// <summary>
+    /// KAR-611: a dead NPC's body has lain long enough - take its entity out of the world. A no-op for
+    /// an NPC that is not dead.
+    /// </summary>
+    public void RemoveDeadFromWorld(int npcId)
+    {
+        if (!_dead.ContainsKey(npcId)) return;
+        OnRemoveDead?.Invoke(npcId);
+    }
 
     /** KAR-527: the NPCs held right now, copied (a handful at most). */
     public IReadOnlyList<int> HeldNpcIds => _heldByPlayer.Keys.ToList();
@@ -1330,6 +1392,12 @@ public class TaleManager
             schedule.HeldByPlayer = true;
             _heldByPlayer[schedule.NpcId] = 0;
         }
+        // KAR-611: saved dead, or killed before it was registered.
+        if (schedule.IsDead || _dead.ContainsKey(schedule.NpcId))
+        {
+            schedule.IsDead = true;
+            _dead[schedule.NpcId] = 0;
+        }
         _schedules[schedule.NpcId] = schedule;
         _addToClusterIndex(schedule);
 
@@ -1605,7 +1673,7 @@ public class TaleManager
         foreach (var npc in _schedules.Values)
         {
             if (npc.ClusterIndex != clusterIndex || !PlayerTrust.Knows(npc)) continue;
-            if (npc.HeldByPlayer || _heldByPlayer.ContainsKey(npc.NpcId)) continue;
+            if (npc.HeldByPlayer || _outOfWorld(npc.NpcId)) continue;
             float trust = PlayerTrust.Get(npc);
             ApplyPlayerTrust(npc, PlayerAway.Decay(trust, days) - trust);
             lock (_loSocial)
@@ -2026,7 +2094,7 @@ public class TaleManager
         foreach (var kvp in _schedules)
         {
             var npc = kvp.Value;
-            if (_heldByPlayer.ContainsKey(kvp.Key)) continue;   // KAR-525: not in the world
+            if (_outOfWorld(kvp.Key)) continue;   // KAR-525: held, KAR-611: dead - not in the world
             // Use current world position if set, otherwise use home position
             Vector3 checkPos = npc.CurrentWorldPosition != Vector3.Zero ? npc.CurrentWorldPosition : npc.HomePosition;
             var npcFragment = Fragment.PosToIndex3(checkPos);
@@ -2201,7 +2269,7 @@ public class TaleManager
         bool runSocialRules = true)
     {
         if (!_schedules.TryGetValue(npcId, out var npc)) return null;
-        if (_heldByPlayer.ContainsKey(npcId)) return null;   // KAR-525: frozen while held
+        if (_outOfWorld(npcId)) return null;   // KAR-525: frozen while held; KAR-611: dead
 
         // Apply postconditions from the completed storylet
         string previousStorylet = npc.CurrentStorylet;
@@ -2535,7 +2603,7 @@ public class TaleManager
         NpcSchedule best = null;
         foreach (int id in group.MemberIds.ToList())
         {
-            if (!_schedules.TryGetValue(id, out var m) || IsHeldByPlayer(id)) continue;
+            if (!_schedules.TryGetValue(id, out var m) || _outOfWorld(id)) continue;
             if (best == null || SideRules.TargetBefore(m, best, asker)) best = m;
         }
         return best;

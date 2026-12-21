@@ -88,6 +88,8 @@ public class TaleEntityStrategy : AOneOfStrategy
 
     private void _onCrashEvent(Event ev)
     {
+        // KAR-611: a body is not run over twice; it lies until it is taken away.
+        if (_taleManager.IsDead(_npcId)) return;
         // S1-c: a crash ends this NPC's conversation before it collapses (no-op if not its partner).
         nogame.modules.tale.TaleNarrationBindings.EndByViolence(_npcId, PlayerAction.None, "crash event");
         _reportIfPlayer(ev, PlayerAction.RunOver);
@@ -98,12 +100,16 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (GetActiveStrategy() == _confront) _confront.NoteEnd(ConfrontEvents.ReasonCrash);
         if (GetActiveStrategy() == _walkUp) _walkUp.NoteEnd(ConfrontEvents.ReasonCrash);
         _capturePreInterruptStrategy();
+        // KAR-611 (owner): a vehicle kills - it falls (recover's death animation) and never gets up.
+        if (_taleManager.Kill(_npcId, ConfrontEvents.KilledByRunOver))
+            ConfrontEvents.Push(ConfrontEvents.Killed, $"{_npcId}:{ConfrontEvents.KilledByRunOver}");
         TriggerStrategy("recover");
     }
 
 
     private void _onHitEvent(Event ev)
     {
+        if (_taleManager.IsDead(_npcId)) return;   // KAR-611: a body neither flees nor fights
         var active = GetActiveStrategy();
 
         /*
@@ -533,6 +539,18 @@ public class TaleEntityStrategy : AOneOfStrategy
         if (!ReferenceEquals(strategy, GetActiveStrategy()))
         {
             Trace(_dc, $"NPC {_npcId}: a stale give-up from an inactive part, ignored.");
+            return;
+        }
+
+        /*
+         * KAR-611: a dead NPC's lying part (recover after a vehicle, the fight's `down`) has ended -
+         * it does not get up; its body is taken out of the world, for good.
+         */
+        if (_taleManager.IsDead(_npcId))
+        {
+            Trace(_dc, $"NPC {_npcId} is dead; its body is taken away.");
+            ConfrontEvents.Push(ConfrontEvents.Removed, _npcId.ToString());
+            _taleManager.RemoveDeadFromWorld(_npcId);
             return;
         }
 

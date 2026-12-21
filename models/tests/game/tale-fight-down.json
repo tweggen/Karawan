@@ -1,6 +1,6 @@
 {
   "name": "tale-fight-down",
-  "description": "KAR-587 (combat W2, owner D3/D4): the player punches a hustler, it hits back; five landed punches take its fight health to 0, it goes down, lies for 6 s, gets up, the fight is reported lost_to_player and it resumes its routine; KAR-590: the HUD shows its name and a bar that falls with each punch, and removes it after the fight; KAR-603: the player locks on to it, and the lock releases when it goes down (headless, tests/run-game-script.sh)",
+  "description": "KAR-587 (combat W2, owner D3/D4): the player punches a hustler, it hits back; five landed punches take its fight health to 0, it goes down and is killed (KAR-611), lies for 6 s, its body is taken out of the world and the fight is reported lost_to_player; KAR-590: the HUD shows its name and a bar that falls with each punch, and removes it after the fight; KAR-603: the player locks on to it, and the lock releases when it goes down (headless, tests/run-game-script.sh)",
   "globalTimeout": 200,
   "steps": [
     { "expect": { "type": "nogame.scenes.root.Scene.kickoff" }, "timeout": 60 },
@@ -43,12 +43,12 @@
     { "inject": { "type": "test.player.punch" } },
     { "expect": { "type": "tale.confront.hit" }, "timeout": 5, "comment": "5: fight health 0" },
     { "expect": { "type": "tale.confront.down" }, "timeout": 5, "comment": "at 0 it falls - exactly at the fifth punch" },
+    { "expect": { "type": "tale.npc.killed", "codeMatches": ":fight$" }, "timeout": 2, "comment": "KAR-611 (owner): losing a fight kills - it never gets up" },
     { "inject": { "type": "test.player.lockOn", "code": "state" }, "comment": "KAR-603: a target that goes down releases the lock - asked, since the release and the down come in no fixed order" },
     { "expect": { "type": "test.player.lockedOn", "code": "off" }, "timeout": 2 },
-    { "expect": { "type": "tale.confront.up" }, "timeout": 10, "comment": "it lies for 6 s and gets up" },
-    { "expect": { "type": "tale.confront.outcome", "codeMatches": ":lost_to_player$" }, "timeout": 15, "comment": "the fight is reported as lost to the player (fear, reputation, the fact); no TALE health change (D4)" },
+    { "expect": { "type": "tale.npc.removed" }, "timeout": 10, "comment": "KAR-611: it lies for 6 s, then its body is taken out of the world, for good" },
+    { "expect": { "type": "tale.confront.outcome", "codeMatches": ":lost_to_player$" }, "timeout": 5, "comment": "the fight is reported as lost to the player (fear, reputation, the fact)" },
     { "expect": { "type": "tale.confront.ended", "codeMatches": ":down$" }, "timeout": 5 },
-    { "expect": { "type": "tale.confront.resumed", "codeMatches": ":(activity|travel)$" }, "timeout": 15, "comment": "it goes back to its routine - travel once its route arrives" },
     { "sleep": 3500, "comment": "KAR-590: the bars stay 3 s after the fight, then go" },
     { "inject": { "type": "test.fight.hud" } },
     { "expect": { "type": "test.fight.hudIs", "codeMatches": "^[0-9]+\\|none\\|you none$" }, "timeout": 5, "comment": "no label over it, and no bar for the player, after the fight" },

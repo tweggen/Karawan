@@ -56,6 +56,7 @@ public static class NpcScheduleJson
         };
 
         if (npc.HeldByPlayer) jo["heldByPlayer"] = true;   // KAR-525
+        if (npc.IsDead) jo["dead"] = true;                 // KAR-611
 
         // Activity timing
         jo["currentStartTicks"] = npc.CurrentStart.Ticks;
@@ -138,6 +139,7 @@ public static class NpcScheduleJson
             GroupId = jo["groupId"]?.GetValue<int>() ?? -1,
             HasPlayerDeviation = true,
             HeldByPlayer = jo["heldByPlayer"]?.GetValue<bool>() ?? false,
+            IsDead = jo["dead"]?.GetValue<bool>() ?? false,
             // Treat load as a touch so saved deviated NPCs aren't immediately
             // aged out by the dematerialization decay path on first traversal.
             LastConversationTime = DateTime.UtcNow,
